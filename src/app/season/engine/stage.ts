@@ -367,21 +367,14 @@ export class Stage {
   private sail(L: StageLayout, dt: number): void {
     const { raft } = this, w = this.raftW;
     if (this.mood.danfo === 'none') return;
-    const start = L.text && this.beside ? L.text.right - w * .3 : -w * .6;
+    const start = -w * .6;
     if (raft.x < -w * 2) raft.x = start;
     const left = this.berth(L) - raft.x;
-    const want = this.mood.danfo === 'parked' ? Math.max(0, Math.min(120, left * .8)) : 34;
+    const want = this.mood.danfo === 'parked' ? Math.max(0, Math.min(150, left * .8)) : 60;
     raft.v += (want - raft.v) * Math.min(1, dt * 1.5);
     raft.x += raft.v * dt;
     if (raft.x > L.w + w) raft.x = start;
     if (raft.v > 8 && Math.random() < dt * 2.2) this.ripple(raft.x - w * .42, this.raftBase - 3, .7);
-  }
-
-  /** Where text sits beside the scene, the raft comes out of the mist only once it is past the words. */
-  private haze(L: StageLayout, left: number): number {
-    if (!L.text || !this.beside) return 1;
-    const k = Math.max(0, Math.min(1, (left - L.text.right + 60) / 150));
-    return k * k * (3 - 2 * k);
   }
 
   private light(L: StageLayout): void {
@@ -610,7 +603,7 @@ export class Stage {
     if (!pic || !d) return;
     const h = d.w * pic.h / pic.w, tilt = this.still ? 0 : Math.sin(this.time * 1.1) * .012 + this.raft.hop * .0016, bob = this.still ? 0 : Math.sin(this.time * 1.5) * 1.6 + this.raft.hop * .4;
     const p = this.sprite(L, mirror ? 1 : 0, this.raftBase - 4, pic).f('uKind', 0).f('uGlow', night > .3 ? .8 : .3).f('uFlash', 0).f('uWave', Math.min(1, this.beat)).v3('uGrade', night > .3 ? [.96, .94, .96] : [1.1, 1.08, 1.08])
-      .f('uAlpha', this.haze(L, d.x - d.w / 2)).v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', d.x, this.raftBase + bob);
+      .f('uAlpha', 1).v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', d.x, this.raftBase + bob);
     this.quad(p, [-d.w / 2, -h, d.w / 2, 0], [0, 0, 1, 1]);
   }
 

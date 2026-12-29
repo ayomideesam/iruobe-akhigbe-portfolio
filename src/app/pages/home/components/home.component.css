@@ -306,6 +306,9 @@ h2 {
   height: clamp(340px, calc(100svh / var(--z, 1) - 460px), 620px);
 }
 :host-context(.festive-season) .orbit-wrap { width: min(400px, 78vw, 100%); transition: opacity 0.5s; }
+/* The danfo drives across behind this paragraph, so it gets brighter ink and a panel of its own. */
+:host-context(.festive-season) .hero-copy { position: relative; isolation: isolate; color: color-mix(in srgb, var(--tx) 92%, var(--bg)); }
+:host-context(.festive-season) .hero-copy::before { content: ''; position: absolute; inset: -14px -18px; z-index: -1; border-radius: 16px; background: color-mix(in srgb, var(--bg) 50%, transparent); pointer-events: none; }
 .scene-on .orbit-wrap { opacity: 0; visibility: hidden; }
 .season-caption { display: none; }
 :host-context(.festive-season) .season-caption { width: min(520px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }
