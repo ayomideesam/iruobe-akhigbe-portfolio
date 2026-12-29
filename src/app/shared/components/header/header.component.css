@@ -30,7 +30,7 @@
     padding: 9px 12px;
     border-radius: 18px;
     background: var(--glass2);
-    -webkit-backdrop-filter: blur(var(--blur)) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
     backdrop-filter: blur(var(--blur)) saturate(160%);
     border: 1px solid var(--gbrd);
     box-shadow: var(--shdw);
@@ -565,3 +565,15 @@
 .mm-soc:hover { color: var(--tx); border-color: var(--gbrd2); }
 .mm-soc-li:hover { color: #0a66c2; border-color: rgba(10, 102, 194, 0.5); }
 .mm-soc-wa:hover { color: #25D366; border-color: rgba(37, 211, 102, 0.5); }
+
+/* Phones and tablets: a firmer pill, so that the name and buttons stay readable over any page even where the
+   browser cannot blur what is behind it. */
+@media (max-width: 380px) { /* the whole job title fits from 344px up */
+    .nav-pill { gap: 8px; padding-inline: 10px; }
+    .brand-title { font-size: 10px; letter-spacing: -0.025em; }
+}
+/* A phone on its side: every pixel of height counts. */
+@media (max-height: 480px) and (max-width: 1024px) { .avail-below { display: none; } }
+@media (max-width: 1024px) {
+    .nav-pill { background: linear-gradient(var(--glass2), var(--glass2)), color-mix(in srgb, var(--bg) 72%, transparent); }
+}

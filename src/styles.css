@@ -145,7 +145,7 @@ html {
     --gbrd: rgba(255, 255, 255, 0.10);
     --gbrd2: rgba(255, 255, 255, 0.18);
     --shdw: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 22px 50px -22px rgba(0, 0, 0, 0.75);
-    --blur: 18px;
+    --blur: 18px; /* repeated as a plain 18px in every -webkit-backdrop-filter: older iPhones ignore a variable there */
     --btntx: #0b1120;
     --coffee: #f59e0b;
     /* Brand colours as text: mixed toward white on dark, black on light, so

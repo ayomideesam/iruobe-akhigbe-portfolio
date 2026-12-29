@@ -74,6 +74,7 @@ svg {
     max-width: 600px;
     margin: 0 auto;
     line-height: 1.6;
+    text-wrap: pretty;
 }
 
 /* Contact Methods Grid */
@@ -858,7 +859,7 @@ textarea:focus+svg {
 
 @media (max-width: 768px) {
     .contact-container {
-        padding: 7rem 0.5rem 0;
+        padding: 7rem 1rem 0;
     }
 
     .contact-title {
@@ -900,7 +901,7 @@ textarea:focus+svg {
 
 @media (max-width: 480px) {
     .contact-container {
-        padding: 7rem 0 0;
+        padding: 7rem 14px 0;
     }
 
     .form-section {

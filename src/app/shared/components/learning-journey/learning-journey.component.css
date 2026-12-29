@@ -23,7 +23,7 @@
     padding: clamp(24px, 4vw, 48px);
     border-radius: 28px;
     background: var(--glass);
-    -webkit-backdrop-filter: blur(var(--blur, 18px)) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
     backdrop-filter: blur(var(--blur, 18px)) saturate(150%);
     border: 1px solid var(--gbrd);
     box-shadow: var(--shdw);

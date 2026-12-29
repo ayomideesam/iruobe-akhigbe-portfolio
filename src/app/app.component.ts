@@ -126,8 +126,11 @@ const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
     main:focus { outline: none; }
     /* Festive days: the bells hang from the nav, so inner pages start a little lower. */
     main.under-bells { padding-top: 76px; box-sizing: border-box; }
-    @media (max-width: 640px) { main.under-bells { padding-top: 122px; } } /* two rows of bells */
     main.under-bells:has(app-resume) { padding-top: 142px; } /* its download buttons sit at the very top */
+    @media (max-width: 640px) { /* Two rows of bells, which grow with the screen: see bellPlaces in stage.ts. */
+      main.under-bells { padding-top: calc(122px + clamp(0px, 35vw - 144px, 52px)); }
+      main.under-bells:has(app-resume) { padding-top: calc(142px + clamp(0px, 35vw - 136px, 60px)); }
+    }
 
     /* Skip link — off-screen until focused, then pinned above the header. */
     .skip-link {

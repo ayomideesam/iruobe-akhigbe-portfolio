@@ -105,7 +105,7 @@ interface HdrTier {
         <nav class="mm-nav">
           <a routerLink="/" routerLinkActive [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" (click)="closeMenu()" class="mm-i mm-link">
             <span class="mm-num">01</span>
-            <span class="mm-label mm-label-active">Home</span>
+            <span class="mm-label">Home</span>
             <svg class="mm-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
           </a>
           <a routerLink="/services" routerLinkActive ariaCurrentWhenActive="page" (click)="closeMenu()" class="mm-i mm-link">
@@ -210,7 +210,7 @@ export class HeaderComponent implements OnInit, AfterViewInit {
       showResume: w >= 940,
       badgeInline: w >= 1440,
       badgeBelow: w >= 560 && w < 1440,
-      showClock: w >= 420,
+      showClock: w >= 460, // below this it would cut the job title short
       clockSec: w >= 1160
     };
   }

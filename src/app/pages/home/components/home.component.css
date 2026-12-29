@@ -319,7 +319,7 @@ h2 {
    horizon and the two main buttons on the water, all within the first screen. The
    text column dissolves (display: contents) so its parts can sit around the scene. */
 @media (max-width: 599px) and (orientation: portrait) {
-  :host-context(.festive-season) .hero { padding-top: clamp(202px, calc(30vw + 112px), 242px); justify-content: flex-start; }
+  :host-context(.festive-season) .hero { padding-top: clamp(202px, calc(35vw + 92px), 284px); justify-content: flex-start; }
   :host-context(.festive-season) .hero-grid { /* The third column is where the WhatsApp button floats. */
     grid-template-columns: repeat(2, minmax(0, 1fr)) 50px; gap: 0 10px; reading-flow: grid-order; }
   :host-context(.festive-season) .hero-col,
@@ -339,6 +339,22 @@ h2 {
   :host-context(.festive-season) .btn-link { order: 5; justify-self: start; }
   :host-context(.festive-season) .hero-socials { order: 6; margin-top: 8px; }
 }
+
+/* The shortest phones (iPhone SE): the two buttons come before the scene, so they are on the first screen. */
+@media (max-width: 599px) and (max-height: 600px) and (orientation: portrait) {
+  :host-context(.festive-season) .btn-primary,
+  :host-context(.festive-season) .btn-cv { order: 0; margin-top: 16px; }
+}
+/* Laptops, whose screens are short: the claim, the paragraph and both main buttons on the first screen. */
+@media (min-width: 1025px) and (max-height: 760px) {
+  :host-context(.festive-season) .hero { padding-top: 206px; }
+  :host-context(.festive-season) .status-pill { margin-bottom: 12px; }
+  :host-context(.festive-season) .hero-name { margin-bottom: 6px; }
+  :host-context(.festive-season) .hero-h1 { margin-bottom: 26px; font-size: clamp(2.1rem, 3.1vw, 3rem); }
+  :host-context(.festive-season) .hero-copy { margin-bottom: 28px; }
+}
+/* Just past a phone the bells still hang in two rows. */
+@media (min-width: 600px) and (max-width: 640px) { :host-context(.festive-season) .hero { padding-top: 284px; } }
 
 @media (max-width: 409px) and (orientation: portrait) { :host-context(.festive-season) :is(.btn-primary, .btn-cv) svg { display: none; } }
 
@@ -403,7 +419,7 @@ h2 {
   height: 100%;
   border-radius: 50%;
   background: var(--glass2);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid var(--gbrd);
   box-shadow: var(--shdw);
@@ -434,7 +450,7 @@ h2 {
   height: 132px;
   border-radius: 50%;
   background: var(--glass2);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   backdrop-filter: blur(var(--blur)) saturate(160%);
   border: 1px solid rgba(var(--prr), 0.4);
   box-shadow: 0 0 46px -8px rgba(var(--prr), 0.45), var(--shdw);
@@ -500,7 +516,7 @@ h2 {
   border-radius: 20px;
   overflow: hidden;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid var(--gbrd);
   box-shadow: var(--shdw);
@@ -766,7 +782,7 @@ h2 {
   padding: 8px 10px 8px 16px;
   border-radius: 18px;
   background: var(--glass2);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid var(--gbrd2);
   box-shadow: var(--shdw);
@@ -853,7 +869,7 @@ h2 {
   border-radius: 26px;
   padding: clamp(24px, 4vw, 44px);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid var(--gbrd);
   box-shadow: var(--shdw);
@@ -1050,7 +1066,7 @@ h2 {
   padding: clamp(22px, 3.5vw, 40px);
   border-radius: 26px;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid rgba(var(--prr), 0.32);
   box-shadow: 0 0 90px -40px rgba(var(--prr), 0.55) inset, var(--shdw);
@@ -1270,7 +1286,7 @@ h2 {
   padding: clamp(20px, 2.4vw, 26px);
   border-radius: 20px;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid var(--gbrd);
   box-shadow: var(--shdw);
@@ -1356,7 +1372,7 @@ h2 {
   border-radius: 18px;
   padding: clamp(18px, 2.4vw, 26px);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid var(--gbrd);
   box-shadow: var(--shdw);
@@ -1592,7 +1608,7 @@ h2 {
   border-radius: 20px;
   padding: 24px;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid var(--gbrd);
   box-shadow: var(--shdw);
@@ -1639,7 +1655,7 @@ h2 {
   padding: clamp(36px, 6vw, 72px) clamp(22px, 5vw, 64px);
   text-align: center;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   border: 1px solid rgba(var(--prr), 0.30);
   box-shadow: 0 0 90px -30px rgba(var(--prr), 0.5) inset, var(--shdw);
@@ -1711,7 +1727,7 @@ h2 {
   overflow-y: auto;
   border-radius: 24px;
   background: var(--glass2);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   backdrop-filter: blur(var(--blur)) saturate(160%);
   border: 1px solid rgba(var(--prr), 0.35);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 50px 100px -30px rgba(0, 0, 0, 0.8);
@@ -1762,8 +1778,11 @@ h2 {
   .dock-tip { display: none; }
   .dock-touch-hint { display: inline; }
   .tl-glyph { opacity: 0.85; }
-  .tl { gap: 10px; }
-  .tl-btn::before { inset: -5px; }
+  .tl { gap: 15px; }
+  /* 27 by 41 px for a fingertip, without the dots themselves growing. */
+  .tl-btn::before { inset: -14px -7px; border-radius: 10px; }
+  .view-project-link { padding: 10px 0; margin: -10px 0; }
+  .award-pill { padding-block: 7px; }
   .tl-tip { display: none; }
 }
 

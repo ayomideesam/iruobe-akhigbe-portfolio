@@ -38,7 +38,7 @@
   border: 1px solid var(--gbrd);
   border-bottom: none;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(var(--blur)) saturate(150%);
   box-shadow: var(--shdw);
   padding: clamp(28px, 4vw, 52px) clamp(20px, 4vw, 52px) 0;
@@ -288,6 +288,10 @@
   .stats-strip { grid-template-columns: 1fr 1fr; row-gap: 20px; }
 }
 /* The narrowest phones: the status drops under the clock, and the last row stays clear of the WhatsApp button. */
+/* Between a phone and a wide screen the row ends under the floating WhatsApp bubble: stop it short of that corner. */
+@media (min-width: 600px) and (max-width: 1400px) {
+  .bottom-bar { padding-right: 52px; }
+}
 @media (max-width: 359px) {
   .touch-clock-row { flex-wrap: wrap; row-gap: 2px; }
   .bottom-bar { padding-bottom: 68px; }

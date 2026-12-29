@@ -98,7 +98,7 @@ section {
 }
 
 .download-btn.ats-btn {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    background: linear-gradient(135deg, #047857 0%, #065f46 100%); /* white on it: 5.5:1 or better */
     position: relative;
 }
 
@@ -108,7 +108,7 @@ section {
     top: -8px;
     right: -8px;
     background: #f59e0b;
-    color: white;
+    color: #1b1300;
     padding: 2px 8px;
     border-radius: 4px;
     font-size: 0.65rem;
@@ -144,9 +144,9 @@ section {
     }
 
     .download-btn.ats-btn::before {
-        top: -6px;
-        right: 50%;
-        transform: translateX(50%);
+        /* In the corner, clear of the label. */
+        top: -13px;
+        right: 6px;
     }
 }
 
@@ -1411,3 +1411,6 @@ h3 {
     .job-item.current-role { margin-left: 0; padding-left: .8rem; }
     :host-context(.festive-season) .resume-header-wrapper { padding-bottom: 8.4rem; }
 }
+
+/* A phone on its side: the first screen ends at this row, so it stops short of the WhatsApp button. */
+@media (max-height: 480px) and (min-width: 600px) and (max-width: 1024px) { .resume-actions { padding-right: 92px; } }

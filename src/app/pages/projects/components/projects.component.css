@@ -87,7 +87,8 @@ h2 {
 
 .about-section h1 {
     font-family: "Outfit", "Sora", serif;
-    font-size: clamp(3rem, 2rem + 5vw, 5.4rem);
+    /* The vw limit keeps it, full stop included, on one line down to 320px. */
+    font-size: clamp(2.3rem, min(12.2vw, 2rem + 5vw), 5.4rem);
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.035em;
@@ -4714,6 +4715,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 
     .intro-eyebrow-label {
         white-space: normal;
+        text-wrap: balance;
         font-size: 0.6rem;
         letter-spacing: 2.2px;
         line-height: 1.8;
