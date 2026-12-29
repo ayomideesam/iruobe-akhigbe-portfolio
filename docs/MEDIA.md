@@ -83,8 +83,8 @@ short AAC file per phrase, named `<language>-<always|stars|fireworks|notes>.m4a`
 ## Sketches (`src/assets/sketches/`)
 
 One pencil drawing per business on the Services page, named after the industry's `key` in `services-data.service.ts`, plus
-the `pencil` that draws them. 720x600, grey on pure white: the page multiplies them onto its paper, so any tint in the white
-would show as a box. They stay all year.
+the `pencil` that draws them. 720x600, dark lines on a transparent ground: they lie behind the text of the card, as pencil on light and turned to chalk
+on dark. A new one must be transparent too, or its paper would show as a box. They stay all year.
 
 ## Jara (`src/assets/jara/`)
 
