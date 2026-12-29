@@ -260,22 +260,22 @@ export class ResumeDataService {
                "Built the fraud dashboards with AG Charts (inflow vs outflow trends, channel analysis, per-transaction risk scores) and a reusable component layer shared by the Fraud and Import apps."
             ]
          },
-         {
-            company: "HiedBerg LTD",
-            role: "Senior Angular Engineer & Tech Lead (Contract)",
-            period: "Jun 2024 — Sept 2024",
-            location: "United Kingdom (Remote)",
-            description: "Remote contract with a UK company building COSTAFF, an AI digital-worker platform for enterprise clients across the Middle East.",
-            achievements: [
-               "Led the Angular frontend and coordinated 6 frontend developers across the product: an AI email assistant on Gmail (summaries and suggested replies), an AI scheduling agent on Google Calendar, tasks, bookings, documents, invoicing and analytics.",
-               "The scheduling agent protects focus time and moves flexible meetings to resolve conflicts, cutting calendar-management time by 85% for client teams.",
-               "Built the onboarding and account lifecycle — sign-up, activation, password recovery — and the transactional email templates (welcome, verification, profile completion, re-engagement)."
-            ],
-            technicalAchievements: [
-               "Angular 16 with NGXS state, Angular Material and rich AI replies rendered through ngx-markdown and ngx-quill, integrated with the Python AI services behind the agents.",
-               "Set the team's coding standards and a shared component library used across every product area."
-            ]
-         },
+         // {
+         //    company: "HiedBerg LTD",
+         //    role: "Senior Angular Engineer & Tech Lead (Contract)",
+         //    period: "Jun 2024 — Sept 2024",
+         //    location: "United Kingdom (Remote)",
+         //    description: "Remote contract with a UK company building COSTAFF, an AI digital-worker platform for enterprise clients across the Middle East.",
+         //    achievements: [
+         //       "Led the Angular frontend and coordinated 6 frontend developers across the product: an AI email assistant on Gmail (summaries and suggested replies), an AI scheduling agent on Google Calendar, tasks, bookings, documents, invoicing and analytics.",
+         //       "The scheduling agent protects focus time and moves flexible meetings to resolve conflicts, cutting calendar-management time by 85% for client teams.",
+         //       "Built the onboarding and account lifecycle — sign-up, activation, password recovery — and the transactional email templates (welcome, verification, profile completion, re-engagement)."
+         //    ],
+         //    technicalAchievements: [
+         //       "Angular 16 with NGXS state, Angular Material and rich AI replies rendered through ngx-markdown and ngx-quill, integrated with the Python AI services behind the agents.",
+         //       "Set the team's coding standards and a shared component library used across every product area."
+         //    ]
+         // },
          {
             company: "Zenith Bank PLC",
             role: "Frontend Team Lead",
