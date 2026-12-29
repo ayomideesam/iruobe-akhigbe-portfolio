@@ -40,4 +40,22 @@ describe('CompanyScrollerComponent', () => {
     expect(slides.length).toBe(2);
     expect(slides[1]).toEqual(slides[0]);
   });
+
+  it('should give every train its full length, so the tail never runs into the next engine', () => {
+    const { strip } = render();
+    for (const slide of strip.querySelectorAll('.logos-slide')) expect(getComputedStyle(slide).flexShrink).toBe('0');
+  });
+
+  it('should end every train with a brake van behind the last wagon', () => {
+    const { strip } = render();
+    for (const slide of strip.querySelectorAll('.logos-slide')) {
+      expect(slide.firstElementChild?.getAttribute('part')).toBe('engine');
+      expect(slide.lastElementChild?.getAttribute('part')).toBe('van');
+    }
+  });
+
+  it('should read the companies out once, not once per copy of the train', () => {
+    const { strip } = render();
+    expect([...strip.querySelectorAll('.logos-slide')].map(s => s.getAttribute('aria-hidden'))).toEqual([null, 'true']);
+  });
 });

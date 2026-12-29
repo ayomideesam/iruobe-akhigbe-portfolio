@@ -102,6 +102,7 @@ import { SeasonWrapComponent } from './season-wrap.component';
         @case ('pegs') { @defer (on idle) { <app-season-pegs /> } }
         @case ('engine') { @defer (on idle) { <app-season-train kind="engine" /> } }
         @case ('wagon') { @defer (on idle) { <app-season-train kind="wagon" /> } }
+        @case ('van') { @defer (on idle) { <app-season-train kind="van" /> } }
         @case ('whistle') { @defer (on idle) { <app-season-train kind="whistle" /> } }
         @case ('morning') { @defer (on idle) { <app-season-morning /> } }
         @case ('halt') { @defer (on idle) { <app-season-halt [path]="text() ?? ''" /> } }
@@ -116,7 +117,7 @@ import { SeasonWrapComponent } from './season-wrap.component';
   `
 })
 export class SeasonComponent {
-  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'stamp' | 'rule' | 'glow' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper' | 'night' | 'windows' | 'power' | 'lock' | 'toolbox' | 'tool' | 'lantern' | 'line' | 'pegs' | 'engine' | 'wagon' | 'whistle' | 'morning' | 'halt' | 'route' | 'social' | 'rocket' | 'year' | 'tricks'>();
+  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'stamp' | 'rule' | 'glow' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper' | 'night' | 'windows' | 'power' | 'lock' | 'toolbox' | 'tool' | 'lantern' | 'line' | 'pegs' | 'engine' | 'wagon' | 'van' | 'whistle' | 'morning' | 'halt' | 'route' | 'social' | 'rocket' | 'year' | 'tricks'>();
   /** Place in a repeated row. */
   readonly at = input(0);
   /** Lights a lamp, or drops the seal. */
