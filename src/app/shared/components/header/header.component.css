@@ -99,7 +99,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font: 600 9.5px Sora, sans-serif;
+    font: 600 10px Sora, sans-serif;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ok);

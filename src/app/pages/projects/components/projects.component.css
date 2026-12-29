@@ -4888,3 +4888,9 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 :host-context(.festive-season) .fp-shot-dot:nth-child(1) { --bulb: #ff4d4d; }
 :host-context(.festive-season) .fp-shot-dot:nth-child(2) { --bulb: #ffc94d; }
 :host-context(.festive-season) .fp-shot-dot:nth-child(3) { --bulb: #3ddc84; }
+
+/* Tablets show the assessments two to a row; the third takes a row of its own, picture beside words. */
+@media (min-width: 760px) and (max-width: 1080px) {
+    .assessments-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .assessment-card:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}

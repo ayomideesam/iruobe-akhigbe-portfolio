@@ -985,6 +985,8 @@ h3 {
     gap: 2rem;
 }
 
+.references-list > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+
 .reference-item {
     padding: 1.25rem;
     border: 1px solid var(--border-color);

@@ -51,8 +51,8 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
     button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
     .act { border-color: transparent; background: #ffc94d; color: #241600; }
     .mute { display: grid; place-items: center; flex: none; width: 44px; padding: 0; }
-    @media (max-width: 420px) { :host { padding: 14px; } .controls { width: 100%; } .controls button:not(.mute) { flex: 1; padding: 0 6px; } }
-    @media (max-width: 359px) { .controls { gap: 6px; } .controls button { font-size: 12.5px; line-height: 1.2; white-space: normal; } }
+    @media (max-width: 420px), (min-width: 600px) and (max-width: 799px) { :host { padding: 14px; } .controls { width: 100%; } .controls button:not(.mute) { flex: 1; padding: 0 6px; } }
+    @media (max-width: 359px), (min-width: 600px) and (max-width: 799px) { .controls { gap: 6px; } .controls button { font-size: 12.5px; line-height: 1.2; white-space: normal; } }
   `
 })
 export class SeasonCaptionComponent {

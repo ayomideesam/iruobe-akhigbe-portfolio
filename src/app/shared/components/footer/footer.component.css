@@ -162,7 +162,7 @@
 
 .stats-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   position: relative;
   gap: 14px;
   padding: 15px 0;
@@ -287,6 +287,8 @@
   .footer-brand, .parent-touch-list { grid-column: 1 / -1; }
   .stats-strip { grid-template-columns: 1fr 1fr; row-gap: 20px; }
 }
+/* Foldables and tablets: two by two, so the contact details never drop to a row of their own. */
+@media (min-width: 600px) and (max-width: 1080px) { .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* The narrowest phones: the status drops under the clock, and the last row stays clear of the WhatsApp button. */
 /* Between a phone and a wide screen the row ends under the floating WhatsApp bubble: stop it short of that corner. */
 @media (min-width: 600px) and (max-width: 1400px) {

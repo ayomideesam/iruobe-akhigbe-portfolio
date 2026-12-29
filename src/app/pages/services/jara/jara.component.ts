@@ -82,11 +82,10 @@ const SAID = [
     .finish { grid-column: span 7; } .film { grid-column: span 5; } .sound { grid-column: span 5; } .team { grid-column: span 7; }
     app-jara-compare { border: 1px solid var(--gbrd2, var(--gbrd)); background: var(--glass); }
     @media (max-width: 1023px) { .finish, .film, .sound, .team { grid-column: 1 / -1; } }
-    @media (max-width: 767px) {
-      section { padding-left: 16px; padding-right: 16px; }
+    @media (max-width: 767px) { section { padding-left: 16px; padding-right: 16px; } .grid { row-gap: 30px; } }
+    @media (max-width: 599px) {
       header { grid-template-columns: minmax(0, 1fr); }
       .scale { justify-self: center; width: min(76vw, 320px); }
-      .grid { row-gap: 30px; }
     }
     @media (prefers-reduced-motion: reduce) { .heap { transition: none; } .now .tin, .now .grain { animation: none; } }
     @media print { .scale, .film, .sound { display: none; } }
