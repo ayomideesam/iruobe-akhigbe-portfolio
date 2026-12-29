@@ -1,0 +1,71 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { SeasonService } from '../core/services/season.service';
+
+/** Each press of "More fireworks" on 1 January greets in the next language. */
+export const GREETINGS: readonly { text: string; lang: string }[] = [
+  { text: 'Happy New Year.', lang: 'en' },
+  { text: 'Bonne année.', lang: 'fr' },
+  { text: 'Ẹ kú ọdún tuntun.', lang: 'yo' },
+  { text: 'Afọ ọhụrụ ọma.', lang: 'ig' },
+  { text: 'Barka da sabuwar shekara.', lang: 'ha' },
+  { text: 'Happy New Year o!', lang: 'pcm' }
+];
+
+@Component({
+  selector: 'app-season-caption',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (season.copy(); as copy) {
+      <div class="words" aria-live="polite">
+        <p class="title" [attr.lang]="greeting()?.lang">{{ greeting()?.text ?? copy.title }}</p>
+        <p class="note">{{ copy.note }}</p>
+      </div>
+      <div class="controls" [class.live]="season.sceneReady()">
+        <button type="button" class="act" (click)="act()">{{ copy.action }}</button>
+        <button type="button" (click)="tune()">{{ season.tunePlaying() ? 'Stop the bells' : 'Play the bells' }}</button>
+        <button type="button" class="mute" (click)="season.toggleMute()" [attr.aria-pressed]="season.muted()" aria-label="Mute the bells">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4z" />
+            @if (season.muted()) { <path d="m16 9 6 6M22 9l-6 6" /> } @else { <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> }
+          </svg>
+        </button>
+      </div>
+    }
+  `,
+  styles: `
+    :host { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 16px 14px 20px;
+      border-radius: 18px; background: color-mix(in srgb, var(--bg) 72%, transparent); border: 1px solid var(--gbrd);
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    p { margin: 0; }
+    .title { font: 700 20px/1.2 Outfit, sans-serif; color: var(--tx); }
+    .note { margin-top: 3px; font: 400 13.5px/1.45 Sora, sans-serif; color: var(--tx2); }
+    .words { flex: 1 1 190px; }
+    /* Without a scene (no WebGL, Data Saver) there is nothing to play with. The space stays reserved. */
+    .controls { display: flex; gap: 8px; visibility: hidden; }
+    .controls.live { visibility: visible; }
+    button { min-height: 44px; padding: 0 15px; border-radius: 12px; border: 1px solid var(--gbrd2, var(--gbrd)); background: transparent; color: var(--tx);
+      font: 600 13.5px Sora, sans-serif; white-space: nowrap; cursor: pointer; transition: transform .2s; }
+    button:hover { transform: translateY(-2px); }
+    button:active { transform: translateY(0) scale(.97); }
+    button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+    .act { border-color: transparent; background: #ffc94d; color: #241600; }
+    .mute { display: grid; place-items: center; flex: none; width: 44px; padding: 0; }
+    @media (max-width: 420px) { :host { padding: 14px; } .controls { width: 100%; } .controls button:not(.mute) { flex: 1; padding: 0 6px; } }
+    @media (max-width: 359px) { .controls { gap: 6px; } .controls button { font-size: 12.5px; line-height: 1.2; white-space: normal; } }
+  `
+})
+export class SeasonCaptionComponent {
+  protected readonly season = inject(SeasonService);
+  private readonly turn = signal(0);
+  protected readonly greeting = computed(() => this.season.day() === '2027-01-01' ? GREETINGS[this.turn() % GREETINGS.length] : null);
+
+  protected act(): void {
+    this.turn.update(n => n + 1);
+    this.season.plays.update(n => n + 1);
+  }
+
+  protected tune(): void {
+    this.season.tunes.update(n => n + 1);
+  }
+}

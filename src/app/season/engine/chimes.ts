@@ -1,0 +1,103 @@
+/**
+ * Thirteen bells, one per letter of AKHIGBEIRUOBE, tuned G4 to E6 in C major. That range covers
+ * both tunes, and both are long out of copyright: Jingle Bells (1857) and Auld Lang Syne (1788).
+ */
+const SCALE = [392, 440, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+
+/** [bell index, length in beats] */
+export type Note = readonly [number, number];
+
+const [G, A, , C, D, E, F, G2, A2] = SCALE.map((_, i) => i);
+
+export const JINGLE_BELLS: readonly Note[] = [
+  [E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G2, 1], [C, 1.5], [D, .5], [E, 4],
+  [F, 1], [F, 1], [F, 1.5], [F, .5], [F, 1], [E, 1], [E, 1], [E, .5], [E, .5], [G2, 1], [G2, 1], [F, 1], [D, 1], [C, 4]
+];
+
+export const AULD_LANG_SYNE: readonly Note[] = [
+  [G, 1], [C, 1.5], [C, .5], [C, 1], [E, 1], [D, 1.5], [C, .5], [D, 1], [E, 1], [C, 1.5], [C, .5], [E, 1], [G2, 1], [A2, 3],
+  [A2, 1], [G2, 1.5], [E, .5], [E, 1], [C, 1], [D, 1.5], [C, .5], [D, 1], [E, 1], [C, 1.5], [A, .5], [A, 1], [G, 1], [C, 3]
+];
+
+/** Partials of a small hand bell: frequency ratio, level, decay in seconds. */
+const PARTIALS: readonly (readonly [number, number, number])[] = [
+  [.5, .16, 2.6], [1, .5, 2.1], [1.19, .12, 1.4], [2, .32, 1.3], [2.74, .14, .8], [4.1, .09, .5], [5.4, .05, .3]
+];
+
+/** Synthesised bells: no audio files. Silent until the visitor's first press, as browsers require. */
+export class Chimes {
+  private ctx: AudioContext | null = null;
+  private out: GainNode | null = null;
+  muted = false;
+
+  /** Call from a click or key press. */
+  unlock(): void {
+    if (!this.ctx) {
+      try { this.ctx = new AudioContext(); } catch { return; }
+      const out = this.ctx.createGain();
+      out.gain.value = .5;
+      const wet = this.ctx.createGain();
+      wet.gain.value = .22;
+      const room = this.ctx.createConvolver();
+      room.buffer = this.roomTone(this.ctx);
+      out.connect(this.ctx.destination);
+      out.connect(room).connect(wet).connect(this.ctx.destination);
+      this.out = out;
+    }
+    void this.ctx.resume();
+  }
+
+  ring(bell: number, velocity: number): void {
+    const { ctx, out } = this;
+    if (!ctx || !out || this.muted || ctx.state !== 'running') return;
+    const base = SCALE[bell] ?? 440;
+    const level = Math.min(1, Math.max(.08, velocity)) * .3;
+    const t = ctx.currentTime;
+    for (const [ratio, gain, decay] of PARTIALS) {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.frequency.value = base * ratio;
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(level * gain, t + .004);
+      env.gain.exponentialRampToValueAtTime(.0001, t + decay);
+      osc.connect(env).connect(out);
+      osc.start(t);
+      osc.stop(t + decay + .05);
+    }
+  }
+
+  /** Two-tone danfo horn. */
+  horn(): void {
+    const { ctx, out } = this;
+    if (!ctx || !out || this.muted || ctx.state !== 'running') return;
+    for (const f of [349, 440]) for (const at of [0, .2]) {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      const t = ctx.currentTime + at;
+      osc.type = 'square';
+      osc.frequency.value = f;
+      env.gain.setValueAtTime(.0001, t);
+      env.gain.linearRampToValueAtTime(.05, t + .01);
+      env.gain.setValueAtTime(.05, t + .1);
+      env.gain.linearRampToValueAtTime(.0001, t + .14);
+      osc.connect(env).connect(out);
+      osc.start(t);
+      osc.stop(t + .16);
+    }
+  }
+
+  destroy(): void {
+    void this.ctx?.close();
+    this.ctx = this.out = null;
+  }
+
+  private roomTone(ctx: AudioContext): AudioBuffer {
+    const length = ctx.sampleRate * 1.8;
+    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const data = buffer.getChannelData(c);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+    }
+    return buffer;
+  }
+}

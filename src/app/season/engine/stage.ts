@@ -1,0 +1,678 @@
+import { GL, Picture, Program, Target, loadPicture } from './gl';
+import * as S from './shaders';
+
+export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug';
+type Art = 'night' | 'day' | 'dawn' | 'tree' | 'digits' | 'mug' | 'raft' | 'bells' | 'garland';
+type RGB = readonly [number, number, number];
+
+/** All lengths are CSS pixels inside the canvas. */
+export interface StageLayout {
+  w: number;
+  h: number;
+  dpr: number;
+  /** The nav pill the bells hang from. */
+  nav: { left: number; right: number; bottom: number };
+  /** Where the centrepiece stands, or null on pages that only have bells. */
+  slot: { x: number; y: number; w: number; h: number } | null;
+  /** The text the scene must stay quiet behind. */
+  text: { right: number; top: number; bottom: number } | null;
+  page: RGB;
+}
+
+export interface StageMood {
+  dark: boolean;
+  piece: Centrepiece;
+  /** 4 January: no garland, blue office lanyards. */
+  office: boolean;
+  /** The danfo on its raft: crossing (29 Dec), parked and calling for passengers (30 Dec), or absent. */
+  danfo: 'crossing' | 'parked' | 'none';
+  /** Seconds between fireworks when nobody asks for any. 0 means none. */
+  fireworksEvery: number;
+}
+
+export const LETTERS = 'AKHIGBEIRUOBE';
+const FIRST_NAME = 7;
+/** Order of the ten different bells in bells.webp. */
+const BELL_CELLS = 'AKHIGBERUO';
+
+/** Height of the horizon in each painting, as a fraction from the top. */
+const HORIZON = { night: .618, day: .594, dawn: .622 } as const;
+
+/** Scene resolution steps for devices that cannot keep up. The bells always stay sharp. */
+const QUALITY = [1, .78, .6, .45] as const;
+
+const GEMS: readonly RGB[] = [[.95, .16, .12], [1, .66, .2], [1, .66, .2], [.03, .5, .28], [.34, .16, .7]];
+const SPARKS: readonly RGB[] = [[1, .5, .14], [1, .8, .42], [.36, .5, 1], [.2, .95, .72], [.85, .36, 1]];
+const ANGULAR: RGB = [1, .05, .2];
+
+interface Bell { cell: number; x: number; len: number; size: number; a: number; v: number; twist: number; tv: number; flash: number; rang: number }
+interface Glyph { ch: string; was: string; at: number }
+interface Bead { x: number; y: number; vx: number; vy: number; r: number; c: RGB; floor: number }
+interface Ring { x: number; y: number; at: number; size: number }
+interface Burst { x: number; y: number; at: number; size: number; c: RGB; shield: boolean; rise: number }
+interface Cell { ch: string; x: number; y: number; h: number; id: number }
+
+const MAX_BEADS = 360;
+const ease = (k: number) => { const t = Math.max(0, Math.min(1, k)); return 1 - (1 - t) ** 3; };
+/** Grows past 1 and settles. */
+const spring = (k: number) => k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(9 * k);
+
+/**
+ * Draws the festive scene from painted layers: a lagoon whose water moves and reflects whatever stands
+ * in it, a centrepiece per date, and thirteen bells that spell the owner's name. It knows nothing about
+ * Angular. It is given a layout and a mood, is told about the pointer, and reports strikes via `onRing`.
+ */
+export class Stage {
+  onRing: (bell: number, velocity: number) => void = () => undefined;
+
+  private readonly gl: GL;
+  private readonly p: Record<'lagoon' | 'sprite' | 'steam' | 'bead' | 'ring' | 'fire' | 'bright' | 'blur' | 'comp', Program>;
+  private readonly art = new Map<Art, Picture>();
+  private readonly loading = new Map<Art, Promise<void>>();
+  private readonly abort = new AbortController();
+  private readonly compiled: Promise<void>;
+  private usable = false;
+  private readonly empty: WebGLVertexArrayObject;
+  private readonly beadVao: WebGLVertexArrayObject;
+  private readonly beadBuffer: WebGLBuffer;
+  private readonly beadData = new Float32Array(MAX_BEADS * 8);
+  private readonly shell: { vao: WebGLVertexArrayObject; n: number };
+  private readonly shield: { vao: WebGLVertexArrayObject; n: number };
+  private targets: { main: Target; mirror: Target; b1: Target[]; b2: Target[] } | null = null;
+  private readonly hdr: boolean;
+
+  private L: StageLayout | null = null;
+  private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', fireworksEvery: 0 };
+  /** The painting on show, the one it is fading from, and when the fade began. */
+  private plate: Art = 'night';
+  private oldPlate: Art = 'night';
+  private plateAt = -9;
+  private horizon = 0;
+  private base = 0;
+
+  private bells: Bell[] = [];
+  private readonly glyphs = new Map<number, Glyph>();
+  private clock = '000000';
+  private beads: Bead[] = [];
+  private rings: Ring[] = [];
+  private bursts: Burst[] = [];
+
+  private time = 0; private last = 0; private pieceAt = 0; private inAt = -1;
+  private lean = 0; private leanV = 0; private beat = 0; private flash = 0; private surge = 0;
+  private raft = { x: -400, v: 0, hop: 0, hopV: 0 };
+  private carnival = 0; private nextBurst = 3;
+  private readonly ptr = { x: -1e4, y: -1e4, px: -1e4, on: false, cam: 0, trail: 0 };
+  private quality = 0; private slow = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly base_: string, private readonly still: boolean) {
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 is not available');
+    this.gl = gl;
+    this.hdr = !!(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
+    const make = (v: string, f: string) => new Program(gl, v, f);
+    this.p = {
+      lagoon: make(S.SCREEN_VS, S.LAGOON_FS), sprite: make(S.SPRITE_VS, S.SPRITE_FS), steam: make(S.SPRITE_VS, S.STEAM_FS),
+      bead: make(S.BEAD_VS, S.BEAD_FS), ring: make(S.SPRITE_VS, S.RING_FS), fire: make(S.FIRE_VS, S.GLOW_FS),
+      bright: make(S.SCREEN_VS, S.BRIGHT_FS), blur: make(S.SCREEN_VS, S.BLUR_FS), comp: make(S.SCREEN_VS, S.COMPOSITE_FS)
+    };
+    this.compiled = this.compile();
+    this.empty = gl.createVertexArray();
+    const beads = this.buffer(this.beadData, [4, 4], gl.DYNAMIC_DRAW);
+    this.beadVao = beads.vao;
+    this.beadBuffer = beads.buffer;
+    this.shell = this.points(shellPoints());
+    this.shield = this.points(shieldPoints());
+    this.bells = [...LETTERS].map(ch => ({ cell: BELL_CELLS.indexOf(ch), x: 0, len: 0, size: 0, a: 0, v: 0, twist: 0, tv: 0, flash: 0, rang: -9 }));
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  }
+
+  // ─── Inputs ───
+
+  setLayout(L: StageLayout): void {
+    const w = Math.round(L.w * L.dpr), h = Math.round(L.h * L.dpr);
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; this.freeTargets(); }
+    this.L = L;
+    if (L.slot) {
+      this.base = L.slot.y + L.slot.h;
+      this.horizon = this.base - Math.max(12, L.slot.h * .045);
+    }
+    this.hangBells(L);
+    this.want();
+  }
+
+  setMood(mood: StageMood): void {
+    const next: Art = !mood.dark ? 'day' : mood.office ? 'dawn' : 'night';
+    if (next !== this.plate) { this.oldPlate = this.plate; this.plate = next; this.plateAt = this.time; }
+    if (mood.piece !== this.mood.piece) { this.pieceAt = this.time; this.glyphs.clear(); }
+    if (mood.danfo !== this.mood.danfo) this.raft.x = -1e3;
+    this.mood = mood;
+    if (this.L) this.hangBells(this.L);
+    this.want();
+  }
+
+  /** HHMMSS left until midnight. */
+  setClock(hhmmss: string): void { this.clock = hhmmss; }
+
+  /** Downloads whatever the current date and theme need. Rejects if a file is missing. */
+  async ready(): Promise<void> {
+    await Promise.all([this.compiled, ...this.needs().map(a => this.fetchArt(a))]);
+  }
+
+  pointer(x: number, y: number, on: boolean): void {
+    const p = this.ptr, vx = x - p.px, moved = p.on && on;
+    p.on = on; p.px = x; p.x = x; p.y = y;
+    if (!moved || this.still || !this.L) return;
+    // Brushing past a bell sets it swinging in the direction of travel.
+    this.bells.forEach((b, i) => {
+      const top = this.top + b.len;
+      if (y < top || y > top + b.size * 1.34) return;
+      if ((x - vx - b.x) * (x - b.x) <= 0 || Math.abs(x - b.x) < b.size * .3) {
+        const push = Math.max(-1, Math.min(1, vx / 26));
+        b.v += push * 2.4; b.tv += push * 6;
+        this.strike(i, Math.abs(push), false);
+      }
+    });
+    if (!this.L.slot) return;
+    if (this.overPiece(x, y)) this.leanV += Math.max(-1.2, Math.min(1.2, vx * .03));
+    if (y > this.horizon + 14) { // a finger through the water
+      p.trail += Math.abs(vx);
+      if (p.trail > 70) { p.trail = 0; this.ripple(x, y, .5); }
+    }
+  }
+
+  bellAt(x: number, y: number): number {
+    return this.bells.findIndex(b => Math.abs(x - b.x) < b.size * .5 && y > this.top + b.len - 4 && y < this.top + b.len + b.size * 1.36);
+  }
+
+  overPiece(x: number, y: number): boolean {
+    const s = this.L?.slot;
+    if (!s || y < s.y || y > this.base) return false;
+    return Math.abs(x - s.x - s.w / 2) < Math.min(s.w, s.h * .8) / 2;
+  }
+
+  overDanfo(x: number, y: number): boolean {
+    const d = this.danfo();
+    return !!d && Math.abs(x - d.x) < d.w / 2 && y > d.y && y < d.y + d.w * .63;
+  }
+
+  ringBell(i: number, power = 1): void {
+    const b = this.bells[i];
+    if (!b) return;
+    if (!this.still) { b.v += (Math.random() < .5 ? -1 : 1) * 3 * power; b.tv += (Math.random() - .5) * 12; }
+    this.strike(i, power, true);
+  }
+
+  honk(): void { this.raft.hopV = -150; this.ripple(this.raft.x, this.raftBase, 1.6); }
+
+  /** Knocks beads off the centrepiece. They fall into the lagoon and leave rings. */
+  shake(): void {
+    const s = this.L?.slot;
+    if (!s || this.still) return;
+    this.leanV += 9; this.beat = 1.4; this.surge = 1;
+    const mug = this.mood.piece === 'mug', cx = s.x + s.w / 2;
+    for (let i = 0; i < (mug ? 60 : 150) && this.beads.length < MAX_BEADS; i++) {
+      const up = Math.random(), wide = mug ? .22 : .33 * (1 - up * .85), side = Math.random() * 2 - 1;
+      this.beads.push({
+        x: cx + side * s.h * wide, y: this.base - s.h * (mug ? .86 : .08 + up * .86),
+        vx: side * (90 + 190 * Math.random()), vy: -(mug ? 330 : 120) - 330 * Math.random(), r: s.h * (.008 + .011 * Math.random()),
+        c: mug ? [.26, .11, .04] : GEMS[Math.floor(Math.random() * GEMS.length)], floor: this.base + (Math.random() * .16 - .01) * s.h
+      });
+    }
+  }
+
+  fireworks(seconds: number): void {
+    if (this.still || !this.L?.slot) return;
+    this.carnival = this.time + seconds;
+    this.nextBurst = this.time;
+    this.flash = Math.max(this.flash, .16);
+    this.beat = 1.4;
+  }
+
+  /** The danfo in canvas pixels: centre x, top y, width. */
+  danfo(): { x: number; y: number; w: number; parked: boolean } | null {
+    if (!this.L?.slot || this.mood.danfo === 'none' || !this.art.has('raft')) return null;
+    const w = this.raftW;
+    return { x: this.raft.x - this.ptr.cam * 22, y: this.raftBase - w * .633, w, parked: this.mood.danfo === 'parked' && Math.abs(this.raft.v) < 3 };
+  }
+
+  // ─── Frame ───
+
+  /** Draws one frame. Returns true once the picture for this page is complete. */
+  frame(nowMs: number): boolean {
+    const L = this.L;
+    if (!L || !this.usable || this.gl.isContextLost()) return false;
+    const raw = this.last ? Math.max(0, nowMs - this.last) / 1000 : 1 / 60, dt = Math.min(raw, 1 / 20);
+    this.last = nowMs;
+    this.time += dt;
+    const { gl } = this;
+    const complete = !L.slot || this.needs().every(a => this.art.has(a)) || this.inAt >= 0 && this.art.has(this.plate);
+    this.step(dt);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.empty);
+    gl.activeTexture(gl.TEXTURE0);
+    if (L.slot && complete) {
+      if (this.inAt < 0) { this.inAt = this.time; this.pieceAt = this.time + .25; }
+      this.adapt(raw);
+      this.renderScene(L);
+    } else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    this.renderBells(L);
+    return complete;
+  }
+
+  destroy(): void {
+    this.abort.abort();
+    this.freeTargets();
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
+  /** Resolves when every shader is usable, checking between frames so the page stays responsive. */
+  private async compile(): Promise<void> {
+    const programs = Object.values(this.p), parallel = this.gl.getExtension('KHR_parallel_shader_compile');
+    for (const program of programs) {
+      while (!program.done(parallel)) await new Promise(r => setTimeout(r, 30));
+      program.verify();
+      if (!parallel) await new Promise(r => setTimeout(r)); // one blocking compile per task at most
+    }
+    this.usable = true;
+  }
+
+  // ─── Artwork ───
+
+  private needs(): Art[] {
+    const list: Art[] = ['bells'];
+    if (!this.mood.office) list.push('garland');
+    if (this.L?.slot) {
+      const { piece, danfo } = this.mood;
+      list.push(this.plate, piece === 'tree' || piece === 'mug' ? piece : 'digits');
+      if (danfo !== 'none') list.push('raft');
+    }
+    return list;
+  }
+
+  private want(): void { this.needs().forEach(a => void this.fetchArt(a).catch(() => undefined)); }
+
+  private fetchArt(name: Art): Promise<void> {
+    let job = this.loading.get(name);
+    if (!job) {
+      job = loadPicture(this.gl, `${this.base_}${name}.webp`, this.abort.signal).then(pic => { this.art.set(name, pic); });
+      job.catch(() => this.loading.delete(name));
+      this.loading.set(name, job);
+    }
+    return job;
+  }
+
+  // ─── Movement ───
+
+  private adapt(dt: number): void {
+    if (this.still || dt > .4 || this.time - this.inAt < 2) return;
+    this.slow = dt > 1 / 24 ? // 30 fps is a power-saving cap, not a struggle
+      this.slow + 1 : Math.max(0, this.slow - 2);
+    if (this.slow > 40 && this.quality < QUALITY.length - 1) { this.quality++; this.slow = 0; this.freeTargets(); }
+  }
+
+  private step(dt: number): void {
+    const L = this.L as StageLayout, { ptr, raft } = this;
+    const wind = .16 * Math.sin(this.time * .7) + .1 * Math.sin(this.time * 1.9);
+    if (!this.still) {
+      this.bells.forEach((b, i) => {
+        const g = 1700 / (b.len + b.size);
+        b.v += (-g * Math.sin(b.a) + wind * (.8 + .4 * Math.sin(i * 1.7)) - b.v * .8) * dt;
+        b.a = Math.max(-1, Math.min(1, b.a + b.v * dt));
+        b.tv += (-30 * b.twist - b.tv * 1.5) * dt; b.twist += b.tv * dt;
+        b.flash *= Math.exp(-dt * 3);
+      });
+      ptr.cam += ((ptr.on ? (ptr.x / L.w - .5) * 2 : 0) - ptr.cam) * Math.min(1, dt * 2.4);
+      this.leanV += (-70 * this.lean - 3.2 * this.leanV) * dt; this.lean += this.leanV * dt;
+      this.beat *= Math.exp(-dt * 1.3); this.surge *= Math.exp(-dt * .7);
+      raft.hopV += (-260 * raft.hop - 9 * raft.hopV) * dt; raft.hop += raft.hopV * dt;
+      if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
+      for (const b of this.beads) { b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.floor && b.vy > 0) this.ripple(b.x, b.floor, .25 + b.r * .03); }
+      this.beads = this.beads.filter(b => b.y <= b.floor || b.vy <= 0);
+    } else if (this.mood.danfo !== 'none') raft.x = this.berth(L);
+    this.flash *= Math.exp(-dt * 2.4);
+    this.rings = this.rings.filter(r => this.time - r.at < 1.8);
+    this.bursts = this.bursts.filter(b => this.time - b.at < b.rise + 2.8);
+  }
+
+  /** True when the words sit next to the scene, false when they are stacked above it. */
+  private get beside(): boolean { const L = this.L; return !!L?.slot && !!L.text && L.text.right <= L.slot.x + 24; }
+  private get raftW(): number { return Math.min(300, Math.max(170, (this.L?.w ?? 0) * .2)); }
+  private get raftBase(): number { return this.base + Math.max(26, (this.L?.slot?.h ?? 0) * .1); }
+  private berth(L: StageLayout): number {
+    const s = L.slot;
+    return !s ? 0 : Math.min(L.w - this.raftW * .56, !this.beside ? s.x + s.w / 2 + this.raftW * .5 : s.x + s.w / 2 + s.h * .27 + this.raftW * .36);
+  }
+
+  private sail(L: StageLayout, dt: number): void {
+    const { raft } = this, w = this.raftW;
+    if (this.mood.danfo === 'none') return;
+    const start = L.text && this.beside ? L.text.right - w * .3 : -w * .6;
+    if (raft.x < -w * 2) raft.x = start;
+    const left = this.berth(L) - raft.x;
+    const want = this.mood.danfo === 'parked' ? Math.max(0, Math.min(120, left * .8)) : 34;
+    raft.v += (want - raft.v) * Math.min(1, dt * 1.5);
+    raft.x += raft.v * dt;
+    if (raft.x > L.w + w) raft.x = start;
+    if (raft.v > 8 && Math.random() < dt * 2.2) this.ripple(raft.x - w * .42, this.raftBase - 3, .7);
+  }
+
+  /** Where text sits beside the scene, the raft comes out of the mist only once it is past the words. */
+  private haze(L: StageLayout, left: number): number {
+    if (!L.text || !this.beside) return 1;
+    const k = Math.max(0, Math.min(1, (left - L.text.right + 60) / 150));
+    return k * k * (3 - 2 * k);
+  }
+
+  private light(L: StageLayout): void {
+    const show = this.time < this.carnival, every = this.mood.fireworksEvery;
+    if (this.time < this.nextBurst || !show && !every) return;
+    const s = L.slot as NonNullable<StageLayout['slot']>, shield = Math.random() < .42, sky = this.horizon - this.top;
+    const narrow = !this.beside, size = Math.min(230, Math.max(92, L.w * .13)) * (.7 + Math.random() * .5);
+    this.bursts.push({
+      x: narrow ? L.w * (.12 + .76 * Math.random()) : s.x + s.w * (Math.random() * 1.5 - .3),
+      y: narrow ? s.y + s.h * (.02 + .5 * Math.random()) : this.top + 90 + sky * (.06 + .42 * Math.random()),
+      at: this.time, size, c: shield ? ANGULAR : SPARKS[Math.floor(Math.random() * SPARKS.length)], shield, rise: .85
+    });
+    this.nextBurst = this.time + (show ? .16 + Math.random() * .34 : every * (.6 + Math.random() * .8));
+  }
+
+  private ripple(x: number, y: number, size: number): void {
+    if (this.rings.length < 60) this.rings.push({ x, y, at: this.time, size });
+  }
+
+  // ─── Bells ───
+
+  private get top(): number { return (this.L?.nav.bottom ?? 0) + (this.mood.office ? -4 : this.garlandH * .42); }
+  private get garlandH(): number { return Math.min(58, Math.max(38, (this.L?.w ?? 0) * .042)); }
+
+  private hangBells(L: StageLayout): void {
+    const inset = L.w < 700 ? 0 : 10, left = L.nav.left + inset, width = L.nav.right - L.nav.left - inset * 2;
+    const oneRow = width / LETTERS.length >= 46, pitch = width / (oneRow ? LETTERS.length : FIRST_NAME);
+    const size = Math.min(84, pitch * .93);
+    this.bells.forEach((b, i) => {
+      // On a phone the name takes two rows, AKHIGBE over IRUOBE, with the lower strings in the gaps.
+      const lower = !oneRow && i >= FIRST_NAME;
+      b.x = left + pitch * (lower ? i - FIRST_NAME + 1 : i + .5);
+      b.size = size;
+      b.len = oneRow ? 15 + 8 * Math.sin(i * 2.1 + .6) : lower ? 14 + size * 1.16 : 10;
+    });
+  }
+
+  private strike(i: number, power: number, force: boolean): void {
+    const b = this.bells[i];
+    if (!force && this.time - b.rang < .16) return;
+    b.rang = this.time;
+    b.flash = Math.min(.8, .2 + power * .5);
+    this.beat = Math.max(this.beat, .7 * power);
+    this.onRing(i, power);
+  }
+
+  private renderBells(L: StageLayout): void {
+    const pic = this.art.get('bells'), garland = this.art.get('garland');
+    if (!pic) return;
+    const { gl } = this, y0 = this.top - 8, cw = 1 / BELL_CELLS.length;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const p = this.sprite(L, 0, 0, pic).f('uKind', 1).f('uBlue', this.mood.office ? 1 : 0).v3('uGrade', [1, 1, 1]);
+    // Back row first, so on a phone the lower bells hang behind the upper ones.
+    const order = this.bells.map((_, i) => i).sort((a, b) => this.bells[b].len - this.bells[a].len);
+    for (const i of order) {
+      const b = this.bells[i], s = Math.sin(b.a), c = Math.cos(b.a), u = b.cell * cw;
+      const strap = Math.max(3, b.size * .085);
+      p.f('uFlash', 0).f('uSheen', 9).v4('uA', [c, -s, s, c]).v2('uT', b.x, y0);
+      this.quad(p, [-strap, 0, strap, b.len + 12], [u + cw * .47, .022, u + cw * .53, .05]);
+      const turn = Math.cos(b.twist * .7), tilt = b.a * 1.12, S1 = Math.sin(tilt), C1 = Math.cos(tilt);
+      p.f('uFlash', b.flash).f('uSheen', Math.sin(this.time * .5 + i * .55) * .75 + b.twist * .6 + b.a);
+      p.v4('uA', [C1 * turn, -S1 * turn, S1, C1]).v2('uT', b.x + s * (b.len + 8), y0 + c * (b.len + 8));
+      const inset = .004;
+      this.quad(p, [-b.size / 2, -2, b.size / 2, b.size * pic.h / (pic.w * cw) - 2], [u + inset * cw, 0, u + cw - inset * cw, 1]);
+    }
+    if (this.mood.office || !garland) return;
+    // Garland: strips that follow gentle swags from edge to edge.
+    const h = this.garlandH, tile = h * garland.w / garland.h, span = Math.max(150, L.w / Math.round(L.w / 210)), step = 14;
+    const sag = (x: number) => 7 * Math.abs(Math.sin(Math.PI * x / span)) ** 1.3;
+    const g = this.sprite(L, 0, 0, garland).f('uKind', 0).f('uGlow', this.mood.dark ? .9 : .35).f('uWave', Math.min(1, this.beat)).f('uFlash', this.mood.dark ? -.12 : .04).v3('uGrade', [1, 1, 1]);
+    for (let x = 0; x < L.w; x += step) {
+      const y = sag(x), slope = (sag(x + step) - y) / step, k = x / tile, n = Math.floor(k), a = k - n, b = a + step / tile;
+      const flip = n % 2 === 1; // mirrored every other tile, so the seams meet
+      g.v4('uA', [1, slope, 0, 1]).v2('uT', x, L.nav.bottom - h * .34 + y);
+      this.quad(g, [0, 0, step + .5, h], [flip ? 1 - a : a, 0, flip ? 1 - b : b, 1]);
+    }
+  }
+
+  // ─── Scene ───
+
+  private freeTargets(): void {
+    const t = this.targets;
+    if (t) [t.main, t.mirror, ...t.b1, ...t.b2].forEach(x => x.destroy());
+    this.targets = null;
+  }
+
+  private renderScene(L: StageLayout): void {
+    const { gl, p } = this, k = QUALITY[this.quality] * Math.min(1, 1.5 / L.dpr);
+    const w = Math.max(2, Math.round(this.canvas.width * k)), h = Math.max(2, Math.round(this.canvas.height * k));
+    const pair = (n: number) => [0, 1].map(() => new Target(gl, Math.max(2, w >> n), Math.max(2, h >> n), this.hdr));
+    const t = this.targets ??= { main: new Target(gl, w, h, this.hdr), mirror: new Target(gl, w >> 1, h >> 1, this.hdr), b1: pair(2), b2: pair(4) };
+    const night = this.plate === 'day' ? 0 : this.plate === 'dawn' ? .75 : 1;
+
+    t.mirror.bind();
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    this.actors(L, true, t.mirror.w / L.w, night);
+
+    t.main.bind();
+    this.lagoon(L, t.mirror, night);
+    this.actors(L, false, t.main.w / L.w, night);
+
+    gl.disable(gl.BLEND);
+    gl.activeTexture(gl.TEXTURE0);
+    const pass = (to: Target, from: Target, prog: Program) => { to.bind(); gl.bindTexture(gl.TEXTURE_2D, from.texture); prog.i('uTex', 0); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    p.bright.use().f('uCut', night > .3 ? .72 : 1.02).v2('uTexel', 1 / w, 1 / h);
+    pass(t.b1[0], t.main, p.bright);
+    p.blur.use();
+    for (const [from, to] of [[t.b1, t.b1], [t.b1, t.b2]] as const) for (let n = 0; n < 2; n++) {
+      p.blur.v2('uStep', 1 / to[0].w, 0); pass(to[1], (n ? to : from)[0], p.blur);
+      p.blur.v2('uStep', 0, 1 / to[0].h); pass(to[0], to[1], p.blur);
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    const x = L.text, wide = this.beside;
+    p.comp.use().i('uTex', 0).i('uB1', 1).i('uB2', 2).v3('uPage', L.page).f('uTime', this.still ? 0 : this.time).f('uFlash', this.flash).v2('uRes', L.w, L.h)
+      .f('uBloom', night > .3 ? .5 + .25 * Math.min(1, this.beat) : .12).f('uIn', this.still ? 1 : ease((this.time - this.inAt) / 1.1)).f('uFade', Math.min(150, L.h * .14))
+      .v4('uScrim', x ? [wide ? x.right / L.w * 1.1 : 3, x.top / L.h, x.bottom / L.h, night > .3 ? .62 : .66] : [0, 0, 0, 0]);
+    [t.main, t.b1[0], t.b2[0]].forEach((b, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, b.texture); });
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /** Fits the painting so its horizon sits on ours and it always covers the canvas. */
+  private frameOf(L: StageLayout, art: 'night' | 'day' | 'dawn', pic: Picture): number[] {
+    const hz = HORIZON[art], wide = this.beside, slot = L.slot as NonNullable<StageLayout['slot']>;
+    const scale = Math.max(L.w * 1.02 / pic.w, (L.h - this.horizon) * 1.04 / ((1 - hz) * pic.h), this.horizon * (wide ? .82 : .5) / (hz * pic.h));
+    const w = pic.w * scale, focus = slot.x + slot.w / 2 - (wide ? .73 : .8) * w;
+    const x = Math.max(L.w - w + 8, Math.min(-8, focus)) - this.ptr.cam * 7;
+    return [x, this.horizon - hz * pic.h * scale, scale, this.horizon];
+  }
+
+  private lagoon(L: StageLayout, mirror: Target, night: number): void {
+    const { gl } = this, now = this.plate as 'night' | 'day' | 'dawn', pic = this.art.get(now), old = this.art.get(this.oldPlate);
+    if (!pic) return;
+    const mix = this.still || !old || this.plate === this.oldPlate ? 0 : 1 - ease((this.time - this.plateAt) / .9);
+    const p = this.p.lagoon.use().i('uTex', 0).i('uTex2', 1).i('uRefl', 2).v2('uRes', L.w, L.h).v2('uPic', pic.w, pic.h)
+      .v4('uMap', this.frameOf(L, now, pic)).f('uTime', this.still ? 4 : this.time).f('uCalm', .8).f('uMix', mix).f('uNight', night);
+    [pic.texture, (old ?? pic).texture, mirror.texture].forEach((tex, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); });
+    gl.activeTexture(gl.TEXTURE0);
+    void p;
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** Everything that stands on or flies over the water. Drawn twice: upside down for the reflection. */
+  private actors(L: StageLayout, mirror: boolean, px: number, night: number): void {
+    const { gl } = this;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const wide = L.w >= 900;
+    for (const b of this.bursts) {
+      const set = b.shield ? this.shield : this.shell;
+      this.p.fire.use().v2('uRes', L.w, L.h).f('uMirror', mirror ? 1 : 0).f('uLine', this.horizon).v2('uPos', b.x - this.ptr.cam * 9, b.y).f('uAge', this.time - b.at)
+        .f('uSize', b.size).f('uRise', b.rise).f('uFrom', this.horizon).f('uPx', px * (b.shield ? .8 : 1)).f('uGap', b.shield ? .006 : .02).v3('uCol', night > .3 ? b.c : [b.c[0] * .8, b.c[1] * .5, b.c[2] * .6]);
+      gl.bindVertexArray(set.vao);
+      gl.drawArraysInstanced(gl.POINTS, 0, set.n, wide ? 14 : 9);
+    }
+    gl.bindVertexArray(this.empty);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.centrepiece(L, mirror, night);
+    if (!mirror) this.drawRings(L, night);
+    this.drawRaft(L, mirror, night);
+    this.drawBeads(L, mirror, px);
+  }
+
+  private centrepiece(L: StageLayout, mirror: boolean, night: number): void {
+    const s = L.slot as NonNullable<StageLayout['slot']>, { piece } = this.mood;
+    const cx = s.x + s.w / 2 - this.ptr.cam * 14, grow = this.still ? 1 : spring((this.time - this.pieceAt) / 1.3);
+    const lit = night > .3 ? 1 : .4, bob = this.still ? 0 : Math.sin(this.time * .9) * 1.2;
+    if (piece === 'tree' || piece === 'mug') {
+      const pic = this.art.get(piece);
+      if (!pic) return;
+      const tree = piece === 'tree', h = Math.min(s.h * (tree ? 1 : .78), (tree ? 1.5 : .98) * s.w * pic.h / pic.w), w = h * pic.w / pic.h;
+      if (!tree) this.steam(L, mirror, cx - w * .1, this.base - h * .86 * grow, w * .62, h * .62);
+      const p = this.sprite(L, mirror ? 1 : 0, this.base, pic).f('uKind', 0).f('uGlow', (tree ? .9 : .25) * lit).f('uWave', Math.min(1.4, this.beat)).f('uFlash', tree ? 0 : .04)
+        .f('uLean', -this.lean * .035 / h * (tree ? 1 : .35)).v4('uA', [1, 0, 0, grow]).v2('uT', cx + (tree ? 0 : w * .07), this.base + bob).v3('uGrade', night > .3 ? [1, 1, 1] : [1.06, 1.05, 1.06]);
+      this.quad(p, [-w / 2, -h, w / 2, h * .006], [0, 0, 1, 1]);
+      p.f('uLean', 0);
+      return;
+    }
+    const pic = this.art.get('digits');
+    if (!pic) return;
+    const p = this.sprite(L, mirror ? 1 : 0, this.base, pic).f('uKind', 0).f('uGlow', .55 * lit).f('uFlash', 0).f('uWave', Math.min(1.2, this.beat)).v3('uGrade', [1, 1, 1]).f('uLean', -this.lean * .03 / s.h);
+    const cells = this.digits(s.h, s.w);
+    for (const cell of cells) {
+      const g = this.glyphs.get(cell.id);
+      if (!g) this.glyphs.set(cell.id, { ch: cell.ch, was: cell.ch, at: -9 });
+      else if (g.ch !== cell.ch && !mirror) { g.was = g.ch; g.ch = cell.ch; g.at = this.time; this.spill(cx + cell.x, this.base - cell.y - cell.h * .5, cell.h); }
+      const k = this.still || !g ? 1 : (this.time - g.at) / .34, first = k < .5;
+      const flip = k >= 1 ? 1 : Math.max(.02, Math.abs(Math.cos(Math.PI * Math.min(1, k)))), ch = first && g ? g.was : cell.ch;
+      const u = Number(ch) / 10, w = cell.h * (pic.w / 10) / pic.h;
+      p.v4('uA', [1, 0, 0, grow]).v2('uT', cx + cell.x, this.base + bob).f('uFlash', k < 1 ? .35 * (1 - k) : 0);
+      const mid = -cell.y - cell.h / 2, half = cell.h / 2 * flip;
+      this.quad(p, [-w / 2, mid - half, w / 2, mid + half], [u + .001, 0, u + .099, 1]);
+    }
+    p.f('uLean', 0);
+  }
+
+  /** The numerals are stacked so the countdown itself has the outline of a Christmas tree. */
+  private digits(h: number, w: number): Cell[] {
+    const row = (text: string, y: number, size: number, id: number): Cell[] =>
+      [...text].map((ch, i) => ({ ch, x: (i - (text.length - 1) / 2) * size * .7, y, h: size, id: id + i }));
+    const fit = (size: number, n = 2) => Math.min(size, w / (n * .72 + .06));
+    if (this.mood.piece === 'year') { const d = fit(h * .485); return [...row('27', 0, d, 0), ...row('20', d * 1.015, d, 2)]; }
+    const [hh, mm, ss] = [this.clock.slice(0, 2), this.clock.slice(2, 4), this.clock.slice(4, 6)];
+    if (hh + mm === '0000' && Number(ss) <= 10) { const text = String(Number(ss)); return row(text, 0, fit(h * .86, text.length), 10 + text.length); }
+    const a = fit(h * .425), b = a * .75, c = a * .54;
+    return [...row(ss, 0, a, 0), ...row(mm, a * 1.02, b, 2), ...row(hh, a * 1.02 + b * 1.03, c, 4)];
+  }
+
+  /** A few gold beads fall whenever a big numeral turns over. */
+  private spill(x: number, y: number, h: number): void {
+    if (this.still || h < 110) return;
+    for (let i = 0; i < 5 && this.beads.length < MAX_BEADS; i++) {
+      this.beads.push({ x: x + (Math.random() - .5) * h * .6, y: y + h * .3, vx: (Math.random() - .5) * 130, vy: -60 - Math.random() * 120, r: h * (.014 + .014 * Math.random()), c: GEMS[1], floor: this.base + Math.random() * 34 });
+    }
+  }
+
+  private steam(L: StageLayout, mirror: boolean, x: number, y: number, w: number, h: number): void {
+    const p = this.p.steam.use().v2('uRes', L.w, L.h).f('uMirror', mirror ? 1 : 0).f('uLine', this.base).f('uTime', this.still ? 3 : this.time).f('uAlpha', .85 + this.surge * .9)
+      .f('uLean', 0).v4('uA', [1, 0, 0, 1]).v2('uT', x, y);
+    const tall = h * (1 + this.surge * .5);
+    this.quad(p, [-w / 2, -tall, w / 2, h * .1], [0, 0, 1, 1]);
+  }
+
+  private drawRaft(L: StageLayout, mirror: boolean, night: number): void {
+    const pic = this.art.get('raft'), d = this.danfo();
+    if (!pic || !d) return;
+    const h = d.w * pic.h / pic.w, tilt = this.still ? 0 : Math.sin(this.time * 1.1) * .012 + this.raft.hop * .0016, bob = this.still ? 0 : Math.sin(this.time * 1.5) * 1.6 + this.raft.hop * .4;
+    const p = this.sprite(L, mirror ? 1 : 0, this.raftBase - 4, pic).f('uKind', 0).f('uGlow', night > .3 ? .8 : .3).f('uFlash', 0).f('uWave', Math.min(1, this.beat)).v3('uGrade', night > .3 ? [.96, .94, .96] : [1.1, 1.08, 1.08])
+      .f('uAlpha', this.haze(L, d.x - d.w / 2)).v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', d.x, this.raftBase + bob);
+    this.quad(p, [-d.w / 2, -h, d.w / 2, 0], [0, 0, 1, 1]);
+  }
+
+  private drawRings(L: StageLayout, night: number): void {
+    const { gl } = this;
+    if (!this.rings.length) return;
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const p = this.p.ring.use().v2('uRes', L.w, L.h).f('uMirror', 0).f('uLine', 0).f('uLean', 0).v4('uA', [1, 0, 0, 1]);
+    for (const r of this.rings) {
+      const k = (this.time - r.at) / 1.8, w = (8 + 74 * ease(k)) * r.size * (1 + (r.y - this.horizon) / 160), h = w * .24;
+      if (r.y < this.horizon + 3) continue;
+      p.f('uAlpha', (1 - k) ** 2 * (night > .3 ? .3 : .5)).v2('uT', r.x, r.y);
+      this.quad(p, [-w, -h, w, h], [0, 0, 1, 1]);
+    }
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  private drawBeads(L: StageLayout, mirror: boolean, px: number): void {
+    const { gl } = this, n = this.beads.length;
+    if (!n) return;
+    this.beads.forEach((b, i) => this.beadData.set([b.x, b.y, b.r * 2, 1, b.c[0], b.c[1], b.c[2], 1], i * 8));
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.beadBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beadData, 0, n * 8);
+    this.p.bead.use().v2('uRes', L.w, L.h).f('uMirror', mirror ? 1 : 0).f('uLine', this.base).f('uPx', px);
+    gl.bindVertexArray(this.beadVao);
+    gl.drawArrays(gl.POINTS, 0, n);
+    gl.bindVertexArray(this.empty);
+  }
+
+  // ─── Drawing helpers ───
+
+  private sprite(L: StageLayout, mirror: number, line: number, pic: Picture): Program {
+    this.gl.bindTexture(this.gl.TEXTURE_2D, pic.texture);
+    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0);
+  }
+
+  private quad(p: Program, box: readonly number[], uv: readonly number[]): void {
+    p.v4('uBox', box).v4('uUv', uv);
+    this.gl.drawArrays(this.gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  private points(data: Float32Array): { vao: WebGLVertexArrayObject; n: number } {
+    return { vao: this.buffer(data, [4], this.gl.STATIC_DRAW).vao, n: data.length / 4 };
+  }
+
+  private buffer(data: Float32Array, layout: readonly number[], usage: number): { vao: WebGLVertexArrayObject; buffer: WebGLBuffer } {
+    const { gl } = this, vao = gl.createVertexArray(), buffer = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+    const stride = layout.reduce((a, b) => a + b, 0) * 4;
+    let offset = 0;
+    layout.forEach((size, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset); offset += size * 4; });
+    gl.bindVertexArray(null);
+    return { vao, buffer };
+  }
+}
+
+/** Directions for a round burst: x, y, depth, random. */
+function shellPoints(): Float32Array {
+  const n = 190, out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const y = 1 - 2 * (i + .5) / n, a = i * 2.39996, r = Math.sqrt(1 - y * y), k = .8 + .3 * Math.random();
+    out.push(Math.cos(a) * r * k, y * k, Math.sin(a) * r, Math.random());
+  }
+  return new Float32Array(out);
+}
+
+/** The Angular shield and its A, drawn in sparks. */
+function shieldPoints(): Float32Array {
+  const out: number[] = [], hull = [[0, -1], [.88, -.69], [.75, .44], [0, .94], [-.75, .44], [-.88, -.69]];
+  const line = (p: number[], q: number[], n: number) => {
+    for (let i = 0; i < n; i++) out.push(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n, (Math.random() - .5) * .4, Math.random());
+  };
+  hull.forEach((p, i) => line(p, hull[(i + 1) % 6], 20));
+  line([-.42, .4], [0, -.62], 20); line([0, -.62], [.42, .4], 20); line([-.24, .04], [.24, .04], 10);
+  return new Float32Array(out);
+}

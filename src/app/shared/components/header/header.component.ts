@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, Component, DestroyRef, ElementRef, HostListener,
+  AfterViewInit, Component, DestroyRef, ElementRef, NgZone, HostListener,
   OnInit, computed, inject, signal,
   ChangeDetectionStrategy
 } from '@angular/core';
@@ -175,6 +175,7 @@ export class HeaderComponent implements OnInit, AfterViewInit {
   private themeService = inject(ThemeService);
   private destroyRef = inject(DestroyRef);
   private el = inject(ElementRef);
+  private zone = inject(NgZone);
 
   // ≤1024 burger. Prototype value is 820 — revert by setting NAV_MIN = 820.
   private static readonly NAV_MIN = 1025;
@@ -220,7 +221,8 @@ export class HeaderComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     this.tick();
-    interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.tick());
+    // tick() writes to the DOM itself, so it must not re-check every view once a second.
+    this.zone.runOutsideAngular(() => interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.tick()));
   }
 
   ngAfterViewInit(): void {

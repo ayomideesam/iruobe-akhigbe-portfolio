@@ -1,7 +1,7 @@
 <!-- ============ HERO ============ -->
-<section class="hero">
+<section #hero class="hero" [class.scene-on]="season.sceneReady()">
   <div class="hero-grid">
-    <div class="hero-col fade-up">
+    <div #heroText class="hero-col fade-up">
       <span class="status-pill">
         <span class="pulse-dot"></span>
         Open to Senior Frontend &amp; Tech Lead roles
@@ -50,7 +50,9 @@
     </div>
 
     <div class="hero-col hero-col-orbit fade-up fade-up-2">
-      <div class="orbit-wrap">
+      <!-- Festive days: the scene stands its centrepiece here and the orbit bows out. -->
+      <div #heroSlot class="orbit-slot">
+      <div class="orbit-wrap" [attr.aria-hidden]="season.sceneReady() || null">
         <div class="orbit-ring"></div>
         <div class="orbit-ring-dashed"></div>
         <div class="orbit-spin">
@@ -67,6 +69,8 @@
           <span class="orbit-center-sub">Expert · 9+ yrs</span>
         </div>
       </div>
+      </div>
+      <div class="season-caption"><app-season part="caption" /></div>
     </div>
   </div>
 

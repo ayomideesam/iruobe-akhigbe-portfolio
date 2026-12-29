@@ -1,10 +1,11 @@
 // app.component.ts — Home v2: ambient canvas background + theme host
 import { AfterViewInit, Component, DestroyRef, ElementRef, NgZone, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter, skip } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter, map, skip } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ThemeService } from './core/services/theme.service';
 import { LoadingService } from './core/services/loading.service';
+import { SeasonService } from './core/services/season.service';
 
 interface CanvasLetter {
   ch: string;
@@ -27,10 +28,12 @@ interface CanvasStar {
   sp: number;
 }
 
+const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
+
 @Component({
   selector: 'app-root',
   template: `
-    <div class="app-shell">
+    <div class="app-shell" [class.festive-season]="season.active()">
       <app-spinner [isLoading]="isSpinner" [text]="loadingText"></app-spinner>
 
       <!-- Ambient background: aurora blobs + canvas letter-field + cursor spotlight -->
@@ -42,6 +45,8 @@ interface CanvasStar {
         <div #spotlight class="spotlight"></div>
       </div>
 
+      <app-season part="stage" />
+
       <!-- First focusable element in the document — WCAG 2.4.1 bypass block. -->
       <a class="skip-link" href="#main-content">Skip to main content</a>
 
@@ -49,7 +54,7 @@ interface CanvasStar {
 
       <!-- tabindex="-1" makes <main> a valid programmatic focus target for both
            the skip link and the post-navigation focus reset. -->
-      <main id="main-content" tabindex="-1">
+      <main id="main-content" tabindex="-1" [class.under-bells]="season.active() && !isHome()">
         <router-outlet></router-outlet>
       </main>
 
@@ -128,6 +133,10 @@ interface CanvasStar {
     }
     /* <main> is only focusable programmatically; never show a ring on it. */
     main:focus { outline: none; }
+    /* Festive days: the bells hang from the nav, so inner pages start a little lower. */
+    main.under-bells { padding-top: 96px; box-sizing: border-box; }
+    @media (max-width: 640px) { main.under-bells { padding-top: 132px; } } /* two rows of bells */
+    main.under-bells:has(app-resume) { padding-top: 160px; } /* its download buttons sit at the very top */
 
     /* Skip link — off-screen until focused, then pinned above the header. */
     .skip-link {
@@ -197,6 +206,12 @@ export class AppComponent implements AfterViewInit {
 
   get isSpinner(): boolean { return this.loadingService.loading(); }
   get loadingText(): string { return this.loadingService.loadingText(); }
+
+  protected readonly season = inject(SeasonService);
+  protected readonly isHome = toSignal(
+    inject(Router).events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), map(e => isHomeUrl(e.urlAfterRedirects))),
+    { initialValue: isHomeUrl(window.location.pathname) }
+  );
 
   private rafId: number | null = null;
   private onMove?: (e: PointerEvent) => void;

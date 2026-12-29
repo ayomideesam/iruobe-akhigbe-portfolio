@@ -292,6 +292,26 @@ h2 {
   box-shadow: 0 10px 24px -10px rgba(10, 102, 194, 0.4);
 }
 
+/* ─── Festive days (29 Dec – 4 Jan) ───
+   The class sits on the app shell because the router creates this page a frame
+   before its own bindings run, and the hero would visibly jump. The slot has its
+   final size from the first paint, so nothing moves when the scene takes over. */
+.orbit-slot { display: contents; }
+:host-context(.festive-season) .hero { padding-top: 232px; }
+:host-context(.festive-season) .hero-col-orbit { flex-direction: column; align-items: center; }
+:host-context(.festive-season) .orbit-slot {
+  display: grid;
+  place-items: center;
+  width: min(520px, 100%);
+  height: clamp(340px, calc(100svh / var(--z, 1) - 460px), 620px);
+}
+:host-context(.festive-season) .orbit-wrap { width: min(400px, 78vw, 100%); transition: opacity 0.5s; }
+.scene-on .orbit-wrap { opacity: 0; visibility: hidden; }
+.season-caption { display: none; }
+:host-context(.festive-season) .season-caption { width: min(520px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 820px) { :host-context(.festive-season) .season-caption { min-height: 153px; } }
+.scene-on .scroll-indicator { visibility: hidden; }
+
 /* ─── Orbit ─── */
 .hero-col-orbit { display: flex; justify-content: center; }
 .orbit-wrap {

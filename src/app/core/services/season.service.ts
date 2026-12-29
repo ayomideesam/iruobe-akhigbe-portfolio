@@ -1,0 +1,119 @@
+import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
+
+/** What the festive scene shows. `off` means the site is its ordinary self. */
+export type SeasonPhase = 'off' | 'freeze' | 'countdown' | 'newYear' | 'weekend' | 'workResumes';
+
+export interface SeasonCopy {
+  title: string;
+  note: string;
+  /** Label of the button that plays with the sculpture. */
+  action: string;
+}
+
+/** The home page lends the scene its hero: the section, the centrepiece slot and the text to stay clear of. */
+export interface SeasonHero {
+  section: HTMLElement;
+  slot: HTMLElement;
+  text: HTMLElement;
+}
+
+const MUTE_KEY = 'iru-season-muted';
+
+/** First and last festive day in Lagos. From 5 January the feature is never downloaded. */
+export const SEASON_START = '2026-12-29';
+export const SEASON_LAST = '2027-01-04';
+
+/** Midnight in Lagos. Nigeria is UTC+1 all year, with no daylight saving. */
+export const NEW_YEAR = Date.UTC(2026, 11, 31, 23, 0, 0);
+
+const lagosDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+
+/** The calendar day in Lagos, as YYYY-MM-DD. */
+export function lagosDay(ms: number): string {
+  return lagosDate.format(ms);
+}
+
+export function phaseOf(day: string): SeasonPhase {
+  if (day < SEASON_START || day > SEASON_LAST) return 'off';
+  if (day <= '2026-12-30') return 'freeze';
+  if (day === '2026-12-31') return 'countdown';
+  if (day === '2027-01-01') return 'newYear';
+  return day === SEASON_LAST ? 'workResumes' : 'weekend';
+}
+
+export const SEASON_COPY: Record<string, SeasonCopy> = {
+  '2026-12-29': { title: 'Change freeze till January.', note: 'Only good vibes are being deployed.', action: 'Shake the tree' },
+  '2026-12-30': { title: 'Last bus to 2027.', note: 'Hold your change. The conductor will not have any.', action: 'Shake the tree' },
+  '2026-12-31': { title: 'Releasing 2027 tonight.', note: 'No rollback plan. We go live at midnight, Lagos time.', action: 'Rush the clock' },
+  '2027-01-01': { title: 'Happy New Year.', note: '2027 is live in production.', action: 'More fireworks' },
+  '2027-01-02': { title: '2027 is stable.', note: 'No incidents so far. Nobody touch anything.', action: 'More fireworks' },
+  '2027-01-03': { title: 'Last free Sunday.', note: 'Iron the shirt. Charge the laptop.', action: 'More fireworks' },
+  '2027-01-04': { title: 'Work resumes today.', note: 'Change freeze lifted. So is the traffic.', action: 'Refill the mug' }
+};
+
+/** Reads `?season=2027-01-01` or `?season=2026-12-31T23:59:40` as Lagos time. */
+export function previewTime(search: string): number | null {
+  const raw = new URLSearchParams(search).get('season');
+  const match = raw?.match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::(\d{2}))?)?$/);
+  if (!match) return null;
+  const ms = Date.parse(`${match[1]}T${match[2] ?? '09:00'}:${match[3] ?? '00'}+01:00`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * The festive calendar. One clock signal; the day, the phase and the copy are all derived from it.
+ * The scene itself lives in src/app/season and is loaded with @defer only while `active()` is true.
+ */
+@Injectable({ providedIn: 'root' })
+export class SeasonService {
+  /** Preview offset, so `?season=…` replays any moment of the season, even after it ends. */
+  private readonly offset = (() => {
+    const at = typeof window === 'undefined' ? null : previewTime(window.location.search);
+    return at === null ? 0 : at - Date.now();
+  })();
+
+  private readonly clock = signal(this.nowMs());
+
+  readonly day = computed(() => lagosDay(this.clock()));
+  readonly phase = computed(() => phaseOf(this.day()));
+  readonly active = computed(() => this.phase() !== 'off');
+  readonly copy = computed<SeasonCopy | null>(() => SEASON_COPY[this.day()] ?? null);
+
+  /** Set by the scene once it has drawn a frame. Until then the page keeps its normal hero. */
+  readonly sceneReady = signal(false);
+  /** Requests from the page to the scene. Each bump is one request. */
+  readonly plays = signal(0);
+  readonly tunes = signal(0);
+  readonly tunePlaying = signal(false);
+
+  readonly hero = signal<SeasonHero | null>(null);
+
+  private readonly mute = signal(readMute());
+  readonly muted = this.mute.asReadonly();
+
+  constructor() {
+    if (!this.active()) return;
+    // Outside the zone, so a tick never re-checks the page. The signal only moves when the day does.
+    const id = inject(NgZone).runOutsideAngular(() => setInterval(() => {
+      const now = this.nowMs();
+      if (lagosDay(now) !== this.day()) this.clock.set(now);
+    }, 250));
+    inject(DestroyRef).onDestroy(() => clearInterval(id));
+  }
+
+  toggleMute(): void {
+    this.mute.update(m => !m);
+    try { localStorage.setItem(MUTE_KEY, String(this.mute())); } catch { /* storage unavailable: lasts for this visit */ }
+  }
+
+  /** Current time, shifted by the preview offset. */
+  nowMs(): number {
+    return Date.now() + this.offset;
+  }
+}
+
+function readMute(): boolean {
+  try { return localStorage.getItem(MUTE_KEY) === 'true'; } catch { return false; }
+}

@@ -14,6 +14,7 @@ import { TestimonialsService } from 'src/app/core/services/testimonials.service'
 import { AtsPdfService } from 'src/app/core/services/ats-pdf.service';
 import { ResumeDataService } from 'src/app/core/services/resume-data.service';
 import { LearningDataService } from 'src/app/core/services/learning-data.service';
+import { SeasonService } from 'src/app/core/services/season.service';
 import { uiScale } from 'src/app/core/utils/ui-scale';
 
 type ProjectKey = 'nxp' | 'costaff' | 'trade' | 'fms' | 'cap' | 'tiger' | 'xpath';
@@ -133,6 +134,11 @@ export class HomeComponent implements OnInit, AfterViewInit {
   private destroyRef = inject(DestroyRef);
   private seoService = inject(SeoService);
   private zone = inject(NgZone);
+  readonly season = inject(SeasonService);
+
+  @ViewChild('hero') private heroRef!: ElementRef<HTMLElement>;
+  @ViewChild('heroText') private heroTextRef!: ElementRef<HTMLElement>;
+  @ViewChild('heroSlot') private heroSlotRef!: ElementRef<HTMLElement>;
 
   get isDarkTheme(): boolean { return this.themeService.isDarkTheme(); }
 
@@ -730,6 +736,8 @@ export class HomeComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
+    this.season.hero.set({ section: this.heroRef.nativeElement, text: this.heroTextRef.nativeElement, slot: this.heroSlotRef.nativeElement });
+    this.destroyRef.onDestroy(() => this.season.hero.set(null));
     this.destroyRef.onDestroy(() => { if (this.swapTimer) clearTimeout(this.swapTimer); });
     this.destroyRef.onDestroy(() => { if (this.expandedKey()) this.unlockBodyScroll(); });
     this.initReveals();
