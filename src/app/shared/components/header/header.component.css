@@ -451,7 +451,7 @@
     letter-spacing: -0.02em;
     color: var(--tx);
 }
-.mm-label-active { color: var(--pr); }
+.mm-link[aria-current='page'] :is(.mm-label, .mm-num) { color: var(--pr); }
 .mm-label-yt {
     flex: 1;
     display: flex;

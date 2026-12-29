@@ -103,27 +103,27 @@ interface HdrTier {
         </div>
 
         <nav class="mm-nav">
-          <a routerLink="/" (click)="closeMenu()" class="mm-i mm-link">
+          <a routerLink="/" routerLinkActive [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" (click)="closeMenu()" class="mm-i mm-link">
             <span class="mm-num">01</span>
             <span class="mm-label mm-label-active">Home</span>
             <svg class="mm-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
           </a>
-          <a routerLink="/services" (click)="closeMenu()" class="mm-i mm-link">
+          <a routerLink="/services" routerLinkActive ariaCurrentWhenActive="page" (click)="closeMenu()" class="mm-i mm-link">
             <span class="mm-num">02</span>
             <span class="mm-label">Services</span>
             <svg class="mm-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
           </a>
-          <a routerLink="/projects" (click)="closeMenu()" class="mm-i mm-link">
+          <a routerLink="/projects" routerLinkActive ariaCurrentWhenActive="page" (click)="closeMenu()" class="mm-i mm-link">
             <span class="mm-num">03</span>
             <span class="mm-label">Projects</span>
             <svg class="mm-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
           </a>
-          <a routerLink="/contact" (click)="closeMenu()" class="mm-i mm-link">
+          <a routerLink="/contact" routerLinkActive ariaCurrentWhenActive="page" (click)="closeMenu()" class="mm-i mm-link">
             <span class="mm-num">04</span>
             <span class="mm-label">Contact</span>
             <svg class="mm-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
           </a>
-          <a routerLink="/resume" (click)="closeMenu()" class="mm-i mm-link">
+          <a routerLink="/resume" routerLinkActive ariaCurrentWhenActive="page" (click)="closeMenu()" class="mm-i mm-link">
             <span class="mm-num">05</span>
             <span class="mm-label">Resume</span>
             <svg class="mm-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
