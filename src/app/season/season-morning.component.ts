@@ -13,11 +13,15 @@ import { prefersStill, trimsFor } from './trims';
   template: `
     <span class="sun" aria-hidden="true"><i class="rays"></i><i class="disc"></i></span>
     <div class="ledge">
-      <button type="button" class="alarm" aria-label="Alarm clock" (click)="ring()"><img src="assets/season/clock.webp" alt="" width="178" height="243" loading="lazy"></button>
+      <button type="button" class="alarm" aria-label="Alarm clock: it is seven in the morning" (click)="ring()"><img src="assets/season/clock.webp" alt="" width="178" height="243" loading="lazy"></button>
       <button type="button" class="cock" aria-label="Wake the cockerel" (click)="crow(true)">
-        <img class="still" src="assets/season/cock.webp" alt="" width="313" height="329" loading="lazy">
-        <img class="loud" src="assets/season/cock-crow.webp" alt="" width="288" height="341" loading="lazy">
-        @if (hat(); as h) { <img [class]="'hat ' + h" [src]="'assets/season/hat-' + h + '.webp'" alt="" [attr.width]="h === 'santa' ? 132 : 90" [attr.height]="h === 'santa' ? 93 : 116" loading="lazy"> }
+        @if (hat(); as h) {
+          <img class="still" [src]="'assets/season/cock-' + h + '.webp'" alt="" width="360" height="402" loading="lazy">
+          <img class="loud" [src]="'assets/season/cock-crow-' + h + '.webp'" alt="" width="360" height="402" loading="lazy">
+        } @else {
+          <img class="still" src="assets/season/cock.webp" alt="" width="313" height="329" loading="lazy">
+          <img class="loud bare" src="assets/season/cock-crow.webp" alt="" width="288" height="341" loading="lazy">
+        }
       </button>
       <span role="status">
         @if (crowing()) { <q class="by-cock">{{ say()?.morning }}</q> }
@@ -38,25 +42,22 @@ import { prefersStill, trimsFor } from './trims';
     button:hover { transform: scale(1.06); }
     button:focus-visible { outline: 2px solid var(--pr); outline-offset: 5px; border-radius: 16px; }
     button img { display: block; width: 100%; height: auto; filter: drop-shadow(0 9px 8px rgba(0, 0, 0, .38)); }
-    .cock { right: 7%; width: 156px; height: 164px; }
+    .cock { right: 7%; width: 164px; height: 172px; }
     .cock img { position: absolute; left: 0; bottom: 0; }
-    .cock .loud { width: 92%; left: 1%; opacity: 0; }
+    .cock .loud { opacity: 0; } .cock .loud.bare { width: 92%; left: 1%; }
     :host(.crowing) .loud { opacity: 1; } :host(.crowing) .still { opacity: 0; }
-    .cock .hat { width: 34%; left: 0; bottom: 89%; rotate: -16deg; transition: transform .25s cubic-bezier(.3, 1.8, .5, 1); }
-    .cock .hat.party { width: 19%; left: 8%; bottom: 90%; }
-    :host(.crowing) .hat { transform: translate(9px, 6px) rotate(24deg); }
     .alarm { left: 7%; width: 84px; height: 115px; }
-    :host(.ringing) .alarm img { animation: shake .09s linear infinite alternate; }
+    :host(.ringing) .alarm img { animation: shake .09s linear 24 alternate; }
     q { position: absolute; padding: 10px 15px; background: #fff; color: #10131f; font: 700 14.5px/1.3 Sora, sans-serif; quotes: none; box-shadow: 0 8px 22px rgba(0, 0, 0, .34); animation: pop .35s cubic-bezier(.3, 1.7, .5, 1); }
-    .by-cock { right: calc(7% + 158px); bottom: 104px; border-radius: 16px 16px 3px 16px; }
-    .by-clock { left: calc(7% + 92px); bottom: 62px; border-radius: 16px 16px 16px 3px; }
+    .by-cock { right: calc(7% + 164px); bottom: 118px; border-radius: 16px 16px 3px 16px; }
+    .by-clock { left: calc(7% + 92px); bottom: 62px; max-width: 250px; border-radius: 16px 16px 16px 3px; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes shake { from { transform: rotate(-7deg) translateX(-2px); } to { transform: rotate(7deg) translateX(2px); } }
     @keyframes pop { from { opacity: 0; transform: scale(.4); } }
     @media (max-width: 767px) {
       .cock { width: 118px; height: 124px; right: 3%; } .alarm { width: 62px; height: 85px; left: 4%; }
       .disc { left: -80px; top: -80px; width: 160px; height: 160px; } .rays { left: -230px; top: -230px; width: 460px; height: 460px; } .sun { top: calc(var(--ledge, 190px) - 40px); }
-      .by-cock { right: 12px; bottom: 140px; font-size: 13px; } .by-clock { left: 4%; bottom: 94px; font-size: 13px; }
+      .by-cock { right: 12px; bottom: 140px; font-size: 13px; } .by-clock { left: calc(4% + 78px); bottom: 26px; max-width: min(118px, 30vw); font-size: 13px; }
     }
     @media (prefers-reduced-motion: reduce) { .rays, q, .alarm img { animation: none !important; } .sun, .rays, button { transition: none; } }
     @media print { .sun, .ledge { display: none; } }
@@ -103,8 +104,10 @@ export class SeasonMorningComponent implements AfterViewInit {
     this.ringing.set(true);
     this.chimes.muted = this.season.muted();
     this.chimes.unlock();
+    // It rings for a reason: the button to press is the one that moves.
+    if (!prefersStill()) this.host.closest('section')?.querySelector('.cta-buttons .btn-primary')?.animate?.([{ transform: 'none' }, { transform: 'scale(1.09) rotate(-1.5deg)', offset: .2 }, { transform: 'scale(1.09) rotate(1.5deg)', offset: .5 }, { transform: 'scale(1.06) rotate(-1deg)', offset: .8 }, { transform: 'none' }], { duration: 640, iterations: 5, easing: 'ease-in-out' });
     for (let i = 0; i < 16; i++) this.later(() => this.chimes.ring(i % 2 ? 12 : 11, .5), 60 + i * 95);
-    this.later(() => this.ringing.set(false), 2200);
+    this.later(() => this.ringing.set(false), 4200);
   }
 
   private later(run: () => void, ms: number): void {

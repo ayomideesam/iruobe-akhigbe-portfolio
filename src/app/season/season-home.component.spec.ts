@@ -83,6 +83,14 @@ describe('festive parts of the Home page', () => {
     expect(host.classList).not.toContain('crowing');
   });
 
+  it('should point the alarm at the button that gets in touch', () => {
+    const { host, section } = place(SeasonMorningComponent, '<div class="slot"></div><p class="cta-buttons"><a class="btn-primary"></a></p>', '.slot');
+    const button = section.querySelector<HTMLElement>('.btn-primary')!, shake = vi.fn();
+    button.animate = shake;
+    host.querySelector<HTMLButtonElement>('.alarm')!.click();
+    expect(shake).toHaveBeenCalledOnce();
+  });
+
   it('should bring the cat back to the first row when the windows are stacked for a phone', () => {
     let resized = () => undefined as void;
     vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { resized = cb; } observe() {} disconnect() {} });
@@ -108,6 +116,13 @@ describe('festive parts of the Home page', () => {
       section.append(fixture.nativeElement); fixture.detectChanges();
       return { fixture, section, clock: fixture.nativeElement.querySelector('.clock') as HTMLElement, bursts: vi.spyOn(TestBed.inject(SeasonService).bursts, 'set') };
     }
+
+    it('should explain itself the first time the clock appears, and only then', () => {
+      const { fixture, section, clock } = night();
+      expect(clock.textContent).toContain('one night in Lagos');
+      vi.advanceTimersByTime(7000); go(section, .2); fixture.detectChanges();
+      expect(clock.textContent).not.toContain('one night in Lagos');
+    });
 
     it('should not let off its fireworks on the next page', () => {
       const { fixture, section, bursts } = night();

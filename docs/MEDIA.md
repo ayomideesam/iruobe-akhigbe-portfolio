@@ -58,7 +58,7 @@ revalidate), so a new deploy is picked up straight away.
 known size of each, with exact cell positions in `digits.webp` (0–9) and `bells.webp` (A K H I G B E R U O).
 They are requested only from 29 December to 4 January (Lagos), after the page is idle, and never with Data
 Saver on. The Services page adds the hamper (`hamper-*`: ten provisions, basket, bow and cellophane) and the
-small ornaments (`bit-*`: ten each for Christmas, New Year and the first day back), the bows in three colours (`hamper-bow`, `-green`, `-blue`) and the cloth flags of the bunting (`bunting.webp`, one strip of six). The dust on the Projects page is drawn in code and has no file. The Contact page adds the five apps as ornaments (`channel-*`, plus `channel-email-open` for its reaction), the ankara-lined `envelope` and `seal` of a sent message, and the `highlighter` of 4 January; its name in lights is drawn in code over `night.webp` and `dawn.webp`. The Home page is one night in Lagos and adds the `moon`, the cat (`cat-asleep`, `cat-awake`, and `cat-leap`, one strip of seven poses in the order of `POSE` in `src/app/season/home-night.ts`), the `drone` with its parcel, the `generator`, the padlocks (`lock`, `lock-open`), the toolbox (`toolbox`, `toolbox-open`) with `tool-roller` and `tool-spanner`, the sky `lantern`, the washing-line `peg`, the train (`engine`, `wagon`, and `wheel`, which is cut from the wagon and must match it), the cockerel (`cock`, `cock-crow`) and the alarm `clock`. Its four sounds (`cat`, `gen`, `train`, `cock`, all `.m4a`) are fetched only when somebody presses the thing that makes them. The random surprises on hover and press (`src/app/season/tricks/`) reuse these pictures and add `cracker-left`, `cracker-right`, `snowball`, `snow-splat`, `cork` and `banger`; each is fetched the first time its surprise is dealt. After the season the folder can be deleted together with `src/app/season/`, once the `festive` entries in `src/app/pages/resume/live/cv.ts` and the few helpers the Resume page takes from `src/app/season/trims.ts` are moved out.
+small ornaments (`bit-*`: ten each for Christmas, New Year and the first day back), the bows in three colours (`hamper-bow`, `-green`, `-blue`) and the cloth flags of the bunting (`bunting.webp`, one strip of six). The dust on the Projects page is drawn in code and has no file. The Contact page adds the five apps as ornaments (`channel-*`, plus `channel-email-open` for its reaction), the ankara-lined `envelope` and `seal` of a sent message, and the `highlighter` of 4 January; its name in lights is drawn in code over `night.webp` and `dawn.webp`. The Home page is one night in Lagos and adds the `moon`, the cat (`cat-asleep`, `cat-awake`, and `cat-leap`, one strip of seven poses in the order of `POSE` in `src/app/season/home-night.ts`), the `drone` with its parcel, the `generator`, the padlocks (`lock`, `lock-open`), the toolbox (`toolbox`, `toolbox-open`) with `tool-roller` and `tool-spanner`, the sky `lantern`, the washing-line `peg`, the train (`engine`, `wagon`, `brake-van`, and `wheel`, which is cut from the wagon and must match it), the cockerel (`cock`, `cock-crow` for 4 January, and the same two wearing each hat, `cock-santa` and so on, all four on one canvas so the feet stay put) and the alarm `clock`. Its four sounds (`cat`, `gen`, `train`, `cock`, all `.m4a`) are fetched only when somebody presses the thing that makes them. So is `train-run.m4a`, the train under way: 9 seconds, of which `src/app/season/engine/steam-loop.ts` repeats .5 to 8.5. The random surprises on hover and press (`src/app/season/tricks/`) reuse these pictures and add `cracker-left`, `cracker-right`, `snowball`, `snow-splat`, `cork` and `banger`; each is fetched the first time its surprise is dealt. After the season the folder can be deleted together with `src/app/season/`, once the `festive` entries in `src/app/pages/resume/live/cv.ts` and the few helpers the Resume page takes from `src/app/season/trims.ts` are moved out.
 
 The Resume page adds `cv-*`: the rubber stamp and pad, and Christmas versions (snow, bows, fairy lights) of the objects
 below. The string of lights under the nav is `nav-bulbs.webp` (8 cells, lit above unlit) on `nav-pine`, `nav-tinsel` or
@@ -79,6 +79,17 @@ Christmas version, and `artFor()` picks between them. The tech, LinkedIn and Git
 rendered blank. The ID card uses the employers' own files from `assets/logos/`. `voice/` holds the spoken greetings, one
 short AAC file per phrase, named `<language>-<always|stars|fireworks|notes>.m4a` as `helloFor()` in `cv.ts` asks for them. Nothing inside `app-season` or
 `app-cv-live` reaches the PDFs or print, so a new part belongs inside one of the two.
+
+## Sketches (`src/assets/sketches/`)
+
+One pencil drawing per business on the Services page, named after the industry's `key` in `services-data.service.ts`, plus
+the `pencil` that draws them. 720x600, grey on pure white: the page multiplies them onto its paper, so any tint in the white
+would show as a box. They stay all year.
+
+## YouTube card (`src/assets/channel/`)
+
+The presenter (`ayo`) and one thumbnail per video in `channel-card.component.ts`. Shorts are 216x384, long videos 640x360.
+They are fetched when the card first opens. They stay all year.
 
 ## Settings
 

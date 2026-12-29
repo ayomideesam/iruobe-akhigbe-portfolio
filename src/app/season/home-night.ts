@@ -62,9 +62,9 @@ export function leapBeats(leap: number, run: number): Beat[] {
 
 export interface Sayings { midnight: string; morning: string; clock: string }
 const SAYINGS: Record<'stars' | 'fireworks' | 'notes', Sayings> = {
-  stars: { midnight: 'Merry Christmas!', morning: 'Kukurukuuu! Merry Christmas!', clock: 'Five more minutes…' },
-  fireworks: { midnight: 'Happy New Year!', morning: 'Kukurukuuu! Happy New Year!', clock: 'Good morning, 2027!' },
-  notes: { midnight: 'It’s Monday.', morning: 'Kukurukuuu! Work resumes today!', clock: 'Holiday over. Up!' }
+  stars: { midnight: 'Merry Christmas!', morning: 'Kukurukuuu! Merry Christmas!', clock: 'It’s 7am. A good time to get in touch.' },
+  fireworks: { midnight: 'Happy New Year!', morning: 'Kukurukuuu! Happy New Year!', clock: 'Good morning, 2027! A good time to get in touch.' },
+  notes: { midnight: 'It’s Monday.', morning: 'Kukurukuuu! Work resumes today!', clock: 'Holiday over. A good time to get in touch.' }
 };
 export function sayingsFor(day: string): Sayings | null {
   const trims = trimsFor(day);

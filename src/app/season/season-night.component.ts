@@ -18,10 +18,12 @@ import { prefersStill } from './trims';
       <div class="glow"></div>
       <div class="track"><img src="assets/season/moon.webp" alt="" width="344" height="341"></div>
     </div>
-    <button type="button" class="clock" [class.struck]="struck()" [attr.aria-label]="late() ? 'Skip to sunrise' : 'Skip to midnight'" (click)="skip()">
+    <button type="button" class="clock" [class.struck]="struck()" [class.telling]="telling()" [attr.aria-label]="late() ? 'Skip to sunrise' : 'Skip to midnight'" (click)="skip()">
       <img [src]="'assets/season/' + (dawn() ? 'clock' : 'moon') + '.webp'" alt="" width="26" height="26">
       <span class="time">{{ time() }}</span>
-      <span class="say">{{ struck() ? say()?.midnight : late() ? 'Skip to sunrise' : 'Skip to midnight' }}</span>
+      <!-- How far the night has got, with sunrise at the end of it. -->
+      <span class="night" aria-hidden="true"><i [style.transform]="'translateX(' + 38 * done() + 'px)'"></i><b></b></span>
+      <span class="say">@if (telling() && !struck()) { <span>This page is one night<span class="wide"> in Lagos</span>. Scroll to sunrise.</span> } @else { {{ struck() ? say()?.midnight : late() ? 'Skip to sunrise' : 'Skip to midnight' }} }</span>
     </button>
   `,
   styles: `
@@ -39,14 +41,21 @@ import { prefersStill } from './trims';
     .clock { position: fixed; left: 20px; bottom: 22px; z-index: 40; display: flex; align-items: center; height: 44px; padding: 0 9px; border: 1px solid var(--gbrd2); border-radius: 99px; background: color-mix(in srgb, var(--bg) 84%, transparent); color: var(--tx); font: 600 14px/1 Outfit, sans-serif; cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(16px); transition: opacity .35s, transform .45s cubic-bezier(.3, 1.6, .5, 1), visibility 0s .45s; }
     :host(.up) .clock { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
     .clock:focus-visible { outline: 2px solid var(--pr); outline-offset: 3px; }
-    .clock img { width: 26px; height: 26px; object-fit: contain; }
-    .time { min-width: 5ch; margin-left: 8px; font-variant-numeric: tabular-nums; text-align: left; }
+    .clock img { flex: none; width: 26px; height: 26px; object-fit: contain; }
+    .time { flex: none; min-width: 5ch; margin-left: 8px; font-variant-numeric: tabular-nums; text-align: left; }
     .say { display: grid; max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 500; opacity: 0; transition: max-width .45s cubic-bezier(.3, 1, .4, 1), opacity .3s; }
     .clock:hover .say, .clock:focus-visible .say, .struck .say { max-width: 200px; padding: 0 7px 0 4px; opacity: 1; }
+    .night { position: relative; flex: none; width: 58px; height: 14px; margin: 0 4px 0 8px; }
+    .night::before { content: ''; position: absolute; left: 3px; right: 16px; top: 6px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #5b6cc4, #ff9d3c); }
+    .night i { position: absolute; left: 0; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--tx); transition: transform .3s linear; }
+    .night b { position: absolute; right: 0; top: 1px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle, #fff6d8 30%, #ffb43c); box-shadow: 0 0 8px rgba(255, 170, 70, .8); }
+    .telling .say { max-width: 200px; padding: 0 9px 0 6px; white-space: normal; line-height: 1.3; font-size: 13px; text-align: left; opacity: 1; } .telling { height: 54px; }
     .struck { border-color: #ffc94d; box-shadow: 0 0 0 3px rgba(255, 201, 77, .25), 0 0 34px rgba(255, 201, 77, .5); }
     @media (max-width: 1099px) { .track img { opacity: .4; } }
-    @media (max-width: 767px) { .clock { left: 14px; bottom: 16px; } }
-    @media (prefers-reduced-motion: reduce) { .track, .clock, .say, .sky { transition: none; } }
+    .telling { background: var(--bg); }
+    @media (max-width: 767px) { .clock { left: 14px; bottom: 16px; } .telling :is(.night, .wide) { display: none; } .telling .say { max-width: 158px; } }
+    @media (max-width: 339px) { .telling .time { display: none; } }
+    @media (prefers-reduced-motion: reduce) { .track, .clock, .say, .sky, .night i { transition: none; } }
     @media print { .sky, .clock { display: none; } }
   `
 })
@@ -57,11 +66,16 @@ export class SeasonNightComponent implements AfterViewInit {
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly t = signal(-1);
   protected readonly struck = signal(false);
-  protected readonly up = computed(() => this.t() > 0 && this.t() < 1.12);
+  /** The first time the clock appears it says what it is for. */
+  protected readonly telling = signal(false);
+  private told = false;
+  protected readonly up = computed(() => this.t() > 0 && this.t() < 1.03);
   protected readonly late = computed(() => this.t() >= MIDNIGHT - .01);
   protected readonly dawn = computed(() => this.t() >= CLOCK_IN);
+  protected readonly done = computed(() => Math.min(1, Math.max(0, this.t())));
   protected readonly time = computed(() => clockAt(this.t()));
   protected readonly say = computed(() => sayingsFor(this.season.day()));
+  private tell?: ReturnType<typeof setTimeout>;
   private rest: ReturnType<typeof setTimeout>[] = [];
   private ends = (): [Element, Element] | null => {
     const first = document.getElementById('projects'), last = document.getElementById('cta');
@@ -75,7 +89,7 @@ export class SeasonNightComponent implements AfterViewInit {
       addEventListener('scroll', onScroll, { passive: true });
       addEventListener('resize', onScroll, { passive: true });
       this.look();
-      this.destroyRef.onDestroy(() => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); clearTimeout(wait); this.rest.forEach(clearTimeout); });
+      this.destroyRef.onDestroy(() => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); clearTimeout(wait); clearTimeout(this.tell); this.rest.forEach(clearTimeout); });
     });
   }
 
@@ -84,6 +98,11 @@ export class SeasonNightComponent implements AfterViewInit {
     if (!ends) return;
     const before = this.t(), now = Math.round(nightAt(ends[0].getBoundingClientRect().top, ends[1].getBoundingClientRect().top, innerHeight) * 1000) / 1000;
     this.t.set(now);
+    if (this.up() && !this.told) {
+      this.told = true;
+      this.telling.set(true);
+      this.tell = setTimeout(() => this.telling.set(false), 6500);
+    }
     this.host.querySelector<HTMLElement>('.track')!.style.transform = `translateY(${moonAt(now)}%)`;
     // Not when the page opens halfway down, only when somebody scrolls past it.
     if (before > -1 && crossesMidnight(before, now)) this.strike();
