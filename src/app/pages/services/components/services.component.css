@@ -893,6 +893,7 @@
   border-color: rgba(var(--card-accent-rgb), 0.45);
   box-shadow: 0 26px 54px -24px rgba(var(--card-accent-rgb), 0.5);
 }
+.ind-sketch { margin: 8px 0 20px; }
 .ind-head {
   display: flex;
   align-items: center;

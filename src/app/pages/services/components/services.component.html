@@ -207,6 +207,7 @@
       @for (i of industries; track i.key; let idx = $index) {
         <article appPointerGlow class="ind-card reveal" [style.--rvl-i]="idx"
                  [style.--card-accent]="i.accent" [style.--card-accent-rgb]="i.accentRgb">
+          <app-sketch class="ind-sketch" [name]="i.key" />
           <div class="ind-head">
             <span class="ind-icon" [ngClass]="iconMotion(i.key, idx)" [innerHTML]="sanitizeIcon(i.icon)"></span>
             <h3 class="ind-sector">{{ i.sector }}</h3>
