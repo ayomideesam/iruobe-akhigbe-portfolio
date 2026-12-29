@@ -66,12 +66,16 @@
         <ol class="lj-months">
             @for (m of journey.months; track m.label) {
             <li class="lj-month" [attr.data-state]="m.state">
+                @if (m.image) {
                 <picture>
                     <source type="image/avif" [attr.srcset]="m.image | media:'avif'" sizes="64px">
                     <source type="image/webp" [attr.srcset]="m.image | media:'webp'" sizes="64px">
                     <img [src]="m.image | media:'src'" width="64" height="68" loading="lazy" decoding="async"
                         [alt]="m.name + ' badge: ' + (m.state === 'earned' ? 'earned' : m.state === 'missed' ? 'not earned' : 'in progress')">
                 </picture>
+                } @else {
+                <span class="lj-month-blank" role="img" [attr.aria-label]="m.name + ' badge: not earned'"></span>
+                }
                 <span class="lj-month-label">{{ m.label }}</span>
                 @if (m.state === 'current') {
                 <span class="lj-month-tag">In progress</span>
@@ -121,7 +125,8 @@
     }
 
     <footer class="lj-foot">
-        Figures and badges from my {{ journey.platform }} profile, as of
-        <time [attr.datetime]="journey.asOfIso">{{ journey.asOfLabel }}</time>. Badge artwork © {{ journey.platform }}.
+        Streak, XP, league and monthly badges from my {{ journey.platform }} profile, as of
+        <time [attr.datetime]="journey.asOfIso">{{ journey.asOfLabel }}</time>. {{ variant === 'card' ? 'The other records' : 'Achievements' }} as of
+        <time [attr.datetime]="journey.badgesAsOfIso">{{ journey.badgesAsOfLabel }}</time>. Badge artwork © {{ journey.platform }}.
     </footer>
 </article>

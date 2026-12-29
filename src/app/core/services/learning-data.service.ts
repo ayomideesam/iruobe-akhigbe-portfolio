@@ -17,7 +17,8 @@ export interface LearningMonth {
    label: string;
    name: string;
    state: 'earned' | 'missed' | 'current';
-   image: string;
+   /** Left out when Duolingo's web profile does not show the badge; a plain grey disc stands in. */
+   image?: string;
 }
 
 export interface LearningAward {
@@ -37,6 +38,9 @@ export interface LanguageJourney {
    /** Every figure below is a snapshot from this date — update it with the numbers. */
    asOfIso: string;
    asOfLabel: string;
+   /** Records and achievements are only in the phone app, so they carry their own date. */
+   badgesAsOfIso: string;
+   badgesAsOfLabel: string;
    headline: string;
    intro: string;
    streak: { days: number; label: string; image: string };
@@ -50,7 +54,7 @@ export interface LanguageJourney {
 /**
  * Akhigbe's French progress, centralised like project data so the home card, the projects panel
  * and the resume never disagree. Figures and badge artwork come from his own Duolingo profile
- * (3 Oct 2026). Only claims visible there are made — no CEFR level. Badge paths stay literal so
+ * (29 Dec 2026; the records and achievements, 3 Oct 2026). Only claims visible there are made — no CEFR level. Badge paths stay literal so
  * scripts/optimize-media.mjs can find and compress them.
  */
 @Injectable({ providedIn: 'root' })
@@ -60,18 +64,20 @@ export class LearningDataService {
          language: 'French',
          platform: 'Duolingo',
          startedLabel: 'March 2026',
-         asOfIso: '2026-10-03',
-         asOfLabel: '3 Oct 2026',
+         asOfIso: '2026-12-29',
+         asOfLabel: '29 Dec 2026',
+         badgesAsOfIso: '2026-10-03',
+         badgesAsOfLabel: '3 Oct 2026',
          headline: 'Learning French, one day at a time',
-         intro: 'I have practised French every day since March 2026, and the reason is practical. Francophone Africa — Abidjan, Dakar, Cotonou, Lomé — is building its banking and payment rails right now, and I want to help build them in French, not through a translator. It is the same habit that ships software: show up daily, fix the mistakes, protect the streak.',
-         streak: { days: 94, label: 'day streak — my longest yet', image: '/assets/img/duolingo/record-streak.png' },
+         intro: 'I have practised French since March 2026, and every single day since July. The reason is practical. Francophone Africa — Abidjan, Dakar, Cotonou, Lomé — is building its banking and payment rails right now, and I want to help build them in French, not through a translator. It is the same habit that ships software: show up daily, fix the mistakes, protect the streak.',
+         streak: { days: 181, label: 'day streak — my longest yet', image: '/assets/img/duolingo/record-streak.png' },
          stats: [
-            { value: '15,031', label: 'Total XP' },
+            { value: '20,187', label: 'Total XP' },
             { value: 'Obsidian', label: 'Current league' },
-            { value: '5 of 7', label: 'Monthly badges' },
+            { value: '5 of 9', label: 'Monthly badges' },
          ],
          records: [
-            { value: '94', label: 'Longest streak', date: 'Oct 2026', image: '/assets/img/duolingo/record-streak.png' },
+            { value: '181', label: 'Longest streak', date: 'Dec 2026', image: '/assets/img/duolingo/record-streak.png' },
             { value: '#4', label: 'Highest league finish', date: 'Aug 2026', image: '/assets/img/duolingo/record-league.png' },
             { value: '634', label: 'Most XP in a day', date: 'Mar 2026', image: '/assets/img/duolingo/record-most-xp.png' },
             { value: '16', label: 'Perfect lessons in a day', date: 'Mar 2026', image: '/assets/img/duolingo/record-perfect-lessons.png' },
@@ -84,7 +90,9 @@ export class LearningDataService {
             { label: 'Jul', name: 'July', state: 'earned', image: '/assets/img/duolingo/month-jul.png' },
             { label: 'Aug', name: 'August', state: 'earned', image: '/assets/img/duolingo/month-aug.png' },
             { label: 'Sep', name: 'September', state: 'earned', image: '/assets/img/duolingo/month-sep.png' },
-            { label: 'Oct', name: 'October', state: 'current', image: '/assets/img/duolingo/month-oct.png' },
+            { label: 'Oct', name: 'October', state: 'missed', image: '/assets/img/duolingo/month-oct.png' },
+            { label: 'Nov', name: 'November', state: 'missed' },
+            { label: 'Dec', name: 'December', state: 'current', image: '/assets/img/duolingo/month-dec.png' },
          ],
          awards: [
             { name: 'Cheerleader', tier: '100', level: 5, levels: 5, note: 'Maxed out', image: '/assets/img/duolingo/award-cheerleader.png' },

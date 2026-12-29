@@ -30,8 +30,18 @@ describe('LearningDataService', () => {
       if (current.length) expect(journey.months.at(-1)?.state).toBe('current');
    });
 
+   it('should show every month up to the date of the figures', () => {
+      const until = new Date(journey.asOfIso).toLocaleString('en', { month: 'long' });
+      expect(journey.months.at(-1)?.name).toBe(until);
+      expect(journey.months.length).toBe(new Date(journey.asOfIso).getMonth() - 1); // March is the first
+   });
+
+   it('should never date the phone-app badges later than the figures', () => {
+      expect(Date.parse(journey.badgesAsOfIso)).toBeLessThanOrEqual(Date.parse(journey.asOfIso));
+   });
+
    it('should point every badge at the cut-outs in assets/img/duolingo', () => {
-      const images = [journey.streak.image, ...journey.records.map(r => r.image), ...journey.months.map(m => m.image), ...journey.awards.map(a => a.image)];
+      const images = [journey.streak.image, ...journey.records.map(r => r.image), ...journey.months.flatMap(m => m.image ?? []), ...journey.awards.map(a => a.image)];
       images.forEach(src => expect(src).toMatch(/^\/assets\/img\/duolingo\/[a-z-]+\.png$/));
    });
 

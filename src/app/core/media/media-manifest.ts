@@ -252,6 +252,14 @@ export const MEDIA_MANIFEST: MediaManifest = {
       "fallback": "/assets/media/img/month-aug-207.cff02706a5.png",
       "source": "af565119fe|v1|avif q60 e6 444|webp q80 e6 smart|jpeg mozjpeg q80"
     },
+    "assets/img/duolingo/month-dec.png": {
+      "width": 220,
+      "height": 241,
+      "avif": "/assets/media/img/month-dec-220.f43efd033d.avif 220w",
+      "webp": "/assets/media/img/month-dec-220.236c97a923.webp 220w",
+      "fallback": "/assets/media/img/month-dec-220.f5012d41e6.png",
+      "source": "8700f3c90a|v1|avif q60 e6 444|webp q80 e6 smart|jpeg mozjpeg q80"
+    },
     "assets/img/duolingo/month-jul.png": {
       "width": 207,
       "height": 242,
@@ -327,10 +335,10 @@ export const MEDIA_MANIFEST: MediaManifest = {
     "assets/img/duolingo/record-streak.png": {
       "width": 201,
       "height": 258,
-      "avif": "/assets/media/img/record-streak-201.c8f836ce4e.avif 201w",
-      "webp": "/assets/media/img/record-streak-201.35e815cae9.webp 201w",
-      "fallback": "/assets/media/img/record-streak-201.9be28f6fa5.png",
-      "source": "2dacbe6665|v1|avif q60 e6 444|webp q80 e6 smart|jpeg mozjpeg q80"
+      "avif": "/assets/media/img/record-streak-201.66d056e137.avif 201w",
+      "webp": "/assets/media/img/record-streak-201.6357ff522f.webp 201w",
+      "fallback": "/assets/media/img/record-streak-201.c3181e7093.png",
+      "source": "e86a25b070|v1|avif q60 e6 444|webp q80 e6 smart|jpeg mozjpeg q80"
     },
     "assets/img/fraud-dashboard-dark.png": {
       "width": 1830,

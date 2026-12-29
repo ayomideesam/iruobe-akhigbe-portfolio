@@ -213,7 +213,7 @@
 /* ── Monthly badges ── */
 .lj-months {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 10px;
     margin: 0;
     padding: 0;
@@ -223,15 +223,16 @@
 .lj-month { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .lj-month picture { width: min(100%, 68px); aspect-ratio: 1 / 1.05; }
 .lj-month[data-state="missed"] picture { opacity: 0.55; }
+.lj-month-blank { width: min(100%, 60px); aspect-ratio: 1; margin: 2px 0 4px; border: 3px solid var(--gbrd2); border-radius: 50%; background: var(--glass2); }
 
 .lj-month-label { font: 600 12px Sora, sans-serif; color: var(--tx); }
 .lj-month[data-state="missed"] .lj-month-label { color: var(--tx2); font-weight: 500; }
 
 .lj-month-tag {
-    padding: 2px 8px;
+    padding: 2px 6px;
     border-radius: 999px;
     font: 600 9.5px Sora, sans-serif;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
     white-space: nowrap;
     color: var(--lj-flame);
@@ -359,7 +360,7 @@
     .lj-record { padding: 14px 6px 12px; }
     .lj-record picture { width: 62px; height: 74px; }
     .lj-record-label { font-size: 12px; }
-    .lj-months { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 16px; }
+    .lj-months { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 16px; }
 }
 
 @media (max-width: 400px) {
