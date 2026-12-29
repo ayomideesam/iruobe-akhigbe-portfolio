@@ -1,32 +1,15 @@
 // app.component.ts — Home v2: ambient canvas background + theme host
-import { AfterViewInit, Component, DestroyRef, ElementRef, NgZone, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, NgZone, ViewChild, effect, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map, skip } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ThemeService } from './core/services/theme.service';
 import { LoadingService } from './core/services/loading.service';
+import { LetterField } from './core/ambient/letter-field';
+import { uiScale } from './core/utils/ui-scale';
 import { SeasonService } from './core/services/season.service';
 
-interface CanvasLetter {
-  ch: string;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  op: number;
-  rot: number;
-  vr: number;
-  born: number;
-}
 
-interface CanvasStar {
-  x: number;
-  y: number;
-  r: number;
-  ph: number;
-  sp: number;
-}
 
 const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
 
@@ -41,11 +24,13 @@ const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
         <div class="aurora aurora-1"></div>
         <div class="aurora aurora-2"></div>
         <div class="aurora aurora-3"></div>
-        <canvas #bgCanvas class="letter-canvas"></canvas>
         <div #spotlight class="spotlight"></div>
       </div>
 
       <app-season part="stage" />
+
+      <!-- After the scene, so festive dust and confetti drift in front of it. -->
+      <canvas #bgCanvas class="letter-canvas" aria-hidden="true"></canvas>
 
       <!-- First focusable element in the document — WCAG 2.4.1 bypass block. -->
       <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -109,21 +94,23 @@ const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
     }
 
     .letter-canvas {
-      position: absolute;
+      position: fixed;
       inset: 0;
+      z-index: 0;
+      pointer-events: none;
       width: 100%;
       height: 100%;
     }
 
     .spotlight {
       position: absolute;
-      left: 50%;
-      top: 38%;
+      left: 0;
+      top: 0;
       width: 540px;
       height: 540px;
       border-radius: 50%;
       background: radial-gradient(circle, rgba(var(--prr), 0.11), transparent 62%);
-      transform: translate(-50%, -50%);
+      transform: translate(calc(50vw / var(--z, 1) - 270px), calc(38vh / var(--z, 1) - 270px));
     }
 
     main {
@@ -213,9 +200,7 @@ export class AppComponent implements AfterViewInit {
     { initialValue: isHomeUrl(window.location.pathname) }
   );
 
-  private rafId: number | null = null;
-  private onMove?: (e: PointerEvent) => void;
-  private onResize?: () => void;
+  private field: LetterField | null = null;
 
   constructor() {
     // WCAG 2.4.3: after a route change, focus moves to <main> so keyboard and
@@ -229,137 +214,26 @@ export class AppComponent implements AfterViewInit {
       setTimeout(() => document.getElementById('main-content')?.focus({ preventScroll: true }));
     });
 
-    this.destroyRef.onDestroy(() => {
-      if (this.rafId) cancelAnimationFrame(this.rafId);
-      if (this.onMove) window.removeEventListener('pointermove', this.onMove);
-      if (this.onResize) window.removeEventListener('resize', this.onResize);
-    });
+    this.destroyRef.onDestroy(() => this.field?.destroy());
+    // Only matters for the still picture shown under reduced motion.
+    effect(() => { this.themeService.isDarkTheme(); this.season.fieldMood(); this.letterPresence(); this.field?.redraw(); });
   }
 
   ngAfterViewInit(): void {
-    this.initCanvas();
+    this.field = new LetterField(this.canvasRef.nativeElement, this.spotRef.nativeElement, {
+      dark: () => this.themeService.isDarkTheme(),
+      mood: () => this.season.fieldMood(),
+      presence: () => this.letterPresence(),
+      scale: uiScale,
+      still: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    });
+    this.ngZone.runOutsideAngular(() => this.field?.start());
   }
 
-  // Canvas letter-field — ported verbatim from the design prototype's initCanvas().
-  // Every constant, easing and physics value is byte-identical to the reference.
-  private initCanvas(): void {
-    const cv = this.canvasRef?.nativeElement;
-    if (!cv || this.rafId) return;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return;
-
-    const chars = 'AKHIGBEIRUOBE'.split('');
-    let W = 0, H = 0, dpr = 1;
-    const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = window.innerWidth; H = window.innerHeight;
-      cv.width = W * dpr; cv.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    this.onResize = resize;
-    window.addEventListener('resize', resize);
-    resize();
-
-    const depths = [{ s: 26, o: 0.10 }, { s: 42, o: 0.16 }, { s: 60, o: 0.22 }];
-    let letters: CanvasLetter[] = [], stars: CanvasStar[] = [], seeded = false;
-    const mouse = { x: -9e3, y: -9e3 };
-    const spot = { x: 0, y: 0 };
-
-    const seed = (t: number) => {
-      letters = chars.map((ch, i) => {
-        const d = depths[i % 3];
-        const a = Math.random() * Math.PI * 2;
-        const sp = 2.2 + Math.random() * 3.4;
-        return {
-          ch, x: W / 2, y: H * 0.42, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-          size: d.s * (0.85 + Math.random() * 0.35), op: d.o + Math.random() * 0.05,
-          rot: (Math.random() - 0.5) * 0.5, vr: (Math.random() - 0.5) * 0.004, born: t
-        };
-      });
-      stars = Array.from({ length: 55 }, () => ({
-        x: Math.random() * W, y: Math.random() * H, r: 0.6 + Math.random() * 1.3,
-        ph: Math.random() * Math.PI * 2, sp: 0.3 + Math.random() * 0.8
-      }));
-      spot.x = W / 2; spot.y = H * 0.4;
-      seeded = true;
-    };
-
-    this.onMove = (e: PointerEvent) => { mouse.x = e.clientX; mouse.y = e.clientY; };
-    window.addEventListener('pointermove', this.onMove);
-
-    const loop = (t: number) => {
-      if (W !== window.innerWidth || H !== window.innerHeight) resize();
-      if (!seeded) {
-        if (W > 0 && H > 0) seed(t);
-        else { this.rafId = requestAnimationFrame(loop); return; }
-      }
-      const dark = this.themeService.isDarkTheme();
-      const rgb = dark ? '129,140,248' : '79,70,229';
-      ctx.clearRect(0, 0, W, H);
-
-      // stars
-      for (const s of stars) {
-        const tw = 0.25 + 0.55 * Math.abs(Math.sin(s.ph + t * 0.001 * s.sp));
-        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7);
-        ctx.fillStyle = 'rgba(' + rgb + ',' + (tw * (dark ? 0.5 : 0.35)).toFixed(3) + ')';
-        ctx.fill();
-      }
-      // constellation lines
-      ctx.lineWidth = 1;
-      for (let i = 0; i < letters.length; i++) for (let j = i + 1; j < letters.length; j++) {
-        const a = letters[i], b = letters[j];
-        const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-        if (d2 < 32400) {
-          ctx.strokeStyle = 'rgba(' + rgb + ',' + (0.07 * (1 - d2 / 32400)).toFixed(3) + ')';
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        }
-      }
-      // letters
-      for (const L of letters) {
-        const dx = L.x - mouse.x, dy = L.y - mouse.y;
-        const dist = Math.hypot(dx, dy);
-        let glow = 0;
-        if (dist < 230) {
-          glow = 1 - dist / 230;
-          if (dist > 0.01) {
-            const f = glow * 0.55;
-            L.vx += (dx / dist) * f; L.vy += (dy / dist) * f;
-          }
-        }
-        L.x += L.vx; L.y += L.vy;
-        L.vx *= 0.965; L.vy *= 0.965;
-        const sp = Math.hypot(L.vx, L.vy);
-        if (sp < 0.12) { const a = Math.random() * Math.PI * 2; L.vx += Math.cos(a) * 0.02; L.vy += Math.sin(a) * 0.02; }
-        const spd2 = Math.hypot(L.vx, L.vy);
-        if (spd2 > 3.2) { L.vx *= 3.2 / spd2; L.vy *= 3.2 / spd2; }
-        const m = 44;
-        if (L.x < -m) L.x = W + m; else if (L.x > W + m) L.x = -m;
-        if (L.y < -m) L.y = H + m; else if (L.y > H + m) L.y = -m;
-        L.rot += L.vr;
-        if (L.rot > 0.35 || L.rot < -0.35) L.vr *= -1;
-
-        const born = Math.min(1, (t - L.born) / 900);
-        ctx.save();
-        ctx.translate(L.x, L.y);
-        ctx.rotate(L.rot);
-        ctx.font = '400 ' + L.size + 'px Macondo, serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.shadowColor = 'rgba(' + rgb + ',0.8)';
-        ctx.shadowBlur = 4 + glow * 22;
-        ctx.fillStyle = 'rgba(' + rgb + ',' + ((L.op + glow * 0.30) * born).toFixed(3) + ')';
-        ctx.fillText(L.ch, 0, 0);
-        ctx.restore();
-      }
-      // spotlight lerp
-      if (mouse.x > -8e3) { spot.x += (mouse.x - spot.x) * 0.07; spot.y += (mouse.y - spot.y) * 0.07; }
-      const spotEl = this.spotRef?.nativeElement;
-      if (spotEl) { spotEl.style.left = spot.x + 'px'; spotEl.style.top = spot.y + 'px'; }
-
-      this.rafId = requestAnimationFrame(loop);
-    };
-
-    this.ngZone.runOutsideAngular(() => {
-      this.rafId = requestAnimationFrame(loop);
-    });
+  /** In the festive hero the bells already spell the name, so the letters take over as it scrolls away. */
+  private letterPresence(): number {
+    if (!this.isHome() || !this.season.sceneReady()) return 1;
+    const k = Math.max(0, Math.min(1, window.scrollY / window.innerHeight * 1.6 - 0.6));
+    return k * k * (3 - 2 * k);
   }
 }

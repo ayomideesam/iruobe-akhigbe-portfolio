@@ -5,6 +5,7 @@ import { NEW_YEAR, SeasonService } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
 import { uiScale } from '../core/utils/ui-scale';
 import { AULD_LANG_SYNE, Chimes, JINGLE_BELLS, Note } from './engine/chimes';
+import { FestiveMood, fieldMoodFor } from './field-moods';
 import { Stage, StageLayout, StageMood } from './engine/stage';
 
 const MOODS: Record<string, Omit<StageMood, 'dark'>> = {
@@ -73,6 +74,8 @@ export class SeasonStageComponent implements AfterViewInit {
   private tuneTimers: ReturnType<typeof setTimeout>[] = [];
   private cursor = '';
   private lastDay = '';
+  private field: FestiveMood | null = null;
+  private fieldDay = '';
 
   constructor() {
     const destroy = inject(DestroyRef);
@@ -83,11 +86,19 @@ export class SeasonStageComponent implements AfterViewInit {
       this.chimes.destroy();
       this.stage?.destroy();
       this.season.sceneReady.set(false);
+      this.season.fieldMood.set(null);
     });
 
     effect(() => {
       const day = this.season.day(), dark = this.theme.isDarkTheme(), hero = this.season.hero();
       untracked(() => this.dress(day, dark, !!hero));
+    });
+    effect(() => {
+      const day = this.season.day();
+      this.field = fieldMoodFor(day, () => NEW_YEAR - this.season.nowMs());
+      if (this.fieldDay === '2026-12-31' && day === '2027-01-01') this.field?.celebrate();
+      this.fieldDay = day;
+      this.season.fieldMood.set(this.field);
     });
     effect(() => { this.chimes.muted = this.season.muted(); });
     this.onRequest(this.season.plays, () => this.play());
@@ -231,6 +242,7 @@ export class SeasonStageComponent implements AfterViewInit {
   // ─── Play ───
 
   private play(): void {
+    this.field?.celebrate();
     const { stage } = this;
     if (!stage) return;
     if (MOODS[this.season.day()]?.piece === 'year') stage.fireworks(5);

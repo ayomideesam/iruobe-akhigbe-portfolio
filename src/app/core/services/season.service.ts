@@ -1,3 +1,4 @@
+import type { FieldMood } from '../ambient/letter-field';
 import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
 
 /** What the festive scene shows. `off` means the site is its ordinary self. */
@@ -87,6 +88,9 @@ export class SeasonService {
   readonly plays = signal(0);
   readonly tunes = signal(0);
   readonly tunePlaying = signal(false);
+
+  /** How the drifting letters and dots behave today. Set by the scene's lazy chunk. */
+  readonly fieldMood = signal<FieldMood | null>(null);
 
   readonly hero = signal<SeasonHero | null>(null);
 
