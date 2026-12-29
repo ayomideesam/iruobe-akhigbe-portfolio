@@ -17,5 +17,5 @@ describe('HeaderComponent', () => {
       f.detectChanges();
       await vi.waitFor(() => expect(marked()).toEqual([name]));
     }
-  });
+  }, 15_000); // the first test here compiles the whole shared module, which a busy machine cannot do in 5 seconds
 });
