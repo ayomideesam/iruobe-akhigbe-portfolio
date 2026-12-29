@@ -6,6 +6,7 @@
         <span class="trail"></span>
     </div>
     <section class="contact-hero">
+        <app-season part="light" />
         <h1 class="contact-title">
             <span appRainbowHover class="contact-title-line">Let's Create Something</span>
             <span class="gradient-text">Extraordinary</span>
@@ -42,6 +43,7 @@
         <section class="contact-schedule">
             <div class="schedule-card">
                 <div class="schedule-icon">
+                    <app-season part="calendar" />
                     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 </div>
                 <div class="schedule-content">
@@ -60,11 +62,12 @@
         <!-- Contact Methods Grid -->
         <section class="contact-methods">
             <div class="methods-grid">
-                @for (method of contactMethods; track method.title) {
+                @for (method of contactMethods; track method.title; let i = $index) {
                 <a [href]="method.link" target="_blank" rel="noopener noreferrer"
                     class="method-card" [ngClass]="method.colorClass"
                     [@methodHover]="method.isHovered ? 'hovered' : 'rest'" (mouseenter)="method.isHovered = true"
                     (mouseleave)="method.isHovered = false">
+                    <app-season part="channel" [at]="i" />
                     <div class="method-icon" [innerHTML]="method.icon | safeHtml"></div>
                     <div class="method-content">
                         <h3>{{method.title}}</h3>
@@ -89,6 +92,7 @@
             <span class="form-aura form-aura-a" aria-hidden="true"></span>
             <span class="form-aura form-aura-b" aria-hidden="true"></span>
             <span class="form-sheen" aria-hidden="true"></span>
+            <app-season part="edge" />
             <div class="form-container">
                 <div class="form-header">
                     <h2>Send me a message</h2>
@@ -101,10 +105,11 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                     Lagos time (WAT, UTC+1) — I typically reply within 24 hours
                 </p>
+                <app-season part="sky" [text]="contactForm.controls['name'].value || (submitSuccess() ? submittedName : '')" />
                 <form #emailForm="ngForm" [formGroup]="contactForm" (ngSubmit)="onSubmit($event)" class="contact-form" method="POST" name="contact">
                     <div class="form-grid">
                         <div class="form-group">
-                            <label for="name">Name</label>
+                            <label for="name"><app-season part="lamp" [at]="0" [on]="contactForm.controls['name'].valid" />Name</label>
                             <div class="input-wrapper">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -122,7 +127,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="email">Email</label>
+                            <label for="email"><app-season part="lamp" [at]="1" [on]="contactForm.controls['email'].valid" />Email</label>
                             <div class="input-wrapper">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -143,7 +148,7 @@
                         </div>
 
                         <div class="form-group full-width">
-                            <label for="subject">Subject</label>
+                            <label for="subject"><app-season part="lamp" [at]="2" [on]="contactForm.controls['subject'].valid" />Subject</label>
                             <div class="input-wrapper">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -164,7 +169,7 @@
                         </div>
 
                         <div class="form-group full-width">
-                            <label for="message">Message</label>
+                            <label for="message"><app-season part="lamp" [at]="3" [on]="contactForm.controls['message'].valid" />Message</label>
                             <div class="input-wrapper">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -198,6 +203,7 @@
                             </svg>
                             @if (isSubmitting()) {<div class="loader"></div>}
                         </span>
+                        <app-season part="seal" [on]="contactForm.valid" />
                     </button>
                 </form>
 
@@ -211,6 +217,7 @@
                             <line x1="6" y1="6" x2="18" y2="18"></line>
                         </svg>
                     </button>
+                    <app-season part="sent" [text]="submittedName" />
                     <svg class="success-icon" [@checkmarkAnimation] xmlns="http://www.w3.org/2000/svg" width="32"
                         height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round">

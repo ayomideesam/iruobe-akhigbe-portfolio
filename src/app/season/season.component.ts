@@ -1,18 +1,24 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
 import { SeasonBuntingComponent } from './season-bunting.component';
+import { SeasonCalendarComponent } from './season-calendar.component';
 import { SeasonCaptionComponent } from './season-caption.component';
 import { SeasonDustComponent } from './season-dust.component';
 import { SeasonFinaleComponent } from './season-finale.component';
 import { SeasonFuseComponent } from './season-fuse.component';
 import { SeasonHamperComponent } from './season-hamper.component';
 import { SeasonHatComponent } from './season-hat.component';
+import { SeasonLightComponent } from './season-light.component';
 import { SeasonLightsComponent } from './season-lights.component';
 import { SeasonOrnamentComponent } from './season-ornaments.component';
 import { SeasonParcelComponent } from './season-parcel.component';
+import { SeasonPostComponent } from './season-post.component';
 import { SeasonRoadComponent } from './season-road.component';
+import { SeasonSentComponent } from './season-sent.component';
+import { SeasonSkyComponent } from './season-sky.component';
 import { SeasonSparksComponent } from './season-sparks.component';
 import { SeasonStageComponent } from './season-stage.component';
+import { SeasonChannelComponent } from './season-channel.component';
 import { SeasonWrapComponent } from './season-wrap.component';
 
 /**
@@ -23,13 +29,16 @@ import { SeasonWrapComponent } from './season-wrap.component';
 @Component({
   selector: 'app-season',
   standalone: true,
-  imports: [SeasonStageComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonOrnamentComponent],
+  imports: [SeasonStageComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: contents; }
     /* The hamper's own height, so the page does not jump when it arrives. */
     .hamper-room { height: calc(clamp(48px, 7vw, 96px) + min(540px, (min(100vw, 1240px) - 48px - clamp(24px, 5vw, 72px)) / 2)); }
     @media (max-width: 767px) { .hamper-room { height: calc(clamp(48px, 7vw, 96px) + 320px + min(430px, 100vw - 48px)); } }
+    /* The sky over the message form is wider than the fields when there is room for it. */
+    .sky-room, app-season-sky { display: block; height: clamp(280px, 34vw, 400px); margin: 0 0 34px; }
+    @media (min-width: 1100px) { .sky-room, app-season-sky { margin-inline: calc(50% - min(530px, 50vw - 108px)); } }
   `,
   template: `
     @if (season.active()) {
@@ -46,6 +55,14 @@ import { SeasonWrapComponent } from './season-wrap.component';
         @case ('dust') { @defer (on idle) { <app-season-dust [at]="at()" /> } }
         @case ('parcel') { @defer (on idle) { <app-season-parcel [at]="at()" /> } }
         @case ('wrap') { @defer (on idle) { <app-season-wrap [at]="at()" /> } }
+        @case ('light') { @defer (on idle) { <app-season-light /> } }
+        @case ('calendar') { @defer (on idle) { <app-season-calendar /> } }
+        @case ('channel') { @defer (on idle) { <app-season-channel [at]="at()" /> } }
+        @case ('edge') { @defer (on idle) { <app-season-post kind="edge" /> } }
+        @case ('lamp') { @defer (on idle) { <app-season-post kind="lamp" [at]="at()" [on]="on()" /> } }
+        @case ('seal') { @defer (on idle) { <app-season-post kind="seal" [on]="on()" /> } }
+        @case ('sky') { @defer (on idle) { <app-season-sky [text]="text()" /> } @placeholder { <div class="sky-room"></div> } }
+        @case ('sent') { @defer (on immediate) { <app-season-sent [text]="text()" /> } }
         @case ('dangle') { @defer (on idle) { <app-season-ornament kind="dangle" [at]="at()" /> } }
         @case ('perch') { @defer (on idle) { <app-season-ornament kind="perch" [at]="at()" /> } }
         @case ('tucked') { @defer (on idle) { <app-season-ornament kind="tucked" [at]="at()" /> } }
@@ -62,8 +79,12 @@ import { SeasonWrapComponent } from './season-wrap.component';
   `
 })
 export class SeasonComponent {
-  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper'>();
+  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper'>();
   /** Place in a repeated row. */
   readonly at = input(0);
+  /** Lights a lamp, or drops the seal. */
+  readonly on = input(false);
+  /** Words the part shows, such as the name a visitor types. */
+  readonly text = input<string | null | undefined>('');
   protected readonly season = inject(SeasonService);
 }

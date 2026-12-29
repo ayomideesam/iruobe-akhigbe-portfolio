@@ -1,6 +1,10 @@
+/* Arial cut to Sora's width and line height, so nothing moves when the web font arrives. */
+@font-face { font-family: "Sora Fallback"; font-weight: 100 599; src: local("Arial"), local("Roboto"); size-adjust: 112.5%; ascent-override: 86.2%; descent-override: 25.8%; line-gap-override: 0%; }
+@font-face { font-family: "Sora Fallback"; font-weight: 600 800; src: local("Arial Bold"), local("Roboto Bold"); size-adjust: 106.7%; ascent-override: 90.9%; descent-override: 27.2%; line-gap-override: 0%; }
+
 /* contact.component.css */
 :host {
-    font-family: "Sora", serif;
+    font-family: "Sora", "Sora Fallback", sans-serif;
     display: block;
 }
 
@@ -43,7 +47,7 @@ svg {
     line-height: 1.12;
     letter-spacing: -0.03em;
     margin-bottom: 1.5rem;
-    font-family: "Outfit", "Sora", Verdana, Tahoma, sans-serif;
+    font-family: "Outfit", "Sora", "Sora Fallback", sans-serif;
 }
 
 .contact-title-line {
@@ -51,7 +55,7 @@ svg {
 }
 
 .gradient-text {
-    font-family: "Sora", Verdana, Tahoma, sans-serif;
+    font-family: "Sora", "Sora Fallback", sans-serif;
     display: block;
     background: linear-gradient(45deg, var(--primary-color), var(--accent-color));
     -webkit-background-clip: text;
@@ -61,7 +65,7 @@ svg {
 
 .accent-dot {
     color: var(--primary-color);
-    font-family: "Sora", Verdana, Tahoma, sans-serif;
+    font-family: "Sora", "Sora Fallback", sans-serif;
 }
 
 .contact-subtitle {
@@ -249,10 +253,11 @@ svg {
     border-radius: 24px;
     padding: 3rem;
     box-shadow: var(--shadow-lg);
-    font-family: "Sora", sans-serif;
+    font-family: "Sora", "Sora Fallback", sans-serif;
     position: relative;
     isolation: isolate;
-    overflow: hidden;
+    /* clip, not hidden: hidden let focus and scrollIntoView slide the whole form up inside its own card. */
+    overflow: clip;
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.55));
     border: 1px solid rgba(22, 24, 50, 0.1);
     backdrop-filter: blur(14px) saturate(130%);
@@ -383,7 +388,7 @@ svg {
 .form-container h2 {
     text-align: center;
     margin: 0;
-    font-family: "Outfit", "Sora", sans-serif;
+    font-family: "Outfit", "Sora", "Sora Fallback", sans-serif;
     font-size: clamp(1.9rem, 1.4rem + 2vw, 2.5rem);
     font-weight: 800;
     letter-spacing: -0.02em;
@@ -589,7 +594,7 @@ textarea:focus+svg {
 }
 
 .button-content span {
-    font-family: "Sora", sans-serif;
+    font-family: "Sora", "Sora Fallback", sans-serif;
     font-size: 1.05rem;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -1283,3 +1288,45 @@ textarea:focus+svg {
         gap: 0.5rem;
     }
 }
+
+/* ── Festive season: the page is a post office for the week. ──────────────── */
+/* The sparkler writes where the two dots stand. */
+:host-context(.festive-season) .accent-dot { visibility: hidden; }
+:host-context(.festive-season) .contact-hero { margin-bottom: 3.25rem; }
+
+/* The chips become luggage tags, each on its own string. */
+:host-context(.festive-season) .contact-info-bar { gap: 1.6rem 0.9rem; margin-top: 2.6rem; }
+:host-context(.festive-season) .info-chip { position: relative; padding-left: 1.7rem; border-radius: 16px 10px 10px 16px; transform-origin: 13px -14px; animation: tagSwing 4.6s ease-in-out infinite; }
+:host-context(.festive-season) .info-chip:nth-child(2) { animation-delay: -1.3s; }
+:host-context(.festive-season) .info-chip:nth-child(3) { animation-delay: -2.6s; }
+:host-context(.festive-season) .info-chip:nth-child(4) { animation-delay: -3.7s; }
+:host-context(.festive-season) .info-chip:hover { animation-play-state: paused; }
+:host-context(.festive-season) .info-chip::before { content: ''; position: absolute; left: 9px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border: 2px solid #d9a531; border-radius: 50%; }
+:host-context(.festive-season) .info-chip::after { content: ''; position: absolute; left: 13px; bottom: calc(50% + 4px); width: 1.5px; height: calc(50% + 16px); background: linear-gradient(#e9c46a, #b98a2c); pointer-events: none; }
+@keyframes tagSwing { 0%, 100% { transform: rotate(-1.7deg); } 50% { transform: rotate(1.7deg); } }
+/* Each icon does its own job when its tag is reached: the pin lands, the hands turn, the globe spins. */
+:host-context(.festive-season) .info-chip:nth-child(2):hover svg { animation: pinLand 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+:host-context(.festive-season) .info-chip:nth-child(3):hover polyline { transform-origin: 12px 12px; animation: turnOnce 1.2s ease-in-out; }
+:host-context(.festive-season) .info-chip:nth-child(4):hover svg { animation: turnOnce 1.4s ease-in-out; }
+@keyframes pinLand { 0% { transform: translateY(-22px); } 100% { transform: none; } }
+@keyframes turnOnce { to { transform: rotate(360deg); } }
+
+/* A tear-off calendar needs more room than an icon, and its leaves fall past the edge of the card. */
+:host-context(.festive-season) .schedule-icon { width: 96px; height: 100px; background: none; }
+:host-context(.festive-season) .schedule-icon > svg { display: none; }
+
+:host-context(.festive-season) label { display: flex; align-items: center; min-height: 26px; }
+:host-context(.festive-season) .success-icon { display: none; }
+:host-context(.festive-season) .success-background { overflow: hidden; }
+
+@media (max-width: 480px) {
+    /* Stacked tags hang from one another. */
+    :host-context(.festive-season) .contact-info-bar { gap: 1.15rem; align-items: flex-start; width: max-content; margin-inline: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    :host-context(.festive-season) .info-chip,
+    :host-context(.festive-season) .info-chip:hover svg,
+    :host-context(.festive-season) .info-chip:hover polyline { animation: none !important; }
+}
+/* Room for the ornament above the text of each card. */
+:host-context(.festive-season) .method-icon { margin-bottom: 2.4rem; }

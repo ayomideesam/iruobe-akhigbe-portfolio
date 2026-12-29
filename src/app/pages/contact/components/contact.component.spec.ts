@@ -29,4 +29,16 @@ describe('ContactComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  // The season must never celebrate a message that was not sent.
+  it('should show the sealed envelope only after a message has really been sent', () => {
+    const has = () => !!fixture.nativeElement.querySelector('.success-background app-season');
+    expect(has()).toBe(false);
+    component.showErrorMessage.set(true);
+    fixture.detectChanges();
+    expect(has()).toBe(false);
+    component.submitSuccess.set(true);
+    fixture.detectChanges();
+    expect(has()).toBe(true);
+  });
 });
