@@ -21,7 +21,7 @@ function dust(): HTMLCanvasElement {
 }
 
 /**
- * Harmattan season: dust settles on the first screen of each project, and somebody has written in it.
+ * Harmattan season: dust settles on both screens of each project, and somebody has written in it.
  * Moving over it wipes it off. The picture underneath still opens with one click, a keyboard focus cleans
  * it at once, and without motion there is no dust at all.
  */
@@ -39,7 +39,7 @@ function dust(): HTMLCanvasElement {
   `
 })
 export class SeasonDustComponent implements AfterViewInit {
-  /** Which project this is, so each screen has its own words. */
+  /** Which screen this is, so each one has its own words. */
   readonly at = input(0);
   private readonly season = inject(SeasonService);
   private readonly zone = inject(NgZone);
@@ -147,5 +147,7 @@ export class SeasonDustComponent implements AfterViewInit {
     this.done = true;
     this.host.classList.add('clean');
     if (at) this.season.bursts.set(at);
+    // Fourteen screens can carry a canvas, so a clean one gives its memory back.
+    setTimeout(() => { this.host.replaceChildren(); this.ctx = null; }, 1000);
   }
 }

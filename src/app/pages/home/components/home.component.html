@@ -552,6 +552,7 @@
 <!-- ============ EXPANDED PROJECT OVERLAY (desktop only) ============ -->
 @if (expandedProject; as ep) {
   <div class="expand-overlay" (click)="closeExpand()">
+    <app-season part="fall" />
     <article class="expand-window" (click)="$event.stopPropagation()">
       <div class="tl-bar">
         <div class="tl">
@@ -567,7 +568,8 @@
         </div>
         <span class="tl-url">{{ ep.url }}</span>
       </div>
-      <div class="expand-shot">
+      <div class="expand-shot season-wrap-only">
+        <app-season part="frame" />
         <picture>
           <source type="image/avif" [attr.srcset]="ep.img | media:'avif'" sizes="(min-width: 1200px) 1100px, 92vw">
           <source type="image/webp" [attr.srcset]="ep.img | media:'webp'" sizes="(min-width: 1200px) 1100px, 92vw">

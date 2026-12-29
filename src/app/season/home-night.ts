@@ -1,7 +1,6 @@
 import { trimsFor } from './trims';
 
-/** The Home page is one night in Lagos: seven in the evening at the first project, seven in the morning at the last panel. */
-const START = 19 * 60, LENGTH = 12 * 60;
+/** The sky behind the Home page is one night: dusk at the first project, sunrise at the last panel. Every clock shows the real time. */
 export const MIDNIGHT = 5 / 12;
 /** First light. */
 export const CLOCK_IN = 10.5 / 12;
@@ -11,9 +10,24 @@ const clamp = (t: number) => Math.min(1, Math.max(0, t));
 /** How far through the night the page is, from the tops of its first and last sections. Below 0 is the hero, which has its own sky. */
 export const nightAt = (first: number, last: number, view: number): number => (view * .55 - first) / Math.max(1, last - first);
 
-export function clockAt(t: number): string {
-  const m = (START + Math.round(clamp(t) * LENGTH / 5) * 5) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** The visitor's own time, the same one the clock in the nav shows. */
+export const timeOf = (now: Date): string => now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+/** Where the hands of a clock point, in degrees from twelve. */
+export const handsAt = (now: Date) => ({ hour: (now.getHours() % 12) * 30 + now.getMinutes() / 2, minute: now.getMinutes() * 6 });
+
+const LAGOS_HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', hour12: false });
+/** What the alarm clock says: the time where the visitor is, and what a message can expect in Lagos at that moment. */
+export function alarmSays(now: Date): string {
+  const hour = +LAGOS_HOUR.format(now) % 24;
+  return `It’s ${timeOf(now)}. ${hour >= 7 && hour < 22 ? 'A good time to get in touch.' : 'Write now and it’s first in line in the morning.'}`;
+}
+
+/** Runs at every full minute, until the returned function is called. */
+export function everyMinute(run: () => void): () => void {
+  let id: ReturnType<typeof setTimeout>;
+  const wait = () => { id = setTimeout(() => { run(); wait(); }, 60_000 - Date.now() % 60_000); };
+  wait();
+  return () => clearTimeout(id);
 }
 
 /** Height of the moon in percent of the window, highest in the small hours. It keeps to the margin, so it is never behind the words. */
@@ -60,11 +74,11 @@ export function leapBeats(leap: number, run: number): Beat[] {
   return beats;
 }
 
-export interface Sayings { midnight: string; morning: string; clock: string }
+export interface Sayings { midnight: string; morning: string }
 const SAYINGS: Record<'stars' | 'fireworks' | 'notes', Sayings> = {
-  stars: { midnight: 'Merry Christmas!', morning: 'Kukurukuuu! Merry Christmas!', clock: 'It’s 7am. A good time to get in touch.' },
-  fireworks: { midnight: 'Happy New Year!', morning: 'Kukurukuuu! Happy New Year!', clock: 'Good morning, 2027! A good time to get in touch.' },
-  notes: { midnight: 'It’s Monday.', morning: 'Kukurukuuu! Work resumes today!', clock: 'Holiday over. A good time to get in touch.' }
+  stars: { midnight: 'Merry Christmas!', morning: 'Kukurukuuu! Merry Christmas!' },
+  fireworks: { midnight: 'Happy New Year!', morning: 'Kukurukuuu! Happy New Year!' },
+  notes: { midnight: 'It’s Monday.', morning: 'Kukurukuuu! Work resumes today!' }
 };
 export function sayingsFor(day: string): Sayings | null {
   const trims = trimsFor(day);

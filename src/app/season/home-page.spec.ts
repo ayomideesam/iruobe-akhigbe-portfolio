@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { CLOCK_IN, MIDNIGHT, POSE, Perch, clockAt, crossesMidnight, leapBeats, leapTo, moonAt, nightAt, sayingsFor } from './home-night';
+import { CLOCK_IN, MIDNIGHT, POSE, Perch, alarmSays, crossesMidnight, handsAt, leapBeats, leapTo, moonAt, nightAt, sayingsFor, timeOf } from './home-night';
 
 describe('festive Home page', () => {
-  it('should run one night from seven in the evening to seven in the morning', () => {
-    expect([0, MIDNIGHT, 1].map(clockAt)).toEqual(['19:00', '00:00', '07:00']);
-    expect(clockAt(-1)).toBe('19:00');
-    expect(clockAt(4)).toBe('07:00');
+  it('should tell the real time, in words and on the dial', () => {
+    const evening = new Date(2026, 11, 29, 18, 49), noon = new Date(2026, 11, 29, 12, 0);
+    expect(timeOf(evening)).toMatch(/^6:49\sPM$/);
+    expect(alarmSays(evening)).toMatch(/^It’s 6:49\sPM\. /);
+    expect(handsAt(evening)).toEqual({ hour: 204.5, minute: 294 });
+    expect(handsAt(noon)).toEqual({ hour: 0, minute: 0 });
   });
 
-  it('should move the clock in steps a reader can follow', () => {
-    for (let t = 0; t <= 1; t += .013) expect(+clockAt(t).slice(3) % 5, clockAt(t)).toBe(0);
+  it('should not promise an answer while it is night in Lagos', () => {
+    expect(alarmSays(new Date('2026-12-30T10:00:00+01:00'))).toContain('A good time to get in touch.');
+    expect(alarmSays(new Date('2026-12-30T03:00:00+01:00'))).toContain('first in line in the morning');
   });
 
   it('should strike midnight on the way down only', () => {

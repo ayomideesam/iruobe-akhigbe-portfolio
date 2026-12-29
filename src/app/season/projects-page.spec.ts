@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectDataService } from '../core/services/project-data.service';
 import { DUST_LINES, handwriting, missingLetters, wipeCells, wiped } from './dust';
 import { SeasonBuntingComponent } from './season-bunting.component';
+import { SeasonFrameComponent } from './season-frame.component';
 import { route } from './season-parcel.component';
 import { SeasonWrapComponent } from './season-wrap.component';
 
@@ -13,8 +14,8 @@ describe('festive Projects page', () => {
     for (const line of Object.values(DUST_LINES).flat()) expect(missingLetters(line), line).toEqual([]);
   });
 
-  it('should have different words for each project, every day', () => {
-    const count = TestBed.inject(ProjectDataService).getProjects().length;
+  it('should have different words on both screens of every project, every day', () => {
+    const count = TestBed.inject(ProjectDataService).getProjects().length * 2;
     for (const lines of Object.values(DUST_LINES)) expect(new Set(Array.from({ length: count }, (_, i) => lines[i % lines.length])).size).toBe(count);
   });
 
@@ -38,6 +39,17 @@ describe('festive Projects page', () => {
     expect(frames.map(f => f.offset)).toEqual([0, .25, .5, .75, 1]);
     expect(frames[4]['transform']).toContain('translate(200px, 5px)');
     expect(route([{ x: 7, y: 5 }], 13)).toHaveLength(1);
+  });
+
+  it('should dress an opened picture on every day of the season and leave it alone afterwards', () => {
+    for (const [day, garland] of [['2026-12-30', 'pine'], ['2027-01-01', 'tinsel'], ['2027-01-04', 'cable'], ['2027-01-05', null]] as const) {
+      vi.spyOn(Date, 'now').mockReturnValue(Date.parse(`${day}T09:00:00+01:00`));
+      TestBed.resetTestingModule();
+      const f = TestBed.createComponent(SeasonFrameComponent);
+      f.detectChanges();
+      const string = f.nativeElement.querySelector('.string') as HTMLElement | null;
+      expect(string?.style.backgroundImage ?? null, day).toEqual(garland && expect.stringContaining(`nav-${garland}`));
+    }
   });
 
   it('should untie a gift for the mouse and for the keyboard', () => {

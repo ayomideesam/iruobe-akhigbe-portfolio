@@ -83,6 +83,17 @@ describe('festive parts of the Home page', () => {
     expect(host.classList).not.toContain('crowing');
   });
 
+  it('should keep the alarm clock on the current time', () => {
+    vi.setSystemTime(new Date(2026, 11, 29, 18, 49, 30));
+    const { fixture, host } = place(SeasonMorningComponent, '<div class="cta-panel"></div>', 'section');
+    const alarm = host.querySelector<HTMLButtonElement>('.alarm')!;
+    expect(alarm.getAttribute('aria-label')).toMatch(/6:49\sPM/);
+    vi.advanceTimersByTime(31_000); fixture.detectChanges();
+    expect(alarm.getAttribute('aria-label')).toMatch(/6:50\sPM/);
+    alarm.click(); fixture.detectChanges();
+    expect(host.querySelector('.by-clock')?.textContent).toMatch(/6:50\sPM/);
+  });
+
   it('should point the alarm at the button that gets in touch', () => {
     const { host, section } = place(SeasonMorningComponent, '<div class="slot"></div><p class="cta-buttons"><a class="btn-primary"></a></p>', '.slot');
     const button = section.querySelector<HTMLElement>('.btn-primary')!, shake = vi.fn();
@@ -119,9 +130,18 @@ describe('festive parts of the Home page', () => {
 
     it('should explain itself the first time the clock appears, and only then', () => {
       const { fixture, section, clock } = night();
-      expect(clock.textContent).toContain('one night in Lagos');
+      expect(clock.textContent).toContain('turns to sunrise');
       vi.advanceTimersByTime(7000); go(section, .2); fixture.detectChanges();
-      expect(clock.textContent).not.toContain('one night in Lagos');
+      expect(clock.textContent).not.toContain('turns to sunrise');
+    });
+
+    it('should show the real time however far down the page is', () => {
+      vi.setSystemTime(new Date(2026, 11, 29, 18, 49, 5));
+      const { fixture, section, clock } = night();
+      for (const t of [.2, .6, .95]) {
+        go(section, t); fixture.detectChanges();
+        expect(clock.querySelector('.time')?.textContent, `${t}`).toMatch(/6:49\sPM/);
+      }
     });
 
     it('should not let off its fireworks on the next page', () => {

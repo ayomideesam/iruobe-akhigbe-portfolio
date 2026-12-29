@@ -647,6 +647,11 @@ h2 {
 }
 /* 19px hit area without overlapping the neighbouring control */
 .tl-btn::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; }
+/* A finger needs more room than a pointer: 34px each, side by side. */
+@media (pointer: coarse), (max-width: 1024px) {
+  .tl-bar { gap: 20px; padding: 13px 16px; }
+  .tl-btn::before { inset: -11px -10.5px; }
+}
 /* Ring lit from the legend (see :has rules below) */
 .tl-btn::after {
   content: '';
@@ -763,6 +768,7 @@ h2 {
   font: 600 13px Sora, sans-serif;
   color: var(--pr);
   cursor: pointer;
+  padding-block: 5px;
   width: fit-content;
   transition: gap 0.25s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s, transform 0.25s;
 }
@@ -1440,7 +1446,7 @@ h2 {
   letter-spacing: 0.04em;
   text-decoration: none;
   color: var(--coffee);
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: 99px;
   border: 1px solid rgba(var(--coffee-rgb), 0.45);
   background: rgba(var(--coffee-rgb), 0.12);
@@ -1742,19 +1748,26 @@ h2 {
   inset: 0;
   z-index: 75;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 4vh 4vw;
+  /* The nav stays above this layer, so the window starts below it and its close button can be reached. */
+  --ex-top: clamp(102px, 10vh, 114px);
+  padding: var(--ex-top) 4vw 4vh;
   background: rgba(9, 14, 28, 0.45);
   -webkit-backdrop-filter: blur(14px) saturate(130%);
   backdrop-filter: blur(14px) saturate(130%);
 }
+/* In season a garland hangs from the nav. */
+:host-context(.festive-season) .expand-overlay { --ex-top: 132px; }
 .expand-window {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   width: min(880px, 94vw);
-  max-height: calc(92vh / var(--z, 1));
+  max-height: calc(96vh / var(--z, 1) - var(--ex-top));
   overflow-y: auto;
+  scrollbar-width: none;
   border-radius: 24px;
   background: var(--glass2);
   -webkit-backdrop-filter: blur(18px) saturate(160%);

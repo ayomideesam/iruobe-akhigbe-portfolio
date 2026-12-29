@@ -1,10 +1,10 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, signal } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
 import { Chimes } from './engine/chimes';
-import { play, sayingsFor } from './home-night';
+import { alarmSays, everyMinute, handsAt, play, sayingsFor, timeOf } from './home-night';
 import { prefersStill, trimsFor } from './trims';
 
-/** The end of the night: the sun comes up behind the last panel, a cockerel says so, and the alarm agrees. */
+/** The end of the night: the sun comes up behind the last panel, a cockerel says so, and the alarm clock tells the real time. */
 @Component({
   selector: 'app-season-morning',
   standalone: true,
@@ -13,7 +13,15 @@ import { prefersStill, trimsFor } from './trims';
   template: `
     <span class="sun" aria-hidden="true"><i class="rays"></i><i class="disc"></i></span>
     <div class="ledge">
-      <button type="button" class="alarm" aria-label="Alarm clock: it is seven in the morning" (click)="ring()"><img src="assets/season/clock.webp" alt="" width="178" height="243" loading="lazy"></button>
+      <button type="button" class="alarm" [attr.aria-label]="'Alarm clock: it is ' + time()" (click)="ring()">
+        <img src="assets/season/clock.webp" alt="" width="178" height="243" loading="lazy">
+        <svg viewBox="0 0 178 243" aria-hidden="true">
+          <path class="hand" [style.transform]="'rotate(' + hands().hour + 'deg)'" d="M86.6 153 87.4 118a5 5 0 1 1 4 0l.8 35zM89.4 104l2.3 12h-4.6z"></path>
+          <path class="hand" [style.transform]="'rotate(' + hands().minute + 'deg)'" d="M87.7 156 88.4 92l1-5 1 5 .7 64z"></path>
+          <path class="hand second" [style.animation-delay]="since" d="M89 160V90h.8v70z"></path>
+          <circle cx="89.4" cy="146.7" r="5.4"></circle>
+        </svg>
+      </button>
       <button type="button" class="cock" aria-label="Wake the cockerel" (click)="crow(true)">
         @if (hat(); as h) {
           <img class="still" [src]="'assets/season/cock-' + h + '.webp'" alt="" width="360" height="402" loading="lazy">
@@ -25,7 +33,7 @@ import { prefersStill, trimsFor } from './trims';
       </button>
       <span role="status">
         @if (crowing()) { <q class="by-cock">{{ say()?.morning }}</q> }
-        @if (ringing()) { <q class="by-clock">{{ say()?.clock }}</q> }
+        @if (ringing()) { <q class="by-clock">{{ alarm() }}</q> }
       </span>
     </div>
   `,
@@ -47,7 +55,11 @@ import { prefersStill, trimsFor } from './trims';
     .cock .loud { opacity: 0; } .cock .loud.bare { width: 92%; left: 1%; }
     :host(.crowing) .loud { opacity: 1; } :host(.crowing) .still { opacity: 0; }
     .alarm { left: 7%; width: 84px; height: 115px; }
-    :host(.ringing) .alarm img { animation: shake .09s linear 24 alternate; }
+    .alarm svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .hand { fill: #1b1a1a; transform-origin: 89.4px 146.7px; }
+    .second { fill: #b3121d; animation: spin 60s steps(60) infinite; }
+    .alarm circle { fill: #a98a45; stroke: #4d3c17; stroke-width: 1.4; }
+    :host(.ringing) .alarm :is(img, svg) { animation: shake .09s linear 24 alternate; }
     q { position: absolute; padding: 10px 15px; background: #fff; color: #10131f; font: 700 14.5px/1.3 Sora, sans-serif; quotes: none; box-shadow: 0 8px 22px rgba(0, 0, 0, .34); animation: pop .35s cubic-bezier(.3, 1.7, .5, 1); }
     .by-cock { right: calc(7% + 164px); bottom: 118px; border-radius: 16px 16px 3px 16px; }
     .by-clock { left: calc(7% + 92px); bottom: 62px; max-width: 250px; border-radius: 16px 16px 16px 3px; }
@@ -59,7 +71,7 @@ import { prefersStill, trimsFor } from './trims';
       .disc { left: -80px; top: -80px; width: 160px; height: 160px; } .rays { left: -230px; top: -230px; width: 460px; height: 460px; } .sun { top: calc(var(--ledge, 190px) - 40px); }
       .by-cock { right: 12px; bottom: 140px; font-size: 13px; } .by-clock { left: calc(4% + 78px); bottom: 26px; max-width: min(118px, 30vw); font-size: 13px; }
     }
-    @media (prefers-reduced-motion: reduce) { .rays, q, .alarm img { animation: none !important; } .sun, .rays, button { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .rays, q, .alarm img, .alarm svg { animation: none !important; } .second { display: none; } .sun, .rays, button { transition: none; } }
     @media print { .sun, .ledge { display: none; } }
   `
 })
@@ -73,10 +85,17 @@ export class SeasonMorningComponent implements AfterViewInit {
   protected readonly up = signal(false);
   protected readonly crowing = signal(false);
   protected readonly ringing = signal(false);
+  private readonly now = signal(new Date());
+  protected readonly time = computed(() => timeOf(this.now()));
+  protected readonly hands = computed(() => handsAt(this.now()));
+  protected readonly alarm = computed(() => alarmSays(this.now()));
+  /** The second hand starts where the minute already is. */
+  protected readonly since = `-${this.now().getSeconds()}s`;
   protected readonly say = computed(() => sayingsFor(this.season.day()));
   protected readonly hat = computed(() => trimsFor(this.season.day())?.hat ?? null);
 
   ngAfterViewInit(): void {
+    this.destroyRef.onDestroy(this.zone.runOutsideAngular(() => everyMinute(() => this.now.set(new Date()))));
     const panel = this.host.closest('section')?.querySelector('.cta-panel');
     if (!panel) return;
     this.zone.runOutsideAngular(() => {
@@ -101,6 +120,7 @@ export class SeasonMorningComponent implements AfterViewInit {
 
   protected ring(): void {
     if (this.ringing()) return;
+    this.now.set(new Date());
     this.ringing.set(true);
     this.chimes.muted = this.season.muted();
     this.chimes.unlock();

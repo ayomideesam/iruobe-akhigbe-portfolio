@@ -41,6 +41,9 @@ import { trimsFor } from './trims';
 
     :host(.cap) { left: -7px; top: -17px; width: 40px; rotate: -14deg; }
     :host(.cap) .party { width: 24px; margin: -4px 0 0 9px; }
+    /* On a project number the first digit is the head: the brim is as wide as the 0 and sits down on its crown. */
+    :host(.cap):host-context(.fp-index) { left: -.32em; top: -.4em; width: 1.02em; rotate: 11deg; transform-origin: 65% 80%; }
+    :host(.cap):host-context(.fp-index) .party { width: .6em; margin: -.16em 0 0 .27em; }
 
     :host(.perch) img, :host(.tucked) img, :host(.peek) img { width: auto; height: 100%; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .35)); }
     :host(.perch) { top: -26px; right: var(--perch-right, 20px); z-index: 2; height: 58px; rotate: 9deg; }

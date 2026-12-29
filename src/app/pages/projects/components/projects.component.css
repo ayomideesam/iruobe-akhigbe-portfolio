@@ -381,8 +381,11 @@ h2 {
     font-size: clamp(2.6rem, 2rem + 3vw, 4.6rem);
     line-height: 0.9;
     letter-spacing: -0.02em;
-    color: transparent;
-    -webkit-text-stroke: 1.5px var(--fp-index-stroke);
+    color: color-mix(in oklab, var(--fp-acc) 12%, var(--fp-marker-fill));
+    -webkit-text-stroke: 3px var(--fp-index-stroke);
+    /* Outfit draws a digit from overlapping shapes, and a hollow outline shows every one of them.
+       A solid fill painted over the stroke leaves only the outside edge. */
+    paint-order: stroke fill;
     text-shadow: 0 0 34px rgba(var(--fp-acc-rgb), 0.3);
     flex-shrink: 0;
     user-select: none;
@@ -1496,7 +1499,9 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 /* Below the expand breakpoint (1024px) the green maximise is a no-op — don't
    imply it's clickable, and don't reveal the pointer cursor on the screenshot. */
 @media (max-width: 1023px) {
-    button.frame-dot-green { cursor: default; }
+    .assessment-frame-bar button.frame-dot-green { position: relative; visibility: hidden; }
+    /* The dot stays drawn; the button that would do nothing here cannot be reached. */
+    .assessment-frame-bar button.frame-dot-green::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ta-dot3); visibility: visible; }
 }
 .frame-url {
     margin-left: 8px; flex: 1; max-width: 200px; height: 18px; border-radius: 100px;
@@ -1532,13 +1537,15 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     backdrop-filter: blur(14px) saturate(130%);
     animation: aeOverlayIn 0.25s ease both;
 }
+/* In season a garland hangs from the nav. */
+:host-context(.festive-season) .assessment-expand-overlay { --ae-top: 132px; }
 @keyframes aeOverlayIn { from { opacity: 0; } to { opacity: 1; } }
 .assessment-expand-window {
     display: flex; flex-direction: column;
     width: min(900px, 94vw);
     max-height: calc(96vh / var(--z, 1) - var(--ae-top));
     overflow-y: auto;
-    border-radius: 20px; position: relative;
+    border-radius: 20px; position: relative; z-index: 1;
     background: var(--ta-card-bg, rgba(20, 22, 45, 0.92));
     scrollbar-width: none;
     border: 1px solid rgba(var(--card-accent-rgb, 52, 211, 153), 0.4);
@@ -1832,6 +1839,8 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     animation: shotRise 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.shot-lightbox-figure { position: relative; z-index: 1; }
+.shot-lightbox-frame { position: relative; max-width: 100%; }
 .shot-lightbox-figure picture { display: block; }
 
 .shot-lightbox-figure img {
@@ -2002,9 +2011,9 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 
 .nxp-stage-label {
     white-space: nowrap;
-    font-size: 0.5rem;
+    font-size: 0.65rem;
     font-weight: 800;
-    letter-spacing: 1.2px;
+    letter-spacing: 0.8px;
     text-transform: uppercase;
     color: var(--text-secondary);
 }
@@ -2080,9 +2089,9 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 .nxp-band-meta {
     display: flex;
     justify-content: space-between;
-    font-size: 0.55rem;
+    font-size: 0.65rem;
     font-weight: 800;
-    letter-spacing: 1.3px;
+    letter-spacing: 1px;
     text-transform: uppercase;
     color: var(--text-secondary);
 }
@@ -2136,9 +2145,9 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     white-space: nowrap;
     padding: 3px 8px;
     border-radius: 999px;
-    font-size: 0.55rem;
+    font-size: 0.65rem;
     font-weight: 800;
-    letter-spacing: 1.2px;
+    letter-spacing: 1px;
     text-transform: uppercase;
     color: #34d399;
     background: rgba(52, 211, 153, 0.12);
@@ -2157,9 +2166,9 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     padding: 3px 0;
     border-radius: 4px;
     text-align: center;
-    font-size: 0.5rem;
+    font-size: 0.625rem;
     font-weight: 700;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.4px;
     text-transform: uppercase;
     color: var(--text-primary);
     background: rgba(var(--fp-acc-rgb), 0.12);
@@ -2192,9 +2201,9 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 
 /* Two-up telemetry on small tablets/phones leaves each panel ~170px wide */
 @container (max-width: 220px) {
-    .nxp-stage-label { font-size: 0.42rem; letter-spacing: 0.2px; }
-    .nxp-band-ok { font-size: 0.48rem; letter-spacing: 0.6px; padding: 2px 7px; }
-    .nxp-inflow { font-size: 0.45rem; letter-spacing: 0; }
+    .nxp-stage-label { font-size: 0.6rem; letter-spacing: 0; }
+    .nxp-band-ok { font-size: 0.6rem; letter-spacing: 0.4px; padding: 2px 7px; }
+    .nxp-inflow { font-size: 0.6rem; letter-spacing: -0.2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4748,7 +4757,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     .fp-index {
         grid-area: index;
         font-size: 2.5rem;
-        -webkit-text-stroke-width: 1px;
+        -webkit-text-stroke-width: 2px;
     }
 
     .fp-private {

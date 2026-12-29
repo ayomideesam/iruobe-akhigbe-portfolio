@@ -1402,7 +1402,7 @@ h3 {
 }
 
 @media screen and (max-width: 360px) {
-    .link-item { font-size: .75rem; }
+    .link-item { font-size: .75rem; padding-block: 4px; }
 }
 
 @media screen and (max-width: 768px) {

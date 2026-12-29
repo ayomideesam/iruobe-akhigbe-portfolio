@@ -602,7 +602,7 @@
                         }
                     </div>
 
-                    <ng-container *ngTemplateOutlet="shotFrame; context: { $implicit: project, i: 1 }"></ng-container>
+                    <ng-container *ngTemplateOutlet="shotFrame; context: { $implicit: project, i: 1, row: i }"></ng-container>
                 </aside>
             </div>
 
@@ -651,7 +651,7 @@
                 <img [src]="project.images[i] | media:'src'" width="1280" height="752" loading="lazy" decoding="async"
                     [alt]="project.title + ' preview ' + (i + 1)">
             </picture>
-            @if (i === 0) { <app-season part="dust" [at]="row" /> }
+            <app-season part="dust" [at]="row + i * projects.length" />
             <button type="button" class="fp-shot-open" (click)="openShot(project, i, $event)"
                 [attr.aria-label]="'Enlarge ' + project.title + ', preview ' + (i + 1) + ' of ' + project.images.length + (i === 1 && project.images.length > 2 ? ' — browse all ' + project.images.length + ' screens' : '')"></button>
         </div>
@@ -663,13 +663,17 @@
         (keydown)="onShotKeydown($event)" (pointerdown)="onShotPointerDown($event)" (pointerup)="onShotPointerUp($event)"
         [attr.aria-label]="lightbox ? lightbox.title + ', preview ' + (lightbox.index + 1) + ' of ' + lightbox.images.length : null">
         @if (lightbox; as lb) {
+        <app-season part="fall" />
         <figure class="shot-lightbox-figure" [style.--fp-acc]="lb.accent" [style.--fp-acc-rgb]="lb.accentRgb">
+            <div class="shot-lightbox-frame">
             <picture>
                 <source type="image/avif" [attr.srcset]="lb.images[lb.index] | media:'avif'" sizes="(min-width: 1440px) 1340px, 94vw">
                 <source type="image/webp" [attr.srcset]="lb.images[lb.index] | media:'webp'" sizes="(min-width: 1440px) 1340px, 94vw">
                 <img [src]="lb.images[lb.index] | media:'src'" width="1280" height="720" decoding="async"
                     [alt]="lb.title + ' preview ' + (lb.index + 1)">
             </picture>
+            <app-season part="frame" [at]="lb.index" />
+            </div>
             <figcaption class="shot-lightbox-caption">
                 <span class="shot-lightbox-title">{{ lb.title }}</span>
                 <span class="shot-lightbox-count">Preview {{ lb.index + 1 }} of {{ lb.images.length }}</span>
@@ -877,6 +881,7 @@
         @if (expandedAssessment; as ea) {
         <div class="assessment-expand-overlay" (click)="closeAssessmentExpand()"
     [style.--card-accent]="ea.accentColor" [style.--card-accent-rgb]="ea.accentColorRgb">
+    <app-season part="fall" />
     <article class="assessment-expand-window" (click)="$event.stopPropagation()">
         <div class="assessment-frame-bar assessment-expand-bar">
             <div class="frame-dots">
@@ -893,7 +898,8 @@
             <span class="frame-url">{{getFrameUrl(ea.demoUrl)}}</span>
         </div>
 
-        <div class="assessment-expand-shot">
+        <div class="assessment-expand-shot season-wrap-only">
+            <app-season part="frame" />
             @if (ea.images?.length) {
             <picture>
                 <source type="image/avif" [attr.srcset]="ea.images![getImageIndex(ea.id)] | media:'avif'" sizes="(min-width: 1200px) 1100px, 92vw">

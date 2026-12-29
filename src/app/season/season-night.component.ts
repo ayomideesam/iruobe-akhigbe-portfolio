@@ -1,11 +1,12 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, signal } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
-import { CLOCK_IN, MIDNIGHT, clockAt, crossesMidnight, moonAt, nightAt, sayingsFor } from './home-night';
+import { CLOCK_IN, MIDNIGHT, crossesMidnight, everyMinute, moonAt, nightAt, sayingsFor, timeOf } from './home-night';
 import { prefersStill } from './trims';
 
 /**
- * The sky behind the Home page. Scrolling is time: the moon rises over the first project, stands highest around midnight
- * and goes down as the sky warms behind the last panel. The clock says how late it is and skips ahead when pressed.
+ * The sky behind the Home page. Scrolling moves it: the moon rises over the first project, stands highest
+ * halfway and goes down as the sky warms behind the last panel. The clock shows the visitor's real time, and pressing it
+ * skips ahead in the sky.
  */
 @Component({
   selector: 'app-season-night',
@@ -18,12 +19,12 @@ import { prefersStill } from './trims';
       <div class="glow"></div>
       <div class="track"><img src="assets/season/moon.webp" alt="" width="344" height="341"></div>
     </div>
-    <button type="button" class="clock" [class.struck]="struck()" [class.telling]="telling()" [attr.aria-label]="late() ? 'Skip to sunrise' : 'Skip to midnight'" (click)="skip()">
-      <img [src]="'assets/season/' + (dawn() ? 'clock' : 'moon') + '.webp'" alt="" width="26" height="26">
+    <button type="button" class="clock" [class.struck]="struck()" [class.telling]="telling()" [attr.aria-label]="'It is ' + time() + '. ' + next()" (click)="skip()">
+      @if (dawn()) { <i class="disc"></i> } @else { <img src="assets/season/moon.webp" alt="" width="344" height="341"> }
       <span class="time">{{ time() }}</span>
       <!-- How far the night has got, with sunrise at the end of it. -->
       <span class="night" aria-hidden="true"><i [style.transform]="'translateX(' + 38 * done() + 'px)'"></i><b></b></span>
-      <span class="say">@if (telling() && !struck()) { <span>This page is one night<span class="wide"> in Lagos</span>. Scroll to sunrise.</span> } @else { {{ struck() ? say()?.midnight : late() ? 'Skip to sunrise' : 'Skip to midnight' }} }</span>
+      <span class="say">@if (telling() && !struck()) { <span>Scroll, and the night turns to sunrise.</span> } @else { {{ struck() ? say()?.midnight : next() }} }</span>
     </button>
   `,
   styles: `
@@ -42,7 +43,8 @@ import { prefersStill } from './trims';
     :host(.up) .clock { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
     .clock:focus-visible { outline: 2px solid var(--pr); outline-offset: 3px; }
     .clock img { flex: none; width: 26px; height: 26px; object-fit: contain; }
-    .time { flex: none; min-width: 5ch; margin-left: 8px; font-variant-numeric: tabular-nums; text-align: left; }
+    .disc { flex: none; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, #fff6d8 30%, #ffb43c); }
+    .time { flex: none; min-width: 8ch; margin-left: 8px; font-variant-numeric: tabular-nums; text-align: left; }
     .say { display: grid; max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 500; opacity: 0; transition: max-width .45s cubic-bezier(.3, 1, .4, 1), opacity .3s; }
     .clock:hover .say, .clock:focus-visible .say, .struck .say { max-width: 200px; padding: 0 7px 0 4px; opacity: 1; }
     .night { position: relative; flex: none; width: 58px; height: 14px; margin: 0 4px 0 8px; }
@@ -53,7 +55,7 @@ import { prefersStill } from './trims';
     .struck { border-color: #ffc94d; box-shadow: 0 0 0 3px rgba(255, 201, 77, .25), 0 0 34px rgba(255, 201, 77, .5); }
     @media (max-width: 1099px) { .track img { opacity: .4; } }
     .telling { background: var(--bg); }
-    @media (max-width: 767px) { .clock { left: 14px; bottom: 16px; } .telling :is(.night, .wide) { display: none; } .telling .say { max-width: 158px; } }
+    @media (max-width: 767px) { .clock { left: 14px; bottom: 16px; } .telling .night { display: none; } .telling .say { max-width: 158px; } }
     @media (max-width: 339px) { .telling .time { display: none; } }
     @media (prefers-reduced-motion: reduce) { .track, .clock, .say, .sky, .night i { transition: none; } }
     @media print { .sky, .clock { display: none; } }
@@ -65,6 +67,7 @@ export class SeasonNightComponent implements AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly t = signal(-1);
+  private readonly now = signal(new Date());
   protected readonly struck = signal(false);
   /** The first time the clock appears it says what it is for. */
   protected readonly telling = signal(false);
@@ -73,7 +76,8 @@ export class SeasonNightComponent implements AfterViewInit {
   protected readonly late = computed(() => this.t() >= MIDNIGHT - .01);
   protected readonly dawn = computed(() => this.t() >= CLOCK_IN);
   protected readonly done = computed(() => Math.min(1, Math.max(0, this.t())));
-  protected readonly time = computed(() => clockAt(this.t()));
+  protected readonly time = computed(() => timeOf(this.now()));
+  protected readonly next = computed(() => this.late() ? 'Show the sunrise' : 'Show the full moon');
   protected readonly say = computed(() => sayingsFor(this.season.day()));
   private tell?: ReturnType<typeof setTimeout>;
   private rest: ReturnType<typeof setTimeout>[] = [];
@@ -89,7 +93,8 @@ export class SeasonNightComponent implements AfterViewInit {
       addEventListener('scroll', onScroll, { passive: true });
       addEventListener('resize', onScroll, { passive: true });
       this.look();
-      this.destroyRef.onDestroy(() => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); clearTimeout(wait); clearTimeout(this.tell); this.rest.forEach(clearTimeout); });
+      const stop = everyMinute(() => this.now.set(new Date()));
+      this.destroyRef.onDestroy(() => { stop(); removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); clearTimeout(wait); clearTimeout(this.tell); this.rest.forEach(clearTimeout); });
     });
   }
 
