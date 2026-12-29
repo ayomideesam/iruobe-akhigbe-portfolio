@@ -1,6 +1,5 @@
 // components/company-scroller/company-scroller.component.ts
-import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
-import { trigger, state, style, animate, transition } from '@angular/animations';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, viewChild } from '@angular/core';
 
 interface Company {
   name: string;
@@ -12,11 +11,14 @@ interface Company {
     template: `
     <section class="companies-section">
       <h2 class="section-title">Trusted across fintech &amp; enterprise</h2>
-      <div class="logos-container">
+      <app-season part="whistle" />
+      <div class="logos-container" #container>
         <div class="logos-track">
-          <div class="logos-slide" [@scrollAnimation]="animationState">
+          <div class="logos-slide">
+            <app-season part="engine" />
             @for (company of companies; track company.name) {
             <div class="logo-wrapper">
+              <app-season part="wagon" />
               <div class="company-logo" [attr.aria-label]="company.name">
               <div class="logo-content">
                 <!-- No loading="lazy": this is a horizontally-translating marquee, so
@@ -32,9 +34,11 @@ interface Company {
             </div>
             }
           </div>
-          <div class="logos-slide" [@scrollAnimation]="animationState">
+          <div class="logos-slide">
+            <app-season part="engine" />
             @for (company of companies; track company.name) {
             <div class="logo-wrapper">
+              <app-season part="wagon" />
               <div class="company-logo" [attr.aria-label]="company.name">
               <div class="logo-content">
                 <div class="svg-container">
@@ -51,27 +55,11 @@ interface Company {
     </section>
   `,
     styleUrls: ['./company-scroller.component.css'],
-    animations: [
-        trigger('scrollAnimation', [
-            state('initial', style({
-                transform: 'translateX(0)'
-            })),
-            state('scrolling', style({
-                transform: 'translateX(-50%)'
-            })),
-            transition('initial => scrolling', [
-                animate('30s linear')
-            ]),
-            transition('scrolling => initial', [
-                animate('0s')
-            ])
-        ])
-    ],
-    changeDetection: ChangeDetectionStrategy.Eager,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: false
 })
-export class CompanyScrollerComponent implements OnInit {
-  private cdr = inject(ChangeDetectorRef);
+export class CompanyScrollerComponent implements AfterViewInit {
+  private container = viewChild.required<ElementRef<HTMLElement>>('container');
   private destroyRef = inject(DestroyRef);
 
   // Logos are static assets, not inline SVG strings. They previously lived in
@@ -90,63 +78,12 @@ export class CompanyScrollerComponent implements OnInit {
     { name: 'Upperlink Ltd', logo: 'assets/logos/upperlink.svg' },
     { name: 'Golden Scepter Ltd', logo: 'assets/logos/golden-scepter.svg' }
   ];
-  animationState = 'initial';
-  private animationInterval: any;
 
-  constructor() {
-    this.destroyRef.onDestroy(() => this.stopAnimation());
+  /** The loop itself is CSS. It only runs while the strip is on screen. */
+  ngAfterViewInit(): void {
+    const el = this.container().nativeElement;
+    const seen = new IntersectionObserver(entries => el.classList.toggle('moving', entries[entries.length - 1].isIntersecting), { threshold: 0.1 });
+    seen.observe(el);
+    this.destroyRef.onDestroy(() => seen.disconnect());
   }
-
-  ngOnInit() {
-    this.startContinuousAnimation();
-  }
-
-  private startContinuousAnimation() {
-    // Use intersection observer to start/stop animation based on visibility
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          this.startAnimation();
-        } else {
-          this.stopAnimation();
-        }
-      });
-    }, { threshold: 0.1 });
-
-    const container = document.querySelector('.logos-container');
-    if (container) {
-      observer.observe(container);
-    }
-  }
-
-  private startAnimation() {
-    // Cancel any existing interval
-    this.stopAnimation();
-
-    // Start animation cycle
-    const animateCycle = () => {
-      this.animationState = 'scrolling';
-      this.cdr.detectChanges();
-
-      // Set a timeout to reset to initial state
-      setTimeout(() => {
-        this.animationState = 'initial';
-        this.cdr.detectChanges();
-
-        // Restart the cycle
-        this.animationInterval = setTimeout(animateCycle, 30);
-      }, 30000); // Duration of scrolling
-    };
-
-    // Start the first cycle
-    animateCycle();
-  }
-
-  private stopAnimation() {
-    if (this.animationInterval) {
-      clearTimeout(this.animationInterval);
-      this.animationInterval = null;
-    }
-  }
-
 }

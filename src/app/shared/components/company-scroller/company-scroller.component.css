@@ -67,13 +67,11 @@
     min-width: 50%;
 }
 
-/* .logos-slide {
-    display: flex;
-    gap: 2rem;
-    padding: 0 2rem;
-    min-width: 50%;
-    animation: scroll 30s linear infinite;
-} */
+/* Each slide is one full loop wide, so moving by exactly its own width has no visible seam. */
+.logos-slide { animation: scroll 60s linear infinite paused; }
+.logos-container.moving .logos-slide { animation-play-state: running; }
+.logos-container:hover .logos-slide { animation-play-state: paused; }
+
 
 .logos-track,
 .logos-slide {
@@ -171,3 +169,10 @@
         animation: none;
     }
 }
+
+/* Festive days: every logo rides on a wagon of a toy train, with its name painted on the side. */
+:host-context(.festive-season) .logos-container { padding: 3.4rem 0 4.4rem; }
+:host-context(.festive-season) .logo-wrapper { position: relative; }
+:host-context(.festive-season) .company-logo { position: relative; z-index: 1; opacity: 1; }
+:host-context(.festive-season) .company-logo:hover { transform: translateY(-9px); }
+:host-context(.festive-season) .company-name { position: absolute; left: -18px; right: -18px; bottom: -20px; font-size: 11.5px; font-weight: 600; line-height: 1; color: #fff; text-shadow: 0 1px 2px #000; opacity: 1; transform: none; }
