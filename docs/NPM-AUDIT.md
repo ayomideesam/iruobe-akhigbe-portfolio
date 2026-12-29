@@ -11,12 +11,14 @@ were already installed, so a clean result has a shelf life measured in weeks.
 
 | | |
 |---|---|
-| **Last run** | 2026-10-04 (after the Angular 22 upgrade; re-run clean before the deploy-config fix) |
-| **Result** | ✅ **0 vulnerabilities**, full tree and production tree. |
+| **Last run** | 2026-12-29 (before the festive release; no dependency had changed since 2026-10-04) |
+| **Result** | ⚠️ **13 open** (1 critical, 8 high, 4 moderate), all newly published advisories. Fix is the Angular 22.3 minor, see the log. The CI audit step fails until then. |
 | **Packages audited** | 504 (was 1,157 on Angular 20) |
 | **npm version** | 10.9.9 |
 | **Node version** | v22.23.3 (pinned in `.nvmrc` and `netlify.toml`; Angular CLI 22 needs ≥ 22.22.3) |
 | **Angular** | 22.2.1 (`@angular/build` application builder, Vitest 5 + jsdom) · TypeScript 6.0.3 |
+
+Last clean run, 2026-10-04:
 
 ```
 $ npm ci && npm audit
@@ -401,6 +403,9 @@ clean · 63/63 tests · all five routes render with one JSON-LD block each.
 | 2026-10-04 | `http-cache-semantics` (+ 8 dependents) | high | No — CLI private cache, `shared: false` | ✅ Resolved 2026-10-04 | GHSA-ch52-4w7c-c8xp, no upstream fix. Removed from the tree: Angular CLI 22 drops `pacote`. |
 | 2026-10-04 | `undici`, `@babel/core`, `picomatch` overrides (not CVEs) | — | No — dev tooling | ✅ Resolved | Forced versions outside their consumers' ranges after the Angular 22 upgrade; `npm ls` showed `overridden`, not `invalid`. Removed; `scripts/check-overrides.mjs` added (Policy 5). |
 | 2026-10-03 | `sharp` (added) | — | No — dev-only media tool | ✅ Clean | Added for `optimize:media`; contributes 0 findings (verified against the HEAD lockfile). |
+| 2026-12-29 | `dompurify` 3.4.16 (via `jspdf`) | high | Ships in the resume PDF chunk, but only `jsPDF.html()` calls it and this app never does | 🔶 Open | Fixed in 3.4.19. An override alone still hits the resolver conflict below. |
+| 2026-12-29 | `zod` 4.6.5 (CLI; optional peer of `@angular/forms`) | high | No, it is not in any built file | 🔶 Open | Fixed in 4.6.6. |
+| 2026-12-29 | `vite` (critical), `@modelcontextprotocol/server`, `domutils`, `parse5`, `source-map-js`, `undici`, `css-what`, `fast-uri`, `semver`, and through them `@angular/cli` and `@angular/build` | critical to moderate | No, build and dev tooling | 🔶 Open | `npm audit fix` and `npm update` crash (`edgesOut` of null). Removing only the affected records ends in `ERESOLVE`, because the framework packages pin each other. Moving all of `@angular/*` to 22.3.4 reaches 0, but it changes 259 records and drops `dompurify`, so it needs its own change with the PDFs tested. |
 
 ---
 
