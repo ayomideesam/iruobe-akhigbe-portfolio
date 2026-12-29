@@ -68,9 +68,12 @@ const HELLO: Record<string, { lang: string; always: string } & Record<Season, st
   French: { lang: 'fr', always: 'Bonjour !', stars: 'Joyeux Noël !', fireworks: 'Bonne année !', notes: 'Bonjour !' },
   Hausa: { lang: 'ha', always: 'Sannu!', stars: 'Barka da Kirsimeti!', fireworks: 'Barka da sabuwar shekara!', notes: 'Ina kwana?' }
 };
-export function helloFor(language: string, season?: Season): { text: string; lang: string } | null {
+export function helloFor(language: string, season?: Season): { text: string; lang: string; voice: string } | null {
   const hello = HELLO[language];
-  return hello ? { text: hello[season ?? 'always'], lang: hello.lang } : null;
+  if (!hello) return null;
+  const when = season ?? 'always', text = hello[when];
+  // Where the season uses the everyday word, it uses the everyday recording too.
+  return { text, lang: hello.lang, voice: `assets/resume/voice/${hello.lang}-${text === hello.always ? 'always' : when}.m4a` };
 }
 
 /** `reach` is the part of the CV that sets the object moving, and `items` the rows it follows. */

@@ -66,6 +66,13 @@ describe('living resume page', () => {
     for (const { name } of cv().getLanguages()) expect(helloFor(name)?.text, name).not.toMatch(/christmas|year|no[eë]l|kirsimeti|kérésì/i);
   });
 
+  it('should have a recording for every hello the page can show', () => {
+    for (const { name } of cv().getLanguages()) for (const style of ['stars', 'fireworks', 'notes', undefined] as const)
+      expect(helloFor(name, style)?.voice, `${name} ${style}`).toMatch(/^assets\/resume\/voice\/(en|yo|fr|ha)-(always|stars|fireworks|notes)\.m4a$/);
+    expect(helloFor('Yoruba', 'stars')?.voice).toBe('assets/resume/voice/yo-stars.m4a');
+    expect(helloFor('French', 'notes')?.voice).toBe(helloFor('French')?.voice); // the same word, so the same recording
+  });
+
   it('should wear Christmas art only in season', () => {
     expect(artFor('phone', true).src).toContain('assets/season/');
     expect(artFor('phone', false).src).toContain('assets/resume/');

@@ -159,7 +159,7 @@
                             @for (lang of languages; track lang.name) {
                             <div class="language-item">
                                 <app-cv-live part="hello" [text]="lang.name" />
-                                <span class="language-name">{{ lang.name }}@if (lang.note) {<span class="language-note">{{ lang.note }}</span>}</span>
+                                <span class="language-name">{{ lang.name }}<app-cv-live part="voice" [text]="lang.name" />@if (lang.note) {<span class="language-note">{{ lang.note }}</span>}</span>
                                 <div class="language-proficiency" role="img" [attr.aria-label]="lang.name + ': ' + lang.level + ' out of 5'">
                                     @for (dot of [1,2,3,4,5]; track dot) {
                                     <div class="proficiency-dot" [class.filled]="dot <= lang.level" [class.half]="dot - 0.5 === lang.level"></div>

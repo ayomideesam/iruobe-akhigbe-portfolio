@@ -80,8 +80,10 @@ const MOVES: Record<string, { frames: Keyframe[]; ms: number }> = {
     :host(.logos.festive) img { width: 31px; }
 
     :host(.hello) { right: 0; bottom: calc(100% - 3px); }
-    q { display: block; padding: 7px 12px; border-radius: 14px 14px 3px 14px; background: #fff; color: #0f172a; font: 700 13px/1.3 'Noto Sans', 'Segoe UI', system-ui, sans-serif; white-space: nowrap; quotes: none; box-shadow: 0 5px 16px rgba(0, 0, 0, .34); opacity: 0; transform: scale(.3) rotate(8deg); transform-origin: 96% 100%; transition: opacity .15s, transform .4s cubic-bezier(.3, 1.7, .5, 1); }
+    /* Arial before the system font: Apple's sets the accents on ẹ́ and ọ̀ beside the letter. */
+    q { display: block; padding: 7px 12px; border-radius: 14px 14px 3px 14px; background: #fff; color: #0f172a; font: 700 13px/1.3 'Noto Sans', 'Segoe UI', Arial, sans-serif; white-space: nowrap; quotes: none; box-shadow: 0 5px 16px rgba(0, 0, 0, .34); opacity: 0; transform: scale(.3) rotate(8deg); transform-origin: 96% 100%; transition: opacity .15s, transform .4s cubic-bezier(.3, 1.7, .5, 1); }
     :host(.hello.on) q { opacity: 1; transform: none; }
+    :host-context(.language-item:has(.playing)) q { opacity: 1; transform: none; } /* the words stay up while they are said */
 
     @keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
     @media (prefers-reduced-motion: reduce) { .hang { animation: none; } img, q, em { transition: none !important; } }

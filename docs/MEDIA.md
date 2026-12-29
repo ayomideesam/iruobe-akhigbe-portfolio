@@ -69,7 +69,8 @@ below. The string of lights under the nav is `nav-bulbs.webp` (8 cells, lit abov
 The plain objects that stay all year: phone, envelope, map pin, link icons, staff ID card, six achievement objects, tech
 badges, hobbies, aeroplane, telescope, mortarboard, certificate and letter. `cv.ts` lists each one with its size and its
 Christmas version, and `artFor()` picks between them. The tech, LinkedIn and GitHub badges are the real logos set on a
-rendered blank. The ID card uses the employers' own files from `assets/logos/`. Nothing inside `app-season` or
+rendered blank. The ID card uses the employers' own files from `assets/logos/`. `voice/` holds the spoken greetings, one
+short AAC file per phrase, named `<language>-<always|stars|fireworks|notes>.m4a` as `helloFor()` in `cv.ts` asks for them. Nothing inside `app-season` or
 `app-cv-live` reaches the PDFs or print, so a new part belongs inside one of the two.
 
 ## Settings

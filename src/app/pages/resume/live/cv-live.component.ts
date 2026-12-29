@@ -3,6 +3,7 @@ import { AiTokensComponent } from './ai-tokens.component';
 import { CvBadgeComponent } from './cv-badge.component';
 import { CvContactComponent } from './cv-contact.component';
 import { CvObjectComponent } from './cv-object.component';
+import { CvVoiceComponent } from './cv-voice.component';
 
 /**
  * Doorway to everything that brings the CV to life. Each part loads after the page itself, and the whole element is
@@ -11,7 +12,7 @@ import { CvObjectComponent } from './cv-object.component';
 @Component({
   selector: 'app-cv-live',
   standalone: true,
-  imports: [AiTokensComponent, CvBadgeComponent, CvContactComponent, CvObjectComponent],
+  imports: [AiTokensComponent, CvBadgeComponent, CvContactComponent, CvObjectComponent, CvVoiceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: contents; }
@@ -23,6 +24,8 @@ import { CvObjectComponent } from './cv-object.component';
       @case ('award') { @defer (on idle) { <app-cv-object kind="award" [text]="text()" /> } }
       @case ('logos') { @defer (on idle) { <app-cv-object kind="logos" [text]="text()" /> } }
       @case ('hello') { @defer (on idle) { <app-cv-object kind="hello" [text]="text()" /> } }
+      @case ('voice') { @defer (on idle) { <app-cv-voice [language]="text()" /> } }
+      @case ('greeting') { @defer (on idle) { <app-cv-voice [language]="text()" [say]="true" /> } }
       @case ('contact') { @defer (on idle) { <app-cv-contact [kind]="text()" /> } }
       @case ('badge') { @defer (on idle) { <app-cv-badge /> } }
       @case ('tokens') { @defer (on idle) { <app-ai-tokens /> } }
@@ -30,7 +33,7 @@ import { CvObjectComponent } from './cv-object.component';
   `
 })
 export class CvLiveComponent {
-  readonly part = input.required<'object' | 'award' | 'logos' | 'hello' | 'contact' | 'badge' | 'tokens'>();
+  readonly part = input.required<'object' | 'award' | 'logos' | 'hello' | 'voice' | 'greeting' | 'contact' | 'badge' | 'tokens'>();
   /** The object's name, or the words on the CV that decide what is shown. */
   readonly text = input('');
 }
