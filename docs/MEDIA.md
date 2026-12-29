@@ -58,7 +58,7 @@ revalidate), so a new deploy is picked up straight away.
 known size of each, with exact cell positions in `digits.webp` (0–9) and `bells.webp` (A K H I G B E R U O).
 They are requested only from 29 December to 4 January (Lagos), after the page is idle, and never with Data
 Saver on. The Services page adds the hamper (`hamper-*`: ten provisions, basket, bow and cellophane) and the
-small ornaments (`bit-*`: four each for Christmas, New Year and the first day back). After the season the folder can be deleted together with `src/app/season/`.
+small ornaments (`bit-*`: ten each for Christmas, New Year and the first day back), the bows in three colours (`hamper-bow`, `-green`, `-blue`) and the cloth flags of the bunting (`bunting.webp`, one strip of six). The dust on the Projects page is drawn in code and has no file. After the season the folder can be deleted together with `src/app/season/`.
 
 ## Settings
 

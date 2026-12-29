@@ -11,6 +11,7 @@ import { trimsFor } from './trims';
   template: `
     @switch (kind()) {
       @case ('perch') { <img class="perch" [src]="src()" alt="" [attr.width]="bit()?.width" [attr.height]="bit()?.height" loading="lazy"> }
+      @case ('dangle') { <span class="string"><img [src]="src()" alt="" [attr.width]="bit()?.width" [attr.height]="bit()?.height" loading="lazy"></span> }
       @case ('tucked') { <img [src]="src()" alt="" [attr.width]="bit()?.width" [attr.height]="bit()?.height" loading="lazy"> }
       @case ('peek') { <img class="peek" [src]="src()" alt="" [attr.width]="bit()?.width" [attr.height]="bit()?.height" loading="lazy"> }
       @case ('snow') {
@@ -18,7 +19,7 @@ import { trimsFor } from './trims';
           <svg viewBox="0 0 600 20" preserveAspectRatio="none"><path class="drift" d="M4 9C40 1 90 5 140 3S250 0 310 3 430 1 480 3 575 1 596 9c3 5-6 7-12 3-5-3-9 5-16 4s-8-6-18-5-10 8-20 7-10-8-26-8-22 5-40 4-20-5-34-4-10 9-20 8-8-8-22-8-30 4-52 3-24-4-38-3-9 10-18 9-9-9-22-9-26 5-46 4-22-5-34-4-8 7-18 6-8-6-20-6-20 5-32 5-14-5-24-4-8 5-16 4C10 16-2 16 4 9Z"></path></svg>
         }
       }
-      @case ('bow') { <img src="assets/season/hamper-bow.webp" alt="" width="420" height="410" loading="lazy"> }
+      @case ('bow') { <img [src]="'assets/season/hamper-bow' + ['', '-green', '-blue'][at() % 3] + '.webp'" alt="" width="420" height="410" loading="lazy"> }
       @case ('cap') {
         @if (hat() === 'santa') { <img src="assets/season/hat-santa.webp" alt="" width="132" height="92" loading="lazy"> }
         @if (hat() === 'party') { <img src="assets/season/hat-party.webp" alt="" width="90" height="116" loading="lazy" class="party"> }
@@ -51,6 +52,10 @@ import { trimsFor } from './trims';
     img.peek { transform: translateY(104%); transition: transform .5s cubic-bezier(.3, 1.4, .5, 1); }
     :host-context(article:hover) img.peek, :host-context(article:focus) img.peek { transform: translateY(14%); }
     @media (hover: none) { :host(.peek.resting) img { transform: translateY(14%); } }
+    /* Hangs at the end of a line the page already draws, and takes no room of its own. */
+    :host(.dangle) { position: relative; display: block; height: 0; }
+    .string { position: absolute; left: 0; top: -2px; width: 0; animation: swing 3.6s ease-in-out infinite; transform-origin: 0 -120px; }
+    :host(.dangle) img { width: auto; max-width: none; height: 46px; translate: -50% 0; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .35)); }
     :host(.snow) { top: -6px; left: 8px; right: 8px; height: 17px; }
     :host(.snow) svg { display: block; width: 100%; height: 100%; }
     .drift { fill: #eef4ff; }
@@ -72,7 +77,7 @@ import { trimsFor } from './trims';
   `
 })
 export class SeasonOrnamentComponent {
-  readonly kind = input.required<'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper'>();
+  readonly kind = input.required<'perch' | 'dangle' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper'>();
   /** Place in its row, so neighbours differ in colour and never move together. */
   readonly at = input(0);
   private readonly season = inject(SeasonService);

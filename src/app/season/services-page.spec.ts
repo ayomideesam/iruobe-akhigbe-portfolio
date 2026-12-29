@@ -9,6 +9,7 @@ import { settle } from './season-finale.component';
 import { burnt, SeasonFuseComponent } from './season-fuse.component';
 import { SeasonHamperComponent } from './season-hamper.component';
 import { SeasonOrnamentComponent } from './season-ornaments.component';
+import { trimsFor } from './trims';
 
 const on = (day: string) => vi.spyOn(Date, 'now').mockReturnValue(Date.parse(`${day}T09:00:00+01:00`));
 
@@ -86,6 +87,7 @@ describe('festive Services page', () => {
       const f = TestBed.createComponent(SeasonBuntingComponent);
       f.detectChanges();
       expect(f.nativeElement.textContent.replace(/\s/g, '')).toBe(words);
+      expect(f.nativeElement.querySelectorAll('.flag').length).toBe(words.length);
     }
   });
 
@@ -123,7 +125,7 @@ describe('festive Services page', () => {
 
   it('should let snow slide to the lowest place near where it lands', () => {
     const heap = [0, 0, 10, 0, 0];
-    settle(heap, 2, 1);
+    settle(heap, 2, 1, 26);
     expect(heap[2]).toBe(10);
     expect(heap.reduce((a, b) => a + b)).toBe(11);
   });
@@ -137,6 +139,29 @@ describe('festive Services page', () => {
       f.detectChanges();
       const src = f.nativeElement.querySelector('img')?.getAttribute('src') ?? null;
       expect(src?.includes(file ?? '?') ?? null).toBe(file ? true : null);
+    }
+  });
+
+  it('should keep a soft, uneven top once the panel is full, not a flat slab', () => {
+    const heap = Array.from({ length: 150 }, () => 5);
+    for (let n = 0; n < 40000; n++) settle(heap, n * 37 % heap.length, 1, 67);
+    expect(Math.max(...heap)).toBeLessThanOrEqual(67);
+    expect(Math.min(...heap)).toBeGreaterThan(67 * .7);
+    expect(Math.max(...heap) - Math.min(...heap)).toBeGreaterThan(6);
+  });
+
+  it('should never bury the text: the heap stops at its limit', () => {
+    const heap = [10, 10, 10];
+    for (let i = 0; i < 50; i++) settle(heap, 1, 3, 20);
+    expect(Math.max(...heap)).toBeLessThanOrEqual(20);
+    expect(Math.min(...heap)).toBeGreaterThan(14);
+  });
+
+  it('should peek a different ornament over each of the ten service cards, every day', () => {
+    const services = TestBed.inject(ServicesDataService).getServices().length;
+    for (let d = 29; d < 36; d++) {
+      const day = d < 32 ? `2026-12-${d}` : `2027-01-0${d - 31}`, bits = trimsFor(day)!.bits;
+      expect(new Set(Array.from({ length: services }, (_, i) => bits[i % bits.length].name)).size).toBe(services);
     }
   });
 });

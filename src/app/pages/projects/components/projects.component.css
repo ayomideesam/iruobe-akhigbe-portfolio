@@ -4864,3 +4864,16 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 
     .fp-shot::after { display: none; }
 }
+
+/* ── Festive season: room for the bunting, the parcel and the hats. ───────── */
+:host-context(.festive-season) .learning-section { position: relative; margin-top: clamp(6rem, 13vw, 11rem); }
+:host-context(.festive-season) .fp-index { position: relative; }
+:host-context(.festive-season) .fp-rail-steps { margin-top: 26px; }
+:host-context(.festive-season) .scroll-container { margin-bottom: 34px; }
+/* A sideways rub cleans the dust, an up-and-down one still scrolls the page. */
+:host-context(.festive-season) .fp-shot-a .fp-shot-open { touch-action: pan-y; }
+/* The three window buttons are fairy lights for the week. */
+:host-context(.festive-season) .fp-shot-dot { opacity: 1; background: var(--bulb); box-shadow: 0 0 7px var(--bulb); }
+:host-context(.festive-season) .fp-shot-dot:nth-child(1) { --bulb: #ff4d4d; }
+:host-context(.festive-season) .fp-shot-dot:nth-child(2) { --bulb: #ffc94d; }
+:host-context(.festive-season) .fp-shot-dot:nth-child(3) { --bulb: #3ddc84; }

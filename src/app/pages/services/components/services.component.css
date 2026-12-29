@@ -491,6 +491,9 @@
 /* Festive days: small things sit on the top edge. */
 :host-context(.festive-season) .diff-card,
 :host-context(.festive-season) .svc-card { overflow: visible; }
+/* Room for the bunting above the cards, and for the snow controls above the title. */
+:host-context(.festive-season) .ind-grid { margin-top: clamp(40px, 7.6vw, 108px); }
+:host-context(.festive-season) .cta-panel { padding-top: clamp(66px, 7vw, 84px); }
 .svc-card:focus { outline: 2px solid var(--card-accent); outline-offset: 4px; }
 .diff-card:hover {
   transform: translateY(-5px);

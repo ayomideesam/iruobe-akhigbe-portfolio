@@ -28,6 +28,7 @@
             <div class="scroll-line-wrapper">
                 <div class="scroll-line"></div>
             </div>
+            <app-season part="dangle" [at]="3" />
         </div>
     </section>
 
@@ -57,7 +58,7 @@
             <span class="fp-spotlight" aria-hidden="true"></span>
 
             <header class="fp-scene-head">
-                <span class="fp-index" aria-hidden="true">{{ i < 9 ? '0' : '' }}{{ i + 1 }}</span>
+                <span class="fp-index" aria-hidden="true">{{ i < 9 ? '0' : '' }}{{ i + 1 }}<app-season part="cap" /></span>
                 <div class="fp-head-id">
                     <span class="fp-eyebrow"><span class="fp-eyebrow-dot"></span>{{getSceneMeta(project.id).eyebrow}}</span>
                     <h2 class="fp-title" appRainbowHover>{{project.title}}</h2>
@@ -161,7 +162,7 @@
                 </div>
 
                 <aside class="fp-visuals">
-                    <ng-container *ngTemplateOutlet="shotFrame; context: { $implicit: project, i: 0 }"></ng-container>
+                    <ng-container *ngTemplateOutlet="shotFrame; context: { $implicit: project, i: 0, row: i }"></ng-container>
 
                     <div class="fp-duo">
                         @if (project.id === 7) {
@@ -607,6 +608,7 @@
 
             @if (project.pipeline?.length) {
             <footer class="fp-rail">
+                <app-season part="parcel" [at]="i" />
                 <div class="fp-rail-head">
                     <h4 class="fp-rail-title">{{project.pipelineLabel || 'Project Pipeline'}}</h4>
                     <span class="fp-rail-sub">{{getPipelineSubtitle(project.pipeline)}}</span>
@@ -629,7 +631,7 @@
     <!-- One preview frame. The whole frame is a button that opens the lightbox,
          on touch as well as desktop; the expand glyph is the visible affordance
          where there is no hover. -->
-    <ng-template #shotFrame let-project let-i="i">
+    <ng-template #shotFrame let-project let-i="i" let-row="row">
         <div class="fp-shot" [class.fp-shot-a]="i === 0" [class.fp-shot-b]="i === 1">
             <div class="fp-shot-bar" aria-hidden="true">
                 <span class="fp-shot-dot"></span>
@@ -649,6 +651,7 @@
                 <img [src]="project.images[i] | media:'src'" width="1280" height="752" loading="lazy" decoding="async"
                     [alt]="project.title + ' preview ' + (i + 1)">
             </picture>
+            @if (i === 0) { <app-season part="dust" [at]="row" /> }
             <button type="button" class="fp-shot-open" (click)="openShot(project, i, $event)"
                 [attr.aria-label]="'Enlarge ' + project.title + ', preview ' + (i + 1) + ' of ' + project.images.length + (i === 1 && project.images.length > 2 ? ' — browse all ' + project.images.length + ' screens' : '')"></button>
         </div>
@@ -709,7 +712,7 @@
         </div>
 
         <div class="assessments-grid">
-            @for (ap of assessmentProjects; track ap.id) {
+            @for (ap of assessmentProjects; track ap.id; let i = $index) {
             <article class="assessment-card"
                 [style.--card-accent]="ap.accentColor"
                 [style.--card-accent-rgb]="ap.accentColorRgb">
@@ -719,6 +722,7 @@
                 <!-- Browser-framed screenshot -->
                 <div class="assessment-frame-wrap">
                     <div class="assessment-frame">
+                        <app-season part="wrap" [at]="i" />
                         <div class="assessment-frame-bar">
                             <div class="frame-dots" (click)="$event.stopPropagation()">
                                 <span class="frame-dot frame-dot-red" aria-hidden="true" title="Close (single assessment — nothing to swap)">
@@ -980,6 +984,7 @@
     <!-- LEARNING IN PUBLIC — FRENCH                                 -->
     <!-- ═══════════════════════════════════════════════════════════ -->
     <section class="learning-section">
+        <app-season part="bunting" [at]="1" />
         <app-learning-journey variant="panel"></app-learning-journey>
     </section>
 </div>

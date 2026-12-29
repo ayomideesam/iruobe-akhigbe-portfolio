@@ -261,7 +261,7 @@
       @for (e of engagementModels; track e.title; let i = $index) {
         <article appPointerGlow class="eng-card reveal" [style.--rvl-i]="i"
                  [style.--card-accent]="e.accent" [style.--card-accent-rgb]="e.accentRgb">
-          <app-season part="bow" />
+          <app-season part="bow" [at]="i" />
           <span class="eng-icon" [ngClass]="iconMotion(e.title, i)" [innerHTML]="sanitizeIcon(e.icon)"></span>
           <h3 class="eng-title">{{ e.title }}</h3>
           <p class="eng-best">{{ e.bestFor }}</p>
