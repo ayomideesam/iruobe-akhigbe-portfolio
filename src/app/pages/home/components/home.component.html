@@ -2,6 +2,7 @@
 <section #hero class="hero" [class.scene-on]="season.sceneReady()">
   <div class="hero-grid">
     <div #heroText class="hero-col fade-up">
+      <div #heroHead class="hero-head">
       <span class="status-pill">
         <span class="pulse-dot"></span>
         Open to Senior Frontend &amp; Tech Lead roles
@@ -14,6 +15,7 @@
         <span appRainbowHover class="hero-line1">I build the frontends</span>
         <span class="hero-line2">banks and fintechs run on.</span>
       </h1>
+      </div>
       <p class="hero-copy">
         Angular specialist with <strong>9+ years</strong> in CBN-regulated banking — credit approval, fraud detection, trade finance and NIP/NEFT/NAPS payments. Two platforms I led on the frontend passed business CAB in October 2026; one went from an empty repository to final UAT in <strong>83 days</strong>.
       </p>
@@ -70,7 +72,7 @@
         </div>
       </div>
       </div>
-      <div class="season-caption"><app-season part="caption" /></div>
+      <div #heroFoot class="season-caption"><app-season part="caption" /></div>
     </div>
   </div>
 

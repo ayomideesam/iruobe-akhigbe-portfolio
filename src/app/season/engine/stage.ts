@@ -12,6 +12,8 @@ export interface StageLayout {
   dpr: number;
   /** The nav pill the bells hang from. */
   nav: { left: number; right: number; bottom: number };
+  /** Largest bell that fits this screen. */
+  bell: number;
   /** Where the centrepiece stands, or null on pages that only have bells. */
   slot: { x: number; y: number; w: number; h: number } | null;
   /** The text the scene must stay quiet behind. */
@@ -343,7 +345,7 @@ export class Stage {
   /** True when the words sit next to the scene, false when they are stacked above it. */
   private get beside(): boolean { const L = this.L; return !!L?.slot && !!L.text && L.text.right <= L.slot.x + 24; }
   private get raftW(): number { return Math.min(300, Math.max(170, (this.L?.w ?? 0) * .2)); }
-  private get raftBase(): number { return this.base + Math.max(26, (this.L?.slot?.h ?? 0) * .1); }
+  private get raftBase(): number { return this.base + (this.beside ? Math.max(26, (this.L?.slot?.h ?? 0) * .1) : 14); }
   private berth(L: StageLayout): number {
     const s = L.slot;
     return !s ? 0 : Math.min(L.w - this.raftW * .56, !this.beside ? s.x + s.w / 2 + this.raftW * .5 : s.x + s.w / 2 + s.h * .27 + this.raftW * .36);
@@ -394,7 +396,7 @@ export class Stage {
   private hangBells(L: StageLayout): void {
     const inset = L.w < 700 ? 0 : 10, left = L.nav.left + inset, width = L.nav.right - L.nav.left - inset * 2;
     const oneRow = width / LETTERS.length >= 46, pitch = width / (oneRow ? LETTERS.length : FIRST_NAME);
-    const size = Math.min(84, pitch * .93);
+    const size = Math.min(L.bell, pitch * .93);
     this.bells.forEach((b, i) => {
       // On a phone the name takes two rows, AKHIGBE over IRUOBE, with the lower strings in the gaps.
       const lower = !oneRow && i >= FIRST_NAME;

@@ -162,11 +162,13 @@ export class SeasonStageComponent implements AfterViewInit {
     const layout: StageLayout = {
       w: origin.width / z, h: Math.ceil(bottom + 190), dpr: Math.min(devicePixelRatio * z || 1, 2),
       nav: { left: (n.left - origin.left) / z, right: (n.right - origin.left) / z, bottom },
+      bell: innerHeight / z < 500 ? 46 : 84, // a phone on its side has no height to spare
       slot: null, text: null, page: pageColour()
     };
     if (hero) {
-      const slot = local(hero.slot), text = local(hero.text), section = local(hero.section);
-      layout.h = Math.ceil(section.y + section.h + 60);
+      const poster = getComputedStyle(hero.text).display === 'contents'; // portrait phone, see home.component.css
+      const slot = local(hero.slot), text = local(poster ? hero.head : hero.text), end = local(poster ? hero.foot : hero.section);
+      layout.h = Math.ceil(end.y + end.h + (poster ? 44 : 60));
       layout.slot = slot;
       layout.text = { right: text.x + text.w, top: text.y, bottom: text.y + text.h };
     }

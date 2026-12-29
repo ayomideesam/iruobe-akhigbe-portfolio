@@ -15,7 +15,12 @@ export interface SeasonCopy {
 export interface SeasonHero {
   section: HTMLElement;
   slot: HTMLElement;
+  /** The whole text column. On portrait phones it has no box: its parts join the scene's own layout. */
   text: HTMLElement;
+  /** The words that stand in the sky on portrait phones. */
+  head: HTMLElement;
+  /** On portrait phones the water ends after this. */
+  foot: HTMLElement;
 }
 
 const MUTE_KEY = 'iru-season-muted';

@@ -138,6 +138,8 @@ export class HomeComponent implements OnInit, AfterViewInit {
 
   @ViewChild('hero') private heroRef!: ElementRef<HTMLElement>;
   @ViewChild('heroText') private heroTextRef!: ElementRef<HTMLElement>;
+  @ViewChild('heroHead') private heroHeadRef!: ElementRef<HTMLElement>;
+  @ViewChild('heroFoot') private heroFootRef!: ElementRef<HTMLElement>;
   @ViewChild('heroSlot') private heroSlotRef!: ElementRef<HTMLElement>;
 
   get isDarkTheme(): boolean { return this.themeService.isDarkTheme(); }
@@ -736,7 +738,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    this.season.hero.set({ section: this.heroRef.nativeElement, text: this.heroTextRef.nativeElement, slot: this.heroSlotRef.nativeElement });
+    this.season.hero.set({ section: this.heroRef.nativeElement, text: this.heroTextRef.nativeElement, head: this.heroHeadRef.nativeElement, slot: this.heroSlotRef.nativeElement, foot: this.heroFootRef.nativeElement });
     this.destroyRef.onDestroy(() => this.season.hero.set(null));
     this.destroyRef.onDestroy(() => { if (this.swapTimer) clearTimeout(this.swapTimer); });
     this.destroyRef.onDestroy(() => { if (this.expandedKey()) this.unlockBodyScroll(); });
