@@ -1,24 +1,31 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
-import { leapTo, play } from './home-night';
+import { Beat, Perch, leapBeats, leapTo, play } from './home-night';
 import { prefersStill, trimsFor } from './trims';
 
 const LINES = ['Close this window and see what I do.', 'I test in production.', 'Miaow. It compiles.', 'Ssh. The dock is asleep too.'];
 
+/** The top of the head in each pose of cat-leap.webp, in percent of the frame, and how far the hat leans there. */
+const HEAD = [[76, 58, 0], [74.5, 32, 0], [81, 61, 6], [82, 15, -24], [83, 57, 4], [80, 51, 22], [81, 57, 10]];
+
 /**
  * A cat asleep on one of the project windows, and a drone that brings each new window in.
- * Close the window the cat is on and it leaps to the next one.
+ * Close the window the cat is on: it gets to its feet, leaps to the next one, runs along it and lies down again.
  */
 @Component({
   selector: 'app-season-windows',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="cat" [class.awake]="awake()" aria-label="Wake the cat" (click)="wake(true)">
+    <button type="button" class="cat" [class.awake]="awake()" [class.left]="left()" aria-label="Wake the cat" (click)="wake(true)">
       <span class="body">
         <img class="asleep" src="assets/season/cat-asleep.webp" alt="" width="260" height="138" loading="lazy">
         <img class="up" src="assets/season/cat-awake.webp" alt="" width="255" height="167" loading="lazy">
         @if (hat(); as h) { <img [class]="'hat ' + h" [src]="'assets/season/hat-' + h + '.webp'" alt="" [attr.width]="h === 'santa' ? 132 : 90" [attr.height]="h === 'santa' ? 93 : 116" loading="lazy"> }
+      </span>
+      <span class="run" aria-hidden="true">
+        <span class="film"><img src="assets/season/cat-leap.webp" alt="" width="2079" height="191" loading="lazy"></span>
+        @if (hat(); as h) { <img [class]="'cap ' + h" [src]="'assets/season/hat-' + h + '.webp'" alt="" [attr.width]="h === 'santa' ? 132 : 90" [attr.height]="h === 'santa' ? 93 : 116" loading="lazy"> }
       </span>
       <span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
       <span class="says" role="status">@if (line()) { <q>{{ line() }}</q> }</span>
@@ -47,6 +54,14 @@ const LINES = ['Close this window and see what I do.', 'I test in production.', 
     .awake .zzz { display: none; }
     .cat:hover .body, .cat:hover .zzz i { animation-play-state: paused; }
     q { position: absolute; right: 30%; bottom: calc(100% + 8px); width: max-content; max-width: 230px; padding: 9px 13px; border-radius: 15px 15px 3px 15px; background: #fff; color: #10131f; font: 600 13px/1.35 Sora, sans-serif; text-align: left; quotes: none; box-shadow: 0 8px 22px rgba(0, 0, 0, .36); animation: pop .35s cubic-bezier(.3, 1.7, .5, 1); }
+    .left q { left: 30%; right: auto; border-radius: 15px 15px 15px 3px; }
+    .run { position: absolute; left: 50%; bottom: 3px; width: 165px; height: 106px; margin-left: -82px; opacity: 0; pointer-events: none; }
+    .film { position: absolute; inset: 0; overflow: hidden; }
+    .film img { position: absolute; left: 0; top: 0; width: 700%; max-width: none; height: 100%; }
+    .run .cap { position: absolute; left: 0; top: 0; width: 34px; height: auto; transform-origin: 50% 100%; }
+    .run .cap.party { width: 20px; }
+    .running .run { opacity: 1; }
+    .running .body, .running .zzz, .running .says { visibility: hidden; }
     .drone { position: absolute; left: 0; top: 0; z-index: 5; width: 168px; height: 106px; opacity: 0; pointer-events: none; }
     .drone img { position: absolute; inset: 0; width: 100%; height: auto; }
     .craft { clip-path: polygon(0 0, 100% 0, 100% 78%, 72% 78%, 66% 57%, 33% 57%, 28% 78%, 0 78%); filter: drop-shadow(0 16px 12px rgba(0, 0, 0, .35)); }
@@ -54,7 +69,7 @@ const LINES = ['Close this window and see what I do.', 'I test in production.', 
     @keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.012, 1.045); } }
     @keyframes snore { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-22px, -44px) scale(1.5) rotate(-16deg); } }
     @keyframes pop { from { opacity: 0; transform: scale(.4) rotate(6deg); } }
-    @media (max-width: 767px) { .cat { width: 100px; height: 66px; } .body .hat { bottom: 37px; } .body .hat.party { bottom: 34px; } }
+    @media (max-width: 767px) { .cat { width: 100px; height: 66px; } .body .hat { bottom: 37px; } .body .hat.party { bottom: 34px; } .run { width: 140px; height: 90px; margin-left: -70px; } .run .cap { width: 29px; } .run .cap.party { width: 17px; } }
     @media (prefers-reduced-motion: reduce) { .body, .zzz i, q { animation: none; } .zzz i { display: none; } .cat { transition: none; } }
     @media print { :host { display: none; } }
   `
@@ -69,7 +84,10 @@ export class SeasonWindowsComponent implements AfterViewInit {
   protected readonly hat = computed(() => trimsFor(this.season.day())?.hat ?? null);
   protected readonly awake = signal(false);
   protected readonly line = signal('');
-  private slot = 0;
+  private perch: Perch = { slot: 0, facing: 1 };
+  /** It lies at the left edge of its window, so it speaks to the right. */
+  protected readonly left = signal(false);
+  private moving: Animation[] = [];
   private said = 0;
   private nap: ReturnType<typeof setTimeout> | undefined;
   private get cat(): HTMLElement { return this.host.querySelector<HTMLElement>('.cat')!; }
@@ -86,25 +104,26 @@ export class SeasonWindowsComponent implements AfterViewInit {
       const sized = new ResizeObserver(() => this.sit());
       sized.observe(grid);
       // It rides up with the window when the window lifts under the mouse.
-      const over = (e: Event) => { const card = (e.target as Element).closest?.('.project-card'); this.cat.style.setProperty('--lift', card && this.cards.indexOf(card as HTMLElement) === this.slot ? '-6px' : '0px'); };
+      const over = (e: Event) => { const card = (e.target as Element).closest?.('.project-card'); this.cat.style.setProperty('--lift', card && this.cards.indexOf(card as HTMLElement) === this.perch.slot ? '-6px' : '0px'); };
       grid.addEventListener('pointerover', over);
       grid.addEventListener('pointerleave', over);
-      this.destroyRef.onDestroy(() => { sized.disconnect(); grid.removeEventListener('pointerover', over); grid.removeEventListener('pointerleave', over); clearTimeout(this.nap); });
+      this.destroyRef.onDestroy(() => { sized.disconnect(); grid.removeEventListener('pointerover', over); grid.removeEventListener('pointerleave', over); clearTimeout(this.nap); this.moving.forEach(a => a.cancel()); });
     });
   }
 
-  private spot(slot: number): { x: number; y: number } | null {
+  private spot({ slot, facing }: Perch): { x: number; y: number } | null {
     const card = this.cards[slot];
-    return card ? { x: card.offsetLeft + card.offsetWidth - this.cat.offsetWidth - 26, y: card.offsetTop - this.cat.offsetHeight + 7 } : null;
+    return card ? { x: facing === 1 ? card.offsetLeft + card.offsetWidth - this.cat.offsetWidth - 26 : card.offsetLeft + 60, y: card.offsetTop - this.cat.offsetHeight + 7 } : null;
   }
 
   /** How many windows stand side by side. */
   private get inRow(): number { const cards = this.cards; return cards.filter(c => c.offsetTop === cards[0].offsetTop).length; }
 
   private sit(): void {
-    if (this.slot >= this.inRow) this.slot = 0; // the screen got narrower and that window moved down a row
-    const at = this.spot(this.slot);
+    if (this.perch.slot >= this.inRow) this.perch = { slot: 0, facing: 1 }; // the screen got narrower and that window moved down a row
+    const at = this.spot(this.perch);
     if (!at) return;
+    this.left.set(this.perch.facing === -1);
     this.cat.style.left = `${at.x}px`;
     this.cat.style.top = `${at.y}px`;
     this.cat.classList.add('placed');
@@ -126,24 +145,42 @@ export class SeasonWindowsComponent implements AfterViewInit {
     if (!cards.length) return;
     this.zone.runOutsideAngular(() => {
       this.deliver(cards[at]);
-      if (at === this.slot) this.leap();
+      if (at === this.perch.slot) this.leap();
     });
   }
 
   private leap(): void {
-    const from = this.spot(this.slot)!;
-    this.slot = leapTo(this.slot, this.inRow);
-    const to = this.spot(this.slot)!, dx = from.x - to.x, high = Math.min(120, 64 + Math.abs(dx) * .1), lean = dx > 0 ? -14 : 14;
+    const before = this.perch, from = this.spot(before)!, told = this.line() === LINES[0];
+    this.perch = leapTo(before, this.inRow);
+    // It comes down at the near edge of the next window. If there is another window beyond, it runs on to the far one.
+    const lands = this.spot({ slot: this.perch.slot, facing: this.perch.slot < before.slot || this.perch.slot === before.slot && before.facing === -1 ? 1 : -1 })!, ends = this.spot(this.perch)!;
+    this.moving.forEach(a => a.cancel());
     this.sit();
-    this.wake(false);
-    this.line.set(this.line() === LINES[0] ? 'Told you.' : '');
-    if (prefersStill()) return;
-    this.cat.animate?.([
-      { transform: `translate(${dx}px, 0) scale(1.1, .78)`, easing: 'cubic-bezier(.2, .8, .5, 1)' },
-      { transform: `translate(${dx * .5}px, ${-high}px) rotate(${dx ? -lean : 0}deg) scale(.95, 1.1)`, offset: .48, easing: 'cubic-bezier(.5, 0, .8, .3)' },
-      { transform: 'translate(0, 0) scale(1.14, .76)', offset: .86 },
-      { transform: 'none' }
-    ], { duration: dx ? 760 : 900, delay: 60, fill: 'backwards' });
+    this.line.set('');
+    const arrive = () => { this.cat.classList.remove('running'); this.wake(false); if (told) this.line.set('Told you.'); };
+    if (prefersStill() || !this.cat.animate) { arrive(); return; }
+    this.awake.set(true);
+    clearTimeout(this.nap);
+    this.cat.classList.add('running');
+    const [run] = this.moving = this.travel(leapBeats(lands.x - from.x, ends.x - lands.x), from.x - ends.x, lands.x < from.x ? -1 : 1);
+    run.onfinish = arrive;
+  }
+
+  /** Plays the beats: the frame moves along, the film inside it changes pose, and the hat keeps to the head. */
+  private travel(beats: Beat[], x: number, facing: 1 | -1): Animation[] {
+    const run = this.host.querySelector<HTMLElement>('.run')!, film = run.querySelector<HTMLElement>('.film img')!, cap = run.querySelector<HTMLElement>('.cap');
+    const total = beats.reduce((sum, b) => sum + b.ms, 0), w = run.offsetWidth, h = run.offsetHeight;
+    const path: Keyframe[] = [{ offset: 0, transform: `translate(${x}px, 0) scaleX(${facing})` }], poses: Keyframe[] = [], caps: Keyframe[] = [];
+    let at = 0;
+    for (const { pose, ms, x: dx, y } of beats) {
+      const [hx, hy, lean] = HEAD[pose];
+      poses.push({ offset: at / total, transform: `translateX(${-pose * 100 / 7}%)`, easing: 'step-end' });
+      if (cap) caps.push({ offset: at / total, transform: `translate(${hx * w / 100 - cap.offsetWidth / 2}px, ${hy * h / 100 - cap.offsetHeight}px) rotate(${lean - 8}deg)`, easing: 'step-end' });
+      at += ms;
+      path.push({ offset: Math.min(1, at / total), transform: `translate(${x + dx}px, ${-y}px) scaleX(${facing})` });
+    }
+    const timing = { duration: total, fill: 'forwards' as const };
+    return [run.animate(path, timing), film.animate(poses, timing), ...(cap ? [cap.animate(caps, timing)] : [])];
   }
 
   /** Down onto the slot with its parcel, lets go as the new window opens, and away over the side. */

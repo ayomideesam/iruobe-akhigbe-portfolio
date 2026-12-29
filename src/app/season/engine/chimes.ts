@@ -33,16 +33,19 @@ export class Chimes {
   /** Call from a click or key press. */
   unlock(): void {
     if (!this.ctx) {
-      try { this.ctx = new AudioContext(); } catch { return; }
-      const out = this.ctx.createGain();
+      let ctx: AudioContext;
+      try { ctx = this.ctx = new AudioContext(); } catch { return; }
+      const out = this.out = ctx.createGain();
       out.gain.value = .5;
-      const wet = this.ctx.createGain();
-      wet.gain.value = .22;
-      const room = this.ctx.createConvolver();
-      room.buffer = this.roomTone(this.ctx);
-      out.connect(this.ctx.destination);
-      out.connect(room).connect(wet).connect(this.ctx.destination);
-      this.out = out;
+      out.connect(ctx.destination);
+      // The echo takes longer to build than the bell itself, so it joins just after the press.
+      setTimeout(() => {
+        if (ctx.state === 'closed') return;
+        const wet = ctx.createGain(), room = ctx.createConvolver();
+        wet.gain.value = .22;
+        room.buffer = this.roomTone(ctx);
+        out.connect(room).connect(wet).connect(ctx.destination);
+      }, 120);
     }
     void this.ctx.resume();
   }

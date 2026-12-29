@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOCK_IN, MIDNIGHT, clockAt, crossesMidnight, leapTo, moonAt, nightAt, sayingsFor } from './home-night';
+import { CLOCK_IN, MIDNIGHT, POSE, Perch, clockAt, crossesMidnight, leapBeats, leapTo, moonAt, nightAt, sayingsFor } from './home-night';
 
 describe('festive Home page', () => {
   it('should run one night from seven in the evening to seven in the morning', () => {
@@ -32,8 +32,30 @@ describe('festive Home page', () => {
   });
 
   it('should never let the cat land on the window that is closing', () => {
-    for (let from = 0; from < 3; from++) expect(leapTo(from, 3)).not.toBe(from);
-    expect(leapTo(0, 1)).toBe(0); // one window in the row: it jumps up and comes down on the new one
+    let at: Perch = { slot: 0, facing: 1 };
+    const visited = [0];
+    for (let i = 0; i < 6; i++) {
+      const next = leapTo(at, 3);
+      expect(next.slot - at.slot).toBe(at.facing); // the neighbour on the side it lies on
+      visited.push((at = next).slot);
+    }
+    expect(visited).toEqual([0, 1, 2, 1, 0, 1, 2]);
+    expect(leapTo({ slot: 0, facing: 1 }, 1)).toEqual({ slot: 0, facing: -1 }); // one window in the row: it comes down on the new one
+  });
+
+  it('should turn the cat round when the screen changed and there is no window on the side it faces', () => {
+    expect(leapTo({ slot: 0, facing: -1 }, 3).slot).toBe(1); // a phone turned on its side: one column became three
+    expect(leapTo({ slot: 1, facing: 1 }, 2).slot).toBe(0); // three columns became two
+  });
+
+  it('should get the cat to its feet before it jumps, and lie it down only where it stops', () => {
+    for (const [leap, run] of [[280, 420], [-280, -420], [-110, 0]]) {
+      const beats = leapBeats(leap, run), up = beats.findIndex(b => b.y > 0);
+      expect(beats.slice(0, up).map(b => b.pose)).toEqual([POSE.lie, POSE.stand, POSE.crouch]);
+      expect(beats.filter(b => b.y > 0).every(b => b.pose !== POSE.lie)).toBe(true);
+      expect(beats.at(-1)).toMatchObject({ pose: POSE.lie, x: leap + run, y: 0 });
+      expect(beats.slice(0, up).reduce((ms, b) => ms + b.ms, 0)).toBeLessThan(320); // the window is gone by then
+    }
   });
 
   it('should have something to say on every day of the season, and nothing after it', () => {
