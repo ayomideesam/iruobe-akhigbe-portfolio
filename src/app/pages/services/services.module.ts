@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { SharedModule } from 'src/app/shared/shared.module';
 
 // Components
+import { JaraComponent } from './jara/jara.component';
 import { ServicesComponent } from './components/services.component';
 
 @NgModule({
@@ -11,6 +12,7 @@ import { ServicesComponent } from './components/services.component';
     imports: [
         CommonModule,
         SharedModule,
+        JaraComponent,
         RouterModule.forChild([
             { path: '', component: ServicesComponent }
         ])

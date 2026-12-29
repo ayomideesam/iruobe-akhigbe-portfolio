@@ -1,0 +1,5 @@
+/* What the four jara panels share. Each one sets its own surface and its own --tx and --tx2. */
+:host { --leaf: #0f8a60; position: relative; display: block; min-width: 0; padding: clamp(20px, 2.6vw, 32px); border-radius: 24px; container-type: inline-size; }
+h3 { margin: 0 0 8px; font: 700 clamp(1.25rem, 2.2vw, 1.6rem)/1.15 Outfit, sans-serif; letter-spacing: -.01em; text-align: start; color: var(--tx); }
+p { margin: 0; max-width: 46em; font: 400 14px/1.65 Sora, sans-serif; color: var(--tx2); }
+.note { margin-top: 12px; font-size: 13px; }

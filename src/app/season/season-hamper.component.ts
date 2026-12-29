@@ -28,6 +28,7 @@ import { prefersStill } from './trims';
         @if (opened()) {
           <button type="button" class="act" (click)="visit()">See this service</button>
           <button type="button" (click)="next()">Take out another</button>
+          <button type="button" (click)="jara()">And the jara</button>
         } @else {
           <button type="button" class="act" (click)="open()">Open the hamper</button>
         }
@@ -131,10 +132,14 @@ export class SeasonHamperComponent {
     this.picked.set(this.services[(at + 1) % this.services.length].key);
   }
 
-  protected visit(): void {
-    const card = document.getElementById(`service-${this.picked()}`);
+  protected visit(): void { this.show(`service-${this.picked()}`, 'center'); }
+  /** What comes on top of the ten services has its own section further down. */
+  protected jara(): void { this.show('jara', 'start'); }
+
+  private show(id: string, block: ScrollLogicalPosition): void {
+    const card = document.getElementById(id);
     if (!card) return;
-    card.scrollIntoView({ behavior: prefersStill() ? 'auto' : 'smooth', block: 'center' });
+    card.scrollIntoView({ behavior: prefersStill() ? 'auto' : 'smooth', block });
     card.focus({ preventScroll: true });
   }
 }

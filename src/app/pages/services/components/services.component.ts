@@ -134,6 +134,15 @@ export class ServicesComponent implements OnInit, AfterViewInit {
     return this.testimonialsService.getGradient(index);
   }
 
+  /** Scrolls to a section of this page and moves the focus with it. A `#link` would reload the route's base href. */
+  goTo(id: string): void {
+    const section = document.getElementById(id);
+    if (!section) return;
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    section.focus({ preventScroll: true });
+  }
+
   trackBooking(): void {
     this.analytics.trackEvent('Services', 'Book Call', 'Calendly');
   }

@@ -670,6 +670,8 @@
   backdrop-filter: blur(var(--blur, 18px));
   box-shadow: var(--shdw);
   overflow: hidden;
+  /* `hidden` can still be scrolled by focus or a jump to something inside, which left a gap at the foot of the card. */
+  overflow: clip;
 }
 .ai-glow {
   position: absolute;

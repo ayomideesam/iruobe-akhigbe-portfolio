@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { helloFor } from 'src/app/pages/resume/live/cv';
+import { videoEntry } from '../media/media';
 import { ServicesDataService } from './services-data.service';
 
 describe('ServicesDataService', () => {
@@ -55,6 +57,29 @@ describe('ServicesDataService', () => {
          const answers = service.getFaqs().map(f => f.answer).join(' ');
          expect(answers).not.toMatch(/₦\s?[\d,]+/);
          expect(answers).not.toMatch(/\$\s?[\d,]+/);
+      });
+   });
+
+   describe('jara', () => {
+      it('should seat only roles that exist, four to a job and none twice', () => {
+         const keys = service.getJaraRoles().map(r => r.key);
+         expect(new Set(keys).size).toBe(12);
+         service.getJaraJobs().forEach(job => {
+            const seated = job.seats.map(s => s.role);
+            expect(new Set(seated).size, job.name).toBe(4);
+            expect(keys, job.name).toEqual(expect.arrayContaining(seated));
+         });
+      });
+
+      it('should show only films that were made as films, each with its still picture', () => {
+         const files = service.getJaraFilms().map(f => f.file);
+         expect(new Set(files).size).toBe(6);
+         expect(files).not.toContain('fp-nxp'); // a re-cut of fp-gta
+         files.forEach(f => expect(videoEntry(`assets/video/${f}.mp4`)?.poster, f).toBeTruthy());
+      });
+
+      it('should have a spoken greeting or a recording behind every sound', () => {
+         service.getJaraSounds().forEach(s => expect(!!s.file || !!helloFor(s.language!), s.name).toBe(true));
       });
    });
 

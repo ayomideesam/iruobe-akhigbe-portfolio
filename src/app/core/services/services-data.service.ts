@@ -65,6 +65,13 @@ export interface McpCapability {
    accent: string;
 }
 
+/** What comes on top of the code: the page lets visitors try each one. */
+export interface JaraFilm { project: string; file: string }
+/** A greeting in the owner's own cloned voice (`language`), or a recording made for this site (`file`). */
+export interface JaraSound { name: string; language?: string; file?: string; art?: string; width?: number; height?: number }
+export interface JaraRole { key: string; name: string; blocks: string; width: number; height: number }
+export interface JaraJob { name: string; seats: { role: string; asks: string }[] }
+
 export interface FaqItem {
    question: string;
    answer: string;
@@ -280,6 +287,7 @@ export class ServicesDataService {
          { name: 'Figma', description: 'Design tokens, variables and screenshots pulled straight into the build — no more pixel guesswork', accent: '#f472b6' },
          { name: 'Playwright', description: 'Drives the real running app, seeds sessions and screenshots the result to verify work actually landed', accent: '#34d399' },
          { name: 'Higgsfield', description: 'Generates imagery, video and media assets in-pipeline instead of blocking on a designer', accent: '#a78bfa' },
+         { name: 'ElevenLabs', description: 'Voices, sound effects and cut-out art for the product, my own voice in four languages included', accent: '#ffc94d' },
          { name: 'Custom servers', description: 'Your internal APIs, ticketing and databases exposed safely to the tooling your team already uses', accent: '#22d3ee' }
       ];
    }
@@ -290,6 +298,74 @@ export class ServicesDataService {
          { value: '2', label: 'Parallel teams governed by one standard' },
          { value: '1', label: 'Source of truth per concern — no contradictions' },
          { value: '100%', label: 'Of merges held to the same written gate' }
+      ];
+   }
+
+   // ── Jara ──────────────────────────────────────────────────────────────────
+   // Everything here can be checked on this site. The Trade Export film is left out on purpose:
+   // it is a re-cut of the Trade Import one, not a film of its own.
+   getJaraFilms(): JaraFilm[] {
+      return [
+         { project: 'Fraud monitoring', file: 'fp-fraud' },
+         { project: 'Credit approval', file: 'fp-cap' },
+         { project: 'Trade import', file: 'fp-gta' },
+         { project: 'Domestic transfer', file: 'fp-tiger' },
+         { project: 'Merchant collections', file: 'fp-xpath' },
+         { project: 'AI digital worker', file: 'fp-costaff' }
+      ];
+   }
+
+   getJaraSounds(): JaraSound[] {
+      return [
+         { name: 'English', language: 'English' },
+         { name: 'Yorùbá', language: 'Yoruba' },
+         { name: 'Hausa', language: 'Hausa' },
+         { name: 'Français', language: 'French' },
+         { name: 'Rooster', file: 'cock', art: 'cock', width: 313, height: 329 },
+         { name: 'Cat', file: 'cat', art: 'cat-awake', width: 255, height: 167 },
+         { name: 'Generator', file: 'gen', art: 'generator', width: 379, height: 311 },
+         { name: 'Steam train', file: 'train', art: 'engine', width: 344, height: 219 }
+      ];
+   }
+
+   /** The twelve role skills. `blocks` is taken from the prohibitions written in each skill. */
+   getJaraRoles(): JaraRole[] {
+      return [
+         { key: 'tech-lead', name: 'Tech lead', blocks: '“Done” without the command, the result and the date.', width: 220, height: 157 },
+         { key: 'product-manager', name: 'Product', blocks: 'A feature that starts from a screen instead of a problem.', width: 195, height: 220 },
+         { key: 'designer', name: 'Design', blocks: 'A screen with no loading, empty or error state.', width: 220, height: 180 },
+         { key: 'delivery', name: 'Delivery', blocks: '“80% done.” It counts finished items instead.', width: 220, height: 205 },
+         { key: 'frontend', name: 'Frontend', blocks: 'A failed save that looks like it worked.', width: 220, height: 183 },
+         { key: 'backend', name: 'Backend', blocks: 'A retry that could charge a customer twice.', width: 220, height: 162 },
+         { key: 'mobile', name: 'Mobile', blocks: '“Works on Android”, proved only on a simulator.', width: 110, height: 220 },
+         { key: 'qa', name: 'Testing', blocks: 'A test changed to match the bug.', width: 220, height: 153 },
+         { key: 'devops', name: 'Release', blocks: 'A check switched off to make the build go green.', width: 134, height: 220 },
+         { key: 'security', name: 'Security', blocks: 'A hidden button counted as protection.', width: 195, height: 220 },
+         { key: 'three-d', name: '3D graphics', blocks: 'A fact that exists only inside the 3D scene.', width: 220, height: 216 },
+         { key: 'nigeria', name: 'Nigerian rules', blocks: 'A fine or a fee quoted without the official text.', width: 186, height: 220 }
+      ];
+   }
+
+   getJaraJobs(): JaraJob[] {
+      return [
+         { name: 'Take card payments', seats: [
+            { role: 'nigeria', asks: 'Which provider, and is the amount in kobo or in naira?' },
+            { role: 'backend', asks: 'If the network drops and the app tries again, who gets charged?' },
+            { role: 'security', asks: 'Is the payment message signed, and did we check the signature?' },
+            { role: 'qa', asks: 'Show me the declined card, not only the approved one.' }
+         ] },
+         { name: 'Fix a slow app', seats: [
+            { role: 'frontend', asks: 'What did it measure before we touched it?' },
+            { role: 'backend', asks: 'Is it the page, or the query behind it?' },
+            { role: 'designer', asks: 'What does the customer see while they wait?' },
+            { role: 'devops', asks: 'If it gets worse, how fast can we go back?' }
+         ] },
+         { name: 'Start from an idea', seats: [
+            { role: 'product-manager', asks: 'Who has this problem, and how do they solve it today?' },
+            { role: 'designer', asks: 'What is the one thing they must not get wrong here?' },
+            { role: 'tech-lead', asks: 'Which choice would be hardest to undo later?' },
+            { role: 'delivery', asks: 'What can go live first and be useful on its own?' }
+         ] }
       ];
    }
 

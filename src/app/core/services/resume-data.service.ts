@@ -138,7 +138,7 @@ export class ResumeDataService {
          },
          {
             tier: 'AI-augmented delivery',
-            skills: ['Claude Opus 5.6 & Fable 5.2', 'Claude Code · MCP · agent skills', 'CLAUDE.md repo constitutions'],
+            skills: ['Claude Opus 5.6 & Fable 5.2', 'Claude Code · MCP · twelve role skills', 'CLAUDE.md repo constitutions', 'ElevenLabs · Higgsfield'],
             note: 'Scaffold and ship in any framework at speed, with tests and audits as the gate.'
          }
       ];
