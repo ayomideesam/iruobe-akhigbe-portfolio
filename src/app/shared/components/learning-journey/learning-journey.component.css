@@ -105,7 +105,8 @@
     border: 1px solid var(--gbrd);
 }
 
-.lj-streak-row { display: flex; align-items: center; gap: 16px; }
+.lj-streak-row {
+    position: relative; display: flex; align-items: center; gap: 16px; }
 
 .lj-streak-badge {
     flex: none;

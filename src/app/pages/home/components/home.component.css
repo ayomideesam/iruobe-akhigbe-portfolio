@@ -1778,3 +1778,35 @@ h2 {
   .cta-buttons { flex-direction: column; align-items: stretch; }
   .cta-buttons a { justify-content: center; }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   FESTIVE DAYS — room for what the season puts in each section. Static, so
+   nothing moves when the parts themselves arrive (src/app/season/).
+   ───────────────────────────────────────────────────────────── */
+:host-context(.festive-season) :is(.projects-grid, .cb-panel, .arc-step, .t-card) { position: relative; }
+/* the cat lies along the top of a window */
+:host-context(.festive-season) .win-hint { margin-bottom: 84px; }
+/* the generator stands on the corner of the panel */
+:host-context(.festive-season) .cb-section { padding-top: clamp(104px, 11vw, 150px); }
+:host-context(.festive-season) .cb-head { padding-right: 190px; }
+/* the tools stand on top of their cards */
+:host-context(.festive-season) .tk-card { overflow: visible; }
+:host-context(.festive-season) .tk-card::before { left: 18px; right: 18px; }
+:host-context(.festive-season) .tk-card > :not(app-season) { position: relative; z-index: 1; }
+:host-context(.festive-season) .tk { row-gap: 44px; }
+/* the lanterns float over their bars */
+:host-context(.festive-season) .arc { padding-top: 46px; }
+/* the recommendations hang from a line */
+:host-context(.festive-season) .t-track { padding-top: 52px; padding-bottom: 34px; }
+:host-context(.festive-season) .t-card { transform: rotate(calc(var(--sway, 0) * 1deg)); transform-origin: 50% -28px; transition: transform 0.55s cubic-bezier(0.3, 1.7, 0.5, 1); }
+/* the cockerel and the alarm clock stand on the last panel */
+:host-context(.festive-season) #cta { --ledge: 236px; padding-top: var(--ledge); }
+:host-context(.festive-season) #cta h2 { text-shadow: 0 0 18px var(--bg), 0 0 5px var(--bg); }
+@media (max-width: 767px) {
+  :host-context(.festive-season) .win-hint { margin-bottom: 72px; }
+  :host-context(.festive-season) .cb-head { padding-right: 0; }
+  :host-context(.festive-season) .cb-eyebrow-row { padding-right: 104px; }
+  :host-context(.festive-season) .arc { padding-top: 0; }
+  :host-context(.festive-season) #cta { --ledge: 196px; }
+}
+@media (prefers-reduced-motion: reduce) { :host-context(.festive-season) .t-card { transition: none; } }

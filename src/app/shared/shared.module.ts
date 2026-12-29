@@ -15,6 +15,7 @@ import { MediaPipe } from './pipes/media.pipe';
 import { ToolTipComponent } from './components/tooltips/tooltip.component';
 import { RainbowHoverDirective } from './directives/rainbow-hover.directive';
 import { PointerGlowDirective } from './directives/pointer-glow.directive';
+import { CvLiveComponent } from '../pages/resume/live/cv-live.component';
 import { SeasonComponent } from '../season/season.component';
 
 @NgModule({
@@ -32,7 +33,7 @@ import { SeasonComponent } from '../season/season.component';
     RainbowHoverDirective,
     PointerGlowDirective
   ],
-  imports: [CommonModule, RouterModule, ReactiveFormsModule, SeasonComponent],
+  imports: [CommonModule, RouterModule, ReactiveFormsModule, SeasonComponent, CvLiveComponent],
   exports: [
     FooterComponent,
     HeaderComponent,

@@ -22,6 +22,14 @@ import { SeasonSparksComponent } from './season-sparks.component';
 import { SeasonStageComponent } from './season-stage.component';
 import { SeasonStampComponent } from './season-stamp.component';
 import { SeasonChannelComponent } from './season-channel.component';
+import { SeasonLanternComponent } from './season-lantern.component';
+import { SeasonLineComponent, SeasonPegsComponent } from './season-line.component';
+import { SeasonMorningComponent } from './season-morning.component';
+import { SeasonNightComponent } from './season-night.component';
+import { SeasonLockComponent, SeasonPowerComponent } from './season-power.component';
+import { SeasonToolComponent, SeasonToolboxComponent } from './season-toolbox.component';
+import { SeasonTrainComponent } from './season-train.component';
+import { SeasonWindowsComponent } from './season-windows.component';
 import { SeasonWrapComponent } from './season-wrap.component';
 
 /**
@@ -32,7 +40,7 @@ import { SeasonWrapComponent } from './season-wrap.component';
 @Component({
   selector: 'app-season',
   standalone: true,
-  imports: [SeasonStageComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent, SeasonStampComponent, SeasonRuleComponent, SeasonGlowComponent],
+  imports: [SeasonStageComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent, SeasonStampComponent, SeasonRuleComponent, SeasonGlowComponent, SeasonNightComponent, SeasonWindowsComponent, SeasonPowerComponent, SeasonLockComponent, SeasonToolboxComponent, SeasonToolComponent, SeasonLanternComponent, SeasonLineComponent, SeasonPegsComponent, SeasonTrainComponent, SeasonMorningComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: contents; }
@@ -80,13 +88,26 @@ import { SeasonWrapComponent } from './season-wrap.component';
         @case ('bauble') { @defer (on idle) { <app-season-ornament kind="bauble" [at]="at()" /> } }
         @case ('bulb') { @defer (on idle) { <app-season-ornament kind="bulb" [at]="at()" /> } }
         @case ('topper') { @defer (on idle) { <app-season-ornament kind="topper" /> } }
+        @case ('night') { @defer (on idle) { <app-season-night /> } }
+        @case ('windows') { @defer (on idle) { <app-season-windows [at]="at()" /> } }
+        @case ('power') { @defer (on idle) { <app-season-power /> } }
+        @case ('lock') { @defer (on idle) { <app-season-lock /> } }
+        @case ('toolbox') { @defer (on idle) { <app-season-toolbox /> } }
+        @case ('tool') { @defer (on idle) { <app-season-tool [name]="text() ?? ''" /> } }
+        @case ('lantern') { @defer (on idle) { <app-season-lantern [role]="text() ?? ''" /> } }
+        @case ('line') { @defer (on idle) { <app-season-line /> } }
+        @case ('pegs') { @defer (on idle) { <app-season-pegs /> } }
+        @case ('engine') { @defer (on idle) { <app-season-train kind="engine" /> } }
+        @case ('wagon') { @defer (on idle) { <app-season-train kind="wagon" /> } }
+        @case ('whistle') { @defer (on idle) { <app-season-train kind="whistle" /> } }
+        @case ('morning') { @defer (on idle) { <app-season-morning /> } }
         @case ('road') { @defer (on idle) { <app-season-road /> } }
       }
     }
   `
 })
 export class SeasonComponent {
-  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'stamp' | 'rule' | 'glow' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper'>();
+  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'stamp' | 'rule' | 'glow' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper' | 'night' | 'windows' | 'power' | 'lock' | 'toolbox' | 'tool' | 'lantern' | 'line' | 'pegs' | 'engine' | 'wagon' | 'whistle' | 'morning'>();
   /** Place in a repeated row. */
   readonly at = input(0);
   /** Lights a lamp, or drops the seal. */

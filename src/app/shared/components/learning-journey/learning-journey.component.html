@@ -8,6 +8,7 @@
                     <path d="M12 2c1 3.2-.6 5-2.2 6.8C8.3 10.4 7 12 7 14.5A5 5 0 0 0 12 20a5 5 0 0 0 5-5.4c-.1-2.1-1.2-3.6-2.3-4.9.1 1.5-.4 2.6-1.4 3.2.3-3.6-.4-7.3-1.3-10.9Z" fill="currentColor"/>
                 </svg>
                 {{ variant === 'card' ? 'Beyond the code' : 'Learning in public' }} · {{ journey.language }}
+                <app-cv-live part="greeting" [text]="journey.language" />
             </span>
             <h2 class="lj-title" [id]="'lj-title-' + variant">{{ journey.headline }}</h2>
             <p class="lj-intro">{{ journey.intro }}</p>
@@ -15,6 +16,7 @@
 
         <div class="lj-streak">
             <div class="lj-streak-row">
+                <app-season part="hat" />
                 <picture class="lj-streak-badge">
                     <source type="image/avif" [attr.srcset]="journey.streak.image | media:'avif'" sizes="104px">
                     <source type="image/webp" [attr.srcset]="journey.streak.image | media:'webp'" sizes="104px">

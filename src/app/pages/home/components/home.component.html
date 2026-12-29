@@ -86,6 +86,8 @@
   </div>
 </section>
 
+<app-season part="night" />
+
 <!-- ============ FEATURED PROJECTS ============ -->
 <section id="projects" class="section">
   <div class="section-head section-head-tight">
@@ -168,6 +170,7 @@
         </div>
       </article>
     }
+    <app-season part="windows" [at]="swapping()?.index ?? -1" />
   </div>
 
   <!-- Benched projects live here, like minimised windows; a click opens one in
@@ -195,8 +198,9 @@
 </section>
 
 <!-- ============ CURRENTLY BUILDING ============ -->
-<section class="section">
+<section class="section cb-section">
   <div class="cb-panel">
+    <app-season part="power" />
     <div class="cb-head">
       <div class="cb-eyebrow-row">
         <span class="eyebrow">{{ currentlyBuilding.eyebrow }}</span>
@@ -211,6 +215,7 @@
              or ❚❚ (paused) marker where the fill stops. Transform/opacity only. -->
         <div class="cb-module" [class.cb-module-active]="m.status === 'shipping'" [class.cb-module-paused]="m.status === 'paused'"
              [style.--p]="m.progress / 100" [style.--n]="n">
+          <app-season part="lock" />
           <div class="cb-module-head">
             <h3 class="cb-module-name">{{ m.name }}</h3>
             <span class="cb-status" [class.cb-status-active]="m.status === 'shipping'" [class.cb-status-paused]="m.status === 'paused'">
@@ -253,6 +258,7 @@
 
 <!-- ============ TOOLKIT ============ -->
 <section class="section" id="toolkit">
+  <app-season part="toolbox" />
   <div class="section-head">
     <span class="eyebrow">How I Build</span>
     <h2 appRainbowHover class="section-h2">My Toolkit</h2>
@@ -326,6 +332,7 @@
 
     @for (c of stackCards; track c.key; let n = $index) {
       <article class="tk-card" [style.--n]="n">
+        <app-season part="tool" [text]="c.key" />
         <div class="tk-card-head">
           <span class="tk-card-icon" aria-hidden="true">
             @switch (c.key) {
@@ -376,6 +383,7 @@
                 (mouseenter)="focusRole.set(a.key)" (mouseleave)="focusRole.set(null)"
                 (focus)="focusRole.set(a.key)" (blur)="focusRole.set(null)" (click)="scrollToRole(a.key)"
                 [attr.aria-label]="a.year + ', ' + a.level + ': ' + a.note + '. Show this role.'">
+          <app-season part="lantern" [text]="a.key" />
           <span class="arc-bar" aria-hidden="true"><span class="arc-fill"></span></span>
           <span class="arc-text">
             <span class="arc-year">{{ a.year }}</span>
@@ -476,9 +484,11 @@
       </button>
     </div>
   </div>
+  <app-season part="line" />
   <div class="t-track" #testimonialsTrack (scroll)="onTrackScroll($event)">
     @for (t of testimonials; track t.author; let i = $index) {
       <article class="t-card">
+        <app-season part="pegs" />
         <div class="t-card-top">
           <span class="t-stars">
             @for (s of [1,2,3,4,5]; track s) {
@@ -510,6 +520,7 @@
 
 <!-- ============ CTA ============ -->
 <section id="cta" class="section">
+  <app-season part="morning" />
   <div class="cta-panel">
     <div class="cta-conic" aria-hidden="true"></div>
     <div class="cta-blob cta-blob-1" aria-hidden="true"></div>
