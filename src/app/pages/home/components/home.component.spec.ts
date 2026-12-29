@@ -76,7 +76,9 @@ describe('HomeComponent', () => {
     it('should tell the same story as the CV: each company spans the same dates as its CV roles', () => {
       const firstWord = (company: string) => company.split(' ')[0].toLowerCase();
       const jobs = new ResumeDataService().getEmploymentHistory();
-      for (const e of component.experiences) {
+      // The 2024 contract is on Home and left off the CV on purpose (owner decision, 29 Dec 2026).
+      const homeOnly = ['hiedberg'];
+      for (const e of component.experiences.filter(x => !homeOnly.includes(x.key))) {
         // The CV lists a promotion as two roles, newest first; the home card spans both.
         const roles = jobs.filter(j => firstWord(j.company) === firstWord(e.company));
         expect(roles.length, e.company).toBeGreaterThan(0);
