@@ -39,7 +39,7 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
       -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
     p { margin: 0; }
     .title { font: 700 20px/1.2 Outfit, sans-serif; color: var(--tx); }
-    .note { margin-top: 3px; font: 400 13.5px/1.45 Sora, sans-serif; color: var(--tx2); }
+    .note { margin-top: 3px; font: 400 13.5px/1.45 Sora, sans-serif; color: var(--tx2); text-wrap: balance; }
     .words { flex: 1 1 190px; }
     /* Without a scene (no WebGL, Data Saver) there is nothing to play with. The space stays reserved. */
     .controls { display: flex; gap: 8px; visibility: hidden; }

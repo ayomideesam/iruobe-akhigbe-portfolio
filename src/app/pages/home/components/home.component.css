@@ -302,7 +302,7 @@ h2 {
 :host-context(.festive-season) .orbit-slot {
   display: grid;
   place-items: center;
-  width: min(520px, 100%);
+  width: min(360px, 100%);
   height: clamp(340px, calc(100svh / var(--z, 1) - 460px), 620px);
 }
 :host-context(.festive-season) .orbit-wrap { width: min(400px, 78vw, 100%); transition: opacity 0.5s; }
@@ -311,8 +311,10 @@ h2 {
 :host-context(.festive-season) .hero-copy::before { content: ''; position: absolute; inset: -14px -18px; z-index: -1; border-radius: 16px; background: color-mix(in srgb, var(--bg) 50%, transparent); pointer-events: none; }
 .scene-on .orbit-wrap { opacity: 0; visibility: hidden; }
 .season-caption { display: none; }
-:host-context(.festive-season) .season-caption { width: min(520px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }
+:host-context(.festive-season) .season-caption { width: min(360px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 820px) { :host-context(.festive-season) .season-caption { min-height: 153px; } }
+@media (min-width: 1025px) and (max-height: 960px) { :host-context(.festive-season) .season-caption { margin-top: 28px; } }
+@media (min-width: 1025px) and (max-height: 880px) { :host-context(.festive-season) .season-caption { margin-top: 0; } }
 .scene-on .scroll-indicator { visibility: hidden; }
 
 /* Festive portrait phones: a poster. The claim stands in the sky, the tree on the
