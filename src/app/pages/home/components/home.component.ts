@@ -420,7 +420,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
   // Angular majors from each app's package.json, the Trade Export standards
   // from its CLAUDE.md, docs/ and .claude/skills, the 15 desks from CAP's
   // ROLE_HIERARCHY. Don't add a number that a repo can't back.
-  readonly aiStack = ['Claude Opus 5.5', 'Fable 5.1', 'Claude Code', 'MCP', 'Agent Skills', 'CLAUDE.md'];
+  readonly aiStack = ['Claude Opus 5.6', 'Fable 5.2', 'Claude Code', 'MCP', 'Agent Skills', 'CLAUDE.md'];
 
   readonly aiTenets = [
     'Standards live in markdown, versioned with the code',

@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { SharedModule } from '../../shared/shared.module';
 
 // Components
+import { CvLiveComponent } from './live/cv-live.component';
 import { ResumeComponent } from './components/resume.component';
 
 @NgModule({
@@ -13,6 +14,7 @@ import { ResumeComponent } from './components/resume.component';
     imports: [
         CommonModule,
         SharedModule,
+        CvLiveComponent,
         RouterModule.forChild([
             { path: '', component: ResumeComponent }
         ])

@@ -270,8 +270,6 @@ h3 {
     text-decoration: none;
     font-size: 0.9375rem;
     padding-block: 2px; /* ≥24px tall: WCAG 2.2 target size */
-    transition: all 0.3s ease;
-    position: relative;
     display: inline-block;
 }
 
@@ -279,19 +277,9 @@ h3 {
     font-size: 0.86rem;
 }
 
-.link-item::after {
-    content: '';
-    position: absolute;
-    bottom: -2px;
-    left: 0;
-    width: 0;
-    height: 1px;
-    background-color: var(--link-color);
-    transition: width 0.3s ease;
-}
-
-.link-item:hover::after {
-    width: 100%;
+.link-item:hover {
+    text-decoration: underline 1px;
+    text-underline-offset: 4px;
 }
 
 /* Skills Section — tiers with chips */
@@ -331,10 +319,14 @@ h3 {
 }
 
 .skill-tier-ai {
+    position: relative;
     padding: 0.75rem;
     border-radius: 10px;
     border: 1px dashed var(--link-color);
 }
+
+.skill-tier-ai .skill-chip { transition: border-color 0.25s, box-shadow 0.25s; }
+.skill-tier-ai .skill-chip:hover { border-color: #e07b58; box-shadow: 0 0 0 3px color-mix(in srgb, #e07b58 18%, transparent); }
 
 .skill-tier-note {
     margin: 0.55rem 0 0;
@@ -1372,4 +1364,50 @@ h3 {
     .resume-right {
         padding: 1rem;
     }
+}
+
+/* Festive season: room for the parts loaded through app-season. The PDF is captured from a copy
+   without the .festive-season wrapper and without app-season, so none of this can reach it. */
+@media screen {
+    :is(.resume-content, h3, .detail-item, .links-content > div, .skill-tier, .hobbies-section, .hobby-item, .language-item, .profile-availability, .employment-section, .education-section, .courses-section, .reference-item, .download-btn) { position: relative; }
+    .skills-list { gap: 1.9rem; padding-top: .5rem; }
+    .hobbies-section, .education-section { margin-top: 4rem; }
+    .details-content { gap: 1.7rem; padding-top: .7rem; }
+    .detail-item:last-child > span:not(.label) { padding-right: 52px; }
+    .language-item { min-height: 24px; }
+    .profile-availability { padding-right: 5.6rem; }
+    .achievement-item ::ng-deep .achievement-title { padding-right: 64px; min-height: 44px; }
+    /* The object beside a link opens it too, so the whole row is the target. */
+    .link-item::after { content: ''; position: absolute; inset: -3px -6px -3px -30px; border-radius: 10px; }
+    /* What is being watched crosses the row like a shooting star. */
+    .hobby-item { overflow: hidden; }
+    .hobby-item::after { content: ''; position: absolute; left: 0; top: 34%; width: 92px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #ffd76a 70%, #fff); box-shadow: 0 0 10px #ffd76a; opacity: 0; transform: translateX(-110px) rotate(9deg); pointer-events: none; }
+    .hobby-item:hover::after { animation: watched .9s ease-in; }
+
+    /* Stuck under the glass nav the buttons only smear their colours behind the lights. */
+    :host-context(.festive-season) .resume-actions { position: relative; padding-top: 1.7rem; }
+    :host-context(.festive-season) .skill-chip { transition: border-color .25s, box-shadow .35s, background-color .35s; }
+    :host-context(.festive-season) .skill-chip.lit { border-color: var(--lit); background-color: color-mix(in srgb, var(--lit) 17%, var(--right-bg)); box-shadow: 0 0 13px -2px var(--lit); }
+}
+
+@keyframes watched {
+    0% { opacity: 0; transform: translateX(-110px) rotate(9deg); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(270px) rotate(9deg); }
+}
+
+/* The left column is narrow here, and an email address has nowhere to break. */
+@media screen and (min-width: 769px) and (max-width: 1100px) {
+    .detail-item > span:not(.label) { font-size: .8rem; letter-spacing: 0; }
+}
+
+@media screen and (max-width: 360px) {
+    .link-item { font-size: .75rem; }
+}
+
+@media screen and (max-width: 768px) {
+    /* A margin for the staff card that travels down the employment history. */
+    .jobs-list { padding-left: 60px; }
+    .job-item.current-role { margin-left: 0; padding-left: .8rem; }
+    :host-context(.festive-season) .resume-header-wrapper { padding-bottom: 8.4rem; }
 }

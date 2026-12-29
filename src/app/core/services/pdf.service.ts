@@ -37,6 +37,14 @@ interface CaptureLayout {
   backgroundRow: number;
 }
 
+/** The resume as it goes into the PDF: a copy without the festive season or the animated layers. */
+export function resumeCopy(host: HTMLElement): HTMLElement {
+  const copy = host.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('app-season, app-cv-live').forEach(part => part.remove());
+  copy.querySelectorAll<HTMLElement>('.lit').forEach(chip => { chip.classList.remove('lit'); chip.style.removeProperty('--lit'); });
+  return copy;
+}
+
 /**
  * The visual resume PDF: a pixel-faithful capture of the resume page, cut into
  * A4 pages and made machine-readable.
@@ -321,7 +329,7 @@ export class PdfService {
    * once its stylesheets and fonts have loaded.
    */
   private async createDesktopFrame(content: HTMLElement, isDarkTheme: boolean): Promise<HTMLIFrameElement> {
-    const host = (content.closest('app-resume') as HTMLElement | null) ?? content;
+    const host = resumeCopy((content.closest('app-resume') as HTMLElement | null) ?? content);
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
@@ -349,7 +357,8 @@ export class PdfService {
   }
 
   private async prepareContent(content: HTMLElement): Promise<void> {
-    const images = Array.from(content.querySelectorAll('img'));
+    // Decorative images load only when scrolled to, so waiting for them would hang the download.
+    const images = Array.from(content.querySelectorAll('img')).filter(img => !img.closest('app-season, app-cv-live'));
     await Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
       img.onload = resolve;
       img.onerror = resolve; // a missing image must not block the download

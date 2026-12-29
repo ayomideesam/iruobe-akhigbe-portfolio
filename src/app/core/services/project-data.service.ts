@@ -96,7 +96,7 @@ export class ProjectDataService {
                {
                   area: 'AI-augmented delivery',
                   points: [
-                     'CLAUDE.md routes Claude Code (Opus 5.5 and Fable 5.1) to the standard that governs each question before it writes a line: ANGULAR-STANDARDS.md (1,914 lines), ARCHITECTURE.md, SECURITY.md, BRANCH-MERGE-PROTOCOL.md (604 lines) and NPM-AUDIT.md.',
+                     'CLAUDE.md routes Claude Code (Opus 5.6 and Fable 5.2) to the standard that governs each question before it writes a line: ANGULAR-STANDARDS.md (1,914 lines), ARCHITECTURE.md, SECURITY.md, BRANCH-MERGE-PROTOCOL.md (604 lines) and NPM-AUDIT.md.',
                      'Every non-obvious Angular or design-system trap goes into a Known Footguns log the day it bites (40+ entries), so neither the team nor the agent relearns it.'
                   ]
                }

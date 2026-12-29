@@ -99,7 +99,7 @@ export class ResumeDataService {
       return {
          paragraphs: [
             "Senior frontend engineer with 9+ years building the systems Nigerian banks run on: credit approval, fraud monitoring, trade finance and NIP/NEFT/NAPS payments. Angular specialist (v4 to v22) who leads the frontend inside cross-functional delivery teams — architecture, written standards, code review and mentoring, from kickoff to CAB approval.",
-            "I build with an AI-augmented workflow: Claude Opus 5.5 and Fable 5.1 through Claude Code and MCP, held to written standards (CLAUDE.md constitutions plus architecture, security and audit docs) so speed never costs quality. On Globus Trade Export it helped our seven-person team go from an empty repository to final UAT in 83 days, with 776 Vitest tests and npm audit at 0 — and it lets me ship production features in React, Next.js and Vue at pace."
+            "I build with an AI-augmented workflow: Claude Opus 5.6 and Fable 5.2 through Claude Code and MCP, held to written standards (CLAUDE.md constitutions plus architecture, security and audit docs) so speed never costs quality. On Globus Trade Export it helped our seven-person team go from an empty repository to final UAT in 83 days, with 776 Vitest tests and npm audit at 0 — and it lets me ship production features in React, Next.js and Vue at pace."
          ],
          availability: "Based in Lagos, Nigeria — open to Senior Frontend Engineer and Tech Lead roles in the UK, US, Canada and worldwide. Remote-ready and willing to relocate."
       };
@@ -138,7 +138,7 @@ export class ResumeDataService {
          },
          {
             tier: 'AI-augmented delivery',
-            skills: ['Claude Opus 5.5 & Fable 5.1', 'Claude Code · MCP · agent skills', 'CLAUDE.md repo constitutions'],
+            skills: ['Claude Opus 5.6 & Fable 5.2', 'Claude Code · MCP · agent skills', 'CLAUDE.md repo constitutions'],
             note: 'Scaffold and ship in any framework at speed, with tests and audits as the gate.'
          }
       ];
@@ -153,6 +153,11 @@ export class ResumeDataService {
       };
    }
 
+   /** The phone and email every contact control on the CV uses. */
+   getContact(): { phone: string; email: string } {
+      return { phone: '+2347038772342', email: 'iruobeakhigbe@gmail.com' };
+   }
+
    /**
     * The ATS resume, ready for AtsPdfService. Used by the resume page and the
     * home hero's "Download CV", so both hand recruiters the identical file.
@@ -165,8 +170,7 @@ export class ResumeDataService {
       return {
          name: 'Akhigbe Iruobe',
          title: 'Senior Frontend Engineer · Angular Specialist · Fintech & Banking',
-         phone: '+2347038772342',
-         email: 'iruobeakhigbe@gmail.com',
+         ...this.getContact(),
          location: 'Lagos, Nigeria · WAT (UTC+1) · open to remote and relocation',
          linkedin: 'linkedin.com/in/akhigbe-iruobe',
          portfolio: 'iruobeakhigbe.netlify.app',
@@ -231,7 +235,7 @@ export class ResumeDataService {
             technicalAchievements: [
                "Set Trade Export up signals-first on Angular 21 — standalone components with zero NgModules, an NgRx Signal Store for session and roles, httpResource reads and OnPush throughout — moved its tests from Karma to Vitest (776 passing), held npm audit at 0 across dev and production trees, and maintained 42 documented patches to the bank's web-component design system.",
                "Drove CAP's Angular 19 → 20 migration to fully signal-based contracts (input(), output(), viewChild(), linkedSignal(), resource()), resolved the Vite 7 incompatibility that had taken down the team's dev server, cleared 83 compiler warnings and scripted a -webkit-backdrop-filter fix across 202 CSS and HTML files.",
-               "Run an AI-augmented workflow — Claude Opus 5.5 and Fable 5.1 through Claude Code and MCP — governed by repo constitutions: Trade Export's CLAUDE.md routes the agent through 4,100+ lines of Angular, architecture, security, merge and audit standards, plus a verify skill that drives the real app with Playwright against mocked APIs."
+               "Run an AI-augmented workflow — Claude Opus 5.6 and Fable 5.2 through Claude Code and MCP — governed by repo constitutions: Trade Export's CLAUDE.md routes the agent through 4,100+ lines of Angular, architecture, security, merge and audit standards, plus a verify skill that drives the real app with Playwright against mocked APIs."
             ],
             technicalLeadership: [
                "Wrote and maintain the team's Angular standards and branch-merge protocol; every integration goes through it, and I review every merge into the working branch.",

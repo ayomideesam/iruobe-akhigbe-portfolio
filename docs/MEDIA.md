@@ -58,7 +58,19 @@ revalidate), so a new deploy is picked up straight away.
 known size of each, with exact cell positions in `digits.webp` (0–9) and `bells.webp` (A K H I G B E R U O).
 They are requested only from 29 December to 4 January (Lagos), after the page is idle, and never with Data
 Saver on. The Services page adds the hamper (`hamper-*`: ten provisions, basket, bow and cellophane) and the
-small ornaments (`bit-*`: ten each for Christmas, New Year and the first day back), the bows in three colours (`hamper-bow`, `-green`, `-blue`) and the cloth flags of the bunting (`bunting.webp`, one strip of six). The dust on the Projects page is drawn in code and has no file. The Contact page adds the five apps as ornaments (`channel-*`, plus `channel-email-open` for its reaction), the ankara-lined `envelope` and `seal` of a sent message, and the `highlighter` of 4 January; its name in lights is drawn in code over `night.webp` and `dawn.webp`. After the season the folder can be deleted together with `src/app/season/`.
+small ornaments (`bit-*`: ten each for Christmas, New Year and the first day back), the bows in three colours (`hamper-bow`, `-green`, `-blue`) and the cloth flags of the bunting (`bunting.webp`, one strip of six). The dust on the Projects page is drawn in code and has no file. The Contact page adds the five apps as ornaments (`channel-*`, plus `channel-email-open` for its reaction), the ankara-lined `envelope` and `seal` of a sent message, and the `highlighter` of 4 January; its name in lights is drawn in code over `night.webp` and `dawn.webp`. After the season the folder can be deleted together with `src/app/season/`, once the `festive` entries in `src/app/pages/resume/live/cv.ts` and the few helpers the Resume page takes from `src/app/season/trims.ts` are moved out.
+
+The Resume page adds `cv-*`: the rubber stamp and pad, and Christmas versions (snow, bows, fairy lights) of the objects
+below. The string of lights under the nav is `nav-bulbs.webp` (8 cells, lit above unlit) on `nav-pine`, `nav-tinsel` or
+`nav-cable`.
+
+## Living resume (`src/assets/resume/`)
+
+The plain objects that stay all year: phone, envelope, map pin, link icons, staff ID card, six achievement objects, tech
+badges, hobbies, aeroplane, telescope, mortarboard, certificate and letter. `cv.ts` lists each one with its size and its
+Christmas version, and `artFor()` picks between them. The tech, LinkedIn and GitHub badges are the real logos set on a
+rendered blank. The ID card uses the employers' own files from `assets/logos/`. Nothing inside `app-season` or
+`app-cv-live` reaches the PDFs or print, so a new part belongs inside one of the two.
 
 ## Settings
 

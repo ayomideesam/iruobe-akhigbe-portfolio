@@ -1,0 +1,36 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { AiTokensComponent } from './ai-tokens.component';
+import { CvBadgeComponent } from './cv-badge.component';
+import { CvContactComponent } from './cv-contact.component';
+import { CvObjectComponent } from './cv-object.component';
+
+/**
+ * Doorway to everything that brings the CV to life. Each part loads after the page itself, and the whole element is
+ * left out of the PDF and of print, so the CV underneath stays plain text.
+ */
+@Component({
+  selector: 'app-cv-live',
+  standalone: true,
+  imports: [AiTokensComponent, CvBadgeComponent, CvContactComponent, CvObjectComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host { display: contents; }
+    @media print { :host { display: none; } }
+  `,
+  template: `
+    @switch (part()) {
+      @case ('object') { @defer (on idle) { <app-cv-object kind="object" [text]="text()" /> } }
+      @case ('award') { @defer (on idle) { <app-cv-object kind="award" [text]="text()" /> } }
+      @case ('logos') { @defer (on idle) { <app-cv-object kind="logos" [text]="text()" /> } }
+      @case ('hello') { @defer (on idle) { <app-cv-object kind="hello" [text]="text()" /> } }
+      @case ('contact') { @defer (on idle) { <app-cv-contact [kind]="text()" /> } }
+      @case ('badge') { @defer (on idle) { <app-cv-badge /> } }
+      @case ('tokens') { @defer (on idle) { <app-ai-tokens /> } }
+    }
+  `
+})
+export class CvLiveComponent {
+  readonly part = input.required<'object' | 'award' | 'logos' | 'hello' | 'contact' | 'badge' | 'tokens'>();
+  /** The object's name, or the words on the CV that decide what is shown. */
+  readonly text = input('');
+}

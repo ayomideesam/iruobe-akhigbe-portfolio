@@ -108,7 +108,7 @@ docs/                audit log, media pipeline, standards
 
 ## How it is built
 
-I build with an AI-augmented workflow (Claude Code with Claude Opus 5.5 and Fable 5.1, plus MCP),
+I build with an AI-augmented workflow (Claude Code with Claude Opus 5.6 and Fable 5.2, plus MCP),
 governed by written standards rather than prompts. [`CLAUDE.md`](CLAUDE.md) is the project's
 constitution: responsiveness targets, the animation rules, the SEO entity rules, the accessibility bar,
 the npm-audit policy and the commit conventions. Any change, by me or by an agent, is checked against it,

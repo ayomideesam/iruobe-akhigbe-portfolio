@@ -8,6 +8,7 @@
     <!-- Top Actions -->
     <div class="resume-actions">
         <button class="download-btn ats-btn" (click)="downloadATSFriendlyPDF()" title="ATS-Friendly PDF (Recommended for LinkedIn & Job Applications)">
+            <app-cv-live part="object" text="pdf" />
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -19,6 +20,7 @@
             Download ATS-Friendly PDF
         </button>
         <button class="download-btn visual-btn" (click)="downloadPDF()" title="Visual PDF (High Quality Design)">
+            <app-cv-live part="object" text="pdf" />
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -33,12 +35,15 @@
         <div class="resume-bg-left"></div>
         <!-- Main Resume Content -->
         <div class="resume-content" id="resume-content">
+            <!-- app-season (festive) and app-cv-live (all year) are left out of both PDFs and of print. -->
+            <app-season part="stamp" />
             <!-- Header Box that overlaps left section -->
             <div class="resume-header-wrapper">
                 <header class="resume-header">
                     <div class="header-box">
                         <h1>AKHIGBE IRUOBE</h1>
                         <h2>SENIOR FRONTEND ENGINEER</h2>
+                        <app-season part="snow" />
                     </div>
                 </header>
             </div>
@@ -48,46 +53,55 @@
                 <div class="resume-left">
                     <!-- Details Section -->
                     <section class="details-section">
-                        <h3>DETAILS</h3>
+                        <h3>DETAILS<app-season part="rule" [at]="9" /></h3>
                         <div class="details-content">
                             <div class="detail-item">
+                                <app-cv-live part="object" text="phone" />
                                 <span class="label">PHONE</span>
                                 <span>+2347038772342</span>
+                                <app-cv-live part="contact" text="phone" />
                             </div>
                             <div class="detail-item">
+                                <app-cv-live part="object" text="email" />
                                 <span class="label">EMAIL</span>
                                 <span>iruobeakhigbe&#64;gmail.com</span>
+                                <app-cv-live part="contact" text="email" />
                             </div>
                             <div class="detail-item">
+                                <app-cv-live part="object" text="pin" />
                                 <span class="label">LOCATION</span>
                                 <span>Lagos, Nigeria · WAT (UTC+1) · open to relocation</span>
+                                <app-cv-live part="contact" text="pin" />
                             </div>
                         </div>
                     </section>
 
                     <!-- Links Section -->
                     <section class="links-section">
-                        <h3>LINKS</h3>
+                        <h3>LINKS<app-season part="rule" [at]="9" /></h3>
                         <div class="links-content">
                             <div>
+                                <app-cv-live part="object" text="linkedin" />
                                 <span>
                                     LinkedIn:
                                 </span>
                                 <a href="https://linkedin.com/in/akhigbe-iruobe" target="_blank" rel="noopener noreferrer"
-                                    rel="noopener noreferrer" class="link-item">
+                                    class="link-item">
                                     linkedin.com/in/akhigbe-iruobe
                                 </a>
                             </div>
                             <div>
+                                <app-cv-live part="object" text="browser" />
                                 <span>
                                     Portfolio:
                                 </span>
-                                <a href="http://iruobeakhigbe.netlify.app/" target="_blank" rel="noopener noreferrer"
+                                <a href="https://iruobeakhigbe.netlify.app/" target="_blank" rel="noopener noreferrer"
                                     class="link-item second-item">
                                     iruobeakhigbe.netlify.app
                                 </a>
                             </div>
                             <div>
+                                <app-cv-live part="object" text="github" />
                                 <span>
                                     GitHub:
                                 </span>
@@ -101,11 +115,13 @@
 
                     <!-- Skills: tiers a reader can test, not percentages -->
                     <section class="skills-section">
-                        <h3>SKILLS</h3>
+                        <h3>SKILLS<app-season part="rule" [at]="9" /></h3>
                         <div class="skills-list">
+                            <app-season part="glow" />
                             @for (group of skills; track group.tier) {
                             <div class="skill-tier" [class.skill-tier-ai]="group.tier === 'AI-augmented delivery'">
                                 <h4 class="skill-tier-name">{{ group.tier }}</h4>
+                                <app-cv-live part="logos" [text]="group.skills.join('|')" />
                                 <ul class="skill-chips">
                                     @for (skill of group.skills; track skill) {
                                     <li class="skill-chip">{{ skill }}</li>
@@ -114,6 +130,9 @@
                                 @if (group.note) {
                                 <p class="skill-tier-note">{{ group.note }}</p>
                                 }
+                                @if (group.tier === 'AI-augmented delivery') {
+                                <app-cv-live part="tokens" />
+                                }
                             </div>
                             }
                         </div>
@@ -121,7 +140,8 @@
 
                     <!-- Tech I'm Watching Section -->
                     <section class="hobbies-section">
-                        <h3>TECH I'M WATCHING</h3>
+                        <h3>TECH I'M WATCHING<app-season part="rule" [at]="9" /></h3>
+                        <app-cv-live part="object" text="scope" />
                         <div class="hobbies-list">
                             @for (item of techWatching; track item; let i = $index) {
                             <div class="hobby-item">
@@ -134,10 +154,11 @@
 
                     <!-- Languages: five dots, halves allowed -->
                     <section class="languages-section">
-                        <h3>LANGUAGES</h3>
+                        <h3>LANGUAGES<app-season part="rule" [at]="9" /></h3>
                         <div class="languages-list">
                             @for (lang of languages; track lang.name) {
                             <div class="language-item">
+                                <app-cv-live part="hello" [text]="lang.name" />
                                 <span class="language-name">{{ lang.name }}@if (lang.note) {<span class="language-note">{{ lang.note }}</span>}</span>
                                 <div class="language-proficiency" role="img" [attr.aria-label]="lang.name + ': ' + lang.level + ' out of 5'">
                                     @for (dot of [1,2,3,4,5]; track dot) {
@@ -151,10 +172,10 @@
 
                     <!-- Hobbies -->
                     <section class="hobbies-chips-section">
-                        <h3>HOBBIES</h3>
+                        <h3>HOBBIES<app-season part="rule" [at]="9" /></h3>
                         <ul class="skill-chips">
                             @for (hobby of hobbies; track hobby) {
-                            <li class="skill-chip">{{ hobby }}</li>
+                            <li class="skill-chip"><app-cv-live part="object" [text]="hobby" />{{ hobby }}</li>
                             }
                         </ul>
                     </section>
@@ -164,20 +185,21 @@
                 <div class="resume-right">
                     <!-- Profile Section -->
                     <section class="profile-section">
-                        <h3>PROFILE</h3>
+                        <h3>PROFILE<app-season part="rule" [at]="26" /></h3>
                         <div class="profile-content">
                             @for (para of profile.paragraphs; track $index) {
                             <p>{{ para }}</p>
                             }
-                            <p class="profile-availability"><b>{{ profile.availability }}</b></p>
+                            <p class="profile-availability"><b>{{ profile.availability }}</b><app-cv-live part="object" text="plane" /></p>
                         </div>
                     </section>
 
                     <section class="key-achievements-section">
-                        <h3>🏆 KEY TECHNICAL ACHIEVEMENTS</h3>
+                        <h3>🏆 KEY TECHNICAL ACHIEVEMENTS<app-season part="rule" [at]="24" /></h3>
                         <div class="achievements-grid">
                             @for (achievement of keyTechnicalAchievements; track $index) {
                             <div class="achievement-item">
+                                <app-cv-live part="award" [text]="achievement" />
                                 <!-- Parse the achievement to separate icon, title, and description -->
                                 <div class="achievement-content" [innerHTML]="formatAchievement(achievement)"></div>
                             </div>
@@ -187,7 +209,8 @@
 
                     <!-- Employment History Section -->
                     <section class="employment-section">
-                        <h3>EMPLOYMENT HISTORY</h3>
+                        <h3>EMPLOYMENT HISTORY<app-season part="rule" [at]="26" /></h3>
+                        <app-cv-live part="badge" />
                         <div class="jobs-list">
                             @for (job of employmentHistory; track $index; let i = $index; let first = $first) {
                             <div class="job-item"
@@ -275,7 +298,8 @@
 
                     <!-- Education Section -->
                     <section class="education-section">
-                        <h3>EDUCATION</h3>
+                        <h3>EDUCATION<app-season part="rule" [at]="26" /></h3>
+                        <app-cv-live part="object" text="gown" />
                         <div class="education-item">
                             <div class="education-header">
                                 <h4>Bachelors of Science</h4>
@@ -293,7 +317,8 @@
 
                     <!-- Courses Section -->
                     <section class="courses-section">
-                        <h3>COURSES / CERTIFICATIONS</h3>
+                        <h3>COURSES / CERTIFICATIONS<app-season part="rule" [at]="26" /></h3>
+                        <app-cv-live part="object" text="scroll" />
                         <div class="courses-list">
                             @for (course of courses; track course.title) {
                             <div class="course-item">
@@ -309,10 +334,11 @@
 
                     <!-- References Section -->
                     <section class="references-section">
-                        <h3>REFERENCES</h3>
+                        <h3>REFERENCES<app-season part="rule" [at]="26" /></h3>
                         <div class="references-list">
                             @for (reference of references; track reference.name) {
                             <div class="reference-item">
+                                <app-cv-live part="object" text="letter" />
                                 <div class="reference-content">
                                     <h4>{{reference.name}}</h4>
                                     <h5>{{reference.company}}</h5>
@@ -325,6 +351,7 @@
                         </div>
                         <div class="download-pdf">
                             <button class="download-btn" (click)="downloadPDF()">
+                                <app-cv-live part="object" text="pdf" />
                                 Download PDF
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
                                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"

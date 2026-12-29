@@ -110,7 +110,7 @@ describe('ResumeDataService', () => {
     it("should name the candidate's Angular depth and AI-augmented workflow in under 120 words per paragraph", () => {
       const { paragraphs, availability } = service.getProfile();
       expect(paragraphs.join(' ')).toMatch(/Angular/);
-      expect(paragraphs.join(' ')).toMatch(/Claude Opus 5\.5/);
+      expect(paragraphs.join(' ')).toMatch(/Claude Opus 5\.6/);
       for (const p of paragraphs) expect(p.split(/\s+/).length).toBeLessThan(120);
       expect(availability).toMatch(/Lagos/);
     });
