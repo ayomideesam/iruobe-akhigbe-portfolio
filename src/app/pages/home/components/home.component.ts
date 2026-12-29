@@ -145,6 +145,8 @@ export class HomeComponent implements OnInit, AfterViewInit {
   get isDarkTheme(): boolean { return this.themeService.isDarkTheme(); }
 
   readonly githubUrl = 'https://github.com/ayomideesam';
+  /** Shades for the little contribution graph behind the GitHub button. A pattern, not a record. */
+  protected readonly commits = Array.from({ length: 88 }, (_, i) => (i * 7 + (i % 5) * 3) % 5);
 
   // ─── Tech orbit (pure CSS spin/spinRev — see .component.css) ───
   // Positions precomputed from the prototype's own formula (60° apart, radius 44%,

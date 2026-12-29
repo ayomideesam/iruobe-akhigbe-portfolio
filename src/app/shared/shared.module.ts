@@ -16,6 +16,7 @@ import { ToolTipComponent } from './components/tooltips/tooltip.component';
 import { RainbowHoverDirective } from './directives/rainbow-hover.directive';
 import { PointerGlowDirective } from './directives/pointer-glow.directive';
 import { CvLiveComponent } from '../pages/resume/live/cv-live.component';
+import { ChannelCardComponent } from './components/channel-card/channel-card.component';
 import { SketchComponent } from './components/sketch/sketch.component';
 import { InViewDirective } from './directives/in-view.directive';
 import { SeasonComponent } from '../season/season.component';
@@ -35,7 +36,7 @@ import { SeasonComponent } from '../season/season.component';
     RainbowHoverDirective,
     PointerGlowDirective
   ],
-  imports: [CommonModule, RouterModule, ReactiveFormsModule, SeasonComponent, CvLiveComponent, SketchComponent, InViewDirective],
+  imports: [CommonModule, RouterModule, ReactiveFormsModule, SeasonComponent, CvLiveComponent, ChannelCardComponent, SketchComponent, InViewDirective],
   exports: [
     FooterComponent,
     HeaderComponent,
@@ -50,6 +51,7 @@ import { SeasonComponent } from '../season/season.component';
     RainbowHoverDirective,
     PointerGlowDirective,
     SeasonComponent,
+    ChannelCardComponent,
     SketchComponent,
     InViewDirective,
     CommonModule,
