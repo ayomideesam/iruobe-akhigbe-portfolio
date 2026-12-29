@@ -30,6 +30,14 @@ describe('ContactComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should end the heading with one full stop', () => {
+    const heading = fixture.nativeElement.querySelector('h1').textContent.replace(/\s+/g, ' ').trim();
+    expect(heading).toMatch(/Something Extraordinary\.$/);
+    // The word used to be a block of its own, which dropped the full stop onto an empty line below it.
+    const word = fixture.nativeElement.querySelector('h1 .gradient-text');
+    expect(word.nextSibling).toBe(fixture.nativeElement.querySelector('h1 .accent-dot'));
+  });
+
   // The season must never celebrate a message that was not sent.
   it('should show the sealed envelope only after a message has really been sent', () => {
     const has = () => !!fixture.nativeElement.querySelector('.success-background app-season');

@@ -54,9 +54,12 @@ svg {
     display: inline-block;
 }
 
+.contact-title-end {
+    display: block;
+}
+
 .gradient-text {
     font-family: "Sora", "Sora Fallback", sans-serif;
-    display: block;
     background: linear-gradient(45deg, var(--primary-color), var(--accent-color));
     -webkit-background-clip: text;
     background-clip: text;
@@ -1291,8 +1294,8 @@ textarea:focus+svg {
 }
 
 /* ── Festive season: the page is a post office for the week. ──────────────── */
-/* The sparkler writes where the two dots stand. */
-:host-context(.festive-season) .accent-dot { visibility: hidden; }
+/* Room under the headline for the line the sparkler writes. */
+:host-context(.festive-season) .contact-title { margin-bottom: 4.1rem; }
 :host-context(.festive-season) .contact-hero { margin-bottom: 3.25rem; }
 
 /* The chips become luggage tags, each on its own string. */
