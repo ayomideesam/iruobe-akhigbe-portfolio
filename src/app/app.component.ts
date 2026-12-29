@@ -46,6 +46,7 @@ const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
       <app-footer></app-footer>
 
       <app-season part="sparks" />
+      <app-season part="tricks" />
 
       <a href="https://wa.me/2347038772342" target="_blank" rel="noopener noreferrer"
          class="whatsapp-float" aria-label="Chat on WhatsApp">
