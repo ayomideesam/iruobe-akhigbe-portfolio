@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, inject, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, effect, inject, untracked, viewChild } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
 import { Trims, prefersStill, trimsFor } from './trims';
@@ -40,6 +40,13 @@ export class SeasonSparksComponent implements AfterViewInit {
   private sparks: Spark[] = [];
   private raf = 0;
   private last = 0;
+
+  constructor() {
+    effect(() => {
+      const at = this.season.bursts(), style = untracked(() => trimsFor(this.season.day())?.sparks);
+      if (at && style && !prefersStill()) this.zone.runOutsideAngular(() => untracked(() => this.burst(style, at.x, at.y, 46, true)));
+    });
+  }
 
   ngAfterViewInit(): void {
     if (prefersStill()) return;

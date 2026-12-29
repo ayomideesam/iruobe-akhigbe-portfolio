@@ -488,6 +488,10 @@
   box-shadow: var(--shdw);
   overflow: hidden;
 }
+/* Festive days: small things sit on the top edge. */
+:host-context(.festive-season) .diff-card,
+:host-context(.festive-season) .svc-card { overflow: visible; }
+.svc-card:focus { outline: 2px solid var(--card-accent); outline-offset: 4px; }
 .diff-card:hover {
   transform: translateY(-5px);
   border-color: rgba(var(--card-accent-rgb), 0.45);
@@ -863,6 +867,7 @@
    INDUSTRIES
    ───────────────────────────────────────────────────────────── */
 .ind-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: clamp(14px, 2vw, 20px);
@@ -950,6 +955,7 @@
 /* ─────────────────────────────────────────────────────────────
    PROCESS
    ───────────────────────────────────────────────────────────── */
+.proc-wrap { position: relative; }
 .proc-list { list-style: none; margin: 0; padding: 0; }
 .proc-row { display: flex; gap: clamp(14px, 2.2vw, 22px); }
 .proc-rail {
@@ -1223,6 +1229,7 @@
 }
 .tst-author-row { display: flex; align-items: center; gap: 12px; margin-top: auto; }
 .tst-avatar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1246,7 +1253,7 @@
 /* ─────────────────────────────────────────────────────────────
    FAQ
    ───────────────────────────────────────────────────────────── */
-.faq-list { display: flex; flex-direction: column; gap: 10px; }
+.faq-list { --perch-right: 72px; position: relative; display: flex; flex-direction: column; gap: 10px; }
 .faq-item {
   border-radius: 16px;
   border: 1px solid var(--gbrd);

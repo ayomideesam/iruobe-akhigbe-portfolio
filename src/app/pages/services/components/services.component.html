@@ -38,12 +38,15 @@
     <ul class="trust-strip">
       @for (s of trustStats; track s.label) {
         <li class="trust-item">
+          @if ($first) { <app-season part="snow" /> }
           <span class="trust-value">{{ s.value }}</span>
           <span class="trust-label">{{ s.label }}</span>
         </li>
       }
     </ul>
   </section>
+
+  <app-season part="hamper" />
 
   <!-- ═══════════════════════ WHY ME ═══════════════════════ -->
   <section class="section">
@@ -57,6 +60,7 @@
       @for (d of differentiators; track d.title; let i = $index) {
         <article appPointerGlow class="diff-card reveal" [style.--rvl-i]="i"
                  [style.--card-accent]="d.accent" [style.--card-accent-rgb]="d.accentRgb">
+          <app-season part="perch" [at]="i" />
           <span class="diff-icon" [ngClass]="iconMotion(d.title, i)" [innerHTML]="sanitizeIcon(d.icon)"></span>
           <h3 class="diff-title">{{ d.title }}</h3>
           <p class="diff-body">{{ d.body }}</p>
@@ -75,9 +79,10 @@
 
     <div class="svc-grid">
       @for (s of services; track s.key; let i = $index) {
-        <article appPointerGlow class="svc-card reveal" [class.svc-card-featured]="s.featured"
+        <article appPointerGlow class="svc-card reveal" [id]="'service-' + s.key" tabindex="-1" [class.svc-card-featured]="s.featured"
                  [style.--rvl-i]="i"
                  [style.--card-accent]="s.accent" [style.--card-accent-rgb]="s.accentRgb">
+          <app-season part="peek" [at]="i" />
           <!-- Icon and flag share one row so the featured card's title lands on the
                same baseline as every other card in the grid. -->
           <div class="svc-card-head">
@@ -138,10 +143,12 @@
             <span class="ai-dot ai-dot-y"></span>
             <span class="ai-dot ai-dot-g"></span>
             <span class="ai-tree-label">what gets installed in your repo</span>
+            <app-season part="topper" />
           </div>
           <ul class="ai-tree">
             @for (a of aiArtifacts; track a.path) {
               <li class="ai-node" [class.ai-node-nested]="a.depth === 1" [class.ai-node-dir]="a.dir">
+                <app-season part="bulb" [at]="$index" />
                 <span class="ai-node-path">{{ a.path }}</span>
                 @if (!a.dir) {
                   <span class="ai-node-purpose">{{ a.purpose }}</span>
@@ -196,6 +203,7 @@
     </div>
 
     <div class="ind-grid">
+      <app-season part="bunting" />
       @for (i of industries; track i.key; let idx = $index) {
         <article appPointerGlow class="ind-card reveal" [style.--rvl-i]="idx"
                  [style.--card-accent]="i.accent" [style.--card-accent-rgb]="i.accentRgb">
@@ -222,6 +230,8 @@
       <p class="section-sub">No black boxes. You see progress every two weeks, start to finish.</p>
     </div>
 
+    <div class="proc-wrap">
+    <app-season part="fuse" />
     <ol class="proc-list">
       @for (p of process; track p.step; let last = $last) {
         <li class="proc-row reveal" [style.--rvl-i]="$index">
@@ -236,6 +246,7 @@
         </li>
       }
     </ol>
+    </div>
   </section>
 
   <!-- ═══════════════════════ ENGAGEMENT MODELS ═══════════════════════ -->
@@ -250,6 +261,7 @@
       @for (e of engagementModels; track e.title; let i = $index) {
         <article appPointerGlow class="eng-card reveal" [style.--rvl-i]="i"
                  [style.--card-accent]="e.accent" [style.--card-accent-rgb]="e.accentRgb">
+          <app-season part="bow" />
           <span class="eng-icon" [ngClass]="iconMotion(e.title, i)" [innerHTML]="sanitizeIcon(e.icon)"></span>
           <h3 class="eng-title">{{ e.title }}</h3>
           <p class="eng-best">{{ e.bestFor }}</p>
@@ -268,6 +280,7 @@
     <div appPointerGlow class="nosmall-panel reveal">
       <div class="nosmall-icon" aria-hidden="true">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1L12 21.2l7.7-7.8 1.1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
+        <app-season part="tucked" [at]="3" />
       </div>
       <div class="nosmall-text">
         <h3 class="nosmall-title">No project is too small</h3>
@@ -292,6 +305,7 @@
     <div class="gua-grid">
       @for (g of guarantees; track g.title; let i = $index) {
         <div class="gua-card reveal" [style.--rvl-i]="i">
+          <app-season part="bauble" [at]="i" />
           <span class="gua-tick" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg>
           </span>
@@ -322,7 +336,7 @@
           </span>
           <p class="tst-quote">"{{ t.quote }}"</p>
           <div class="tst-author-row">
-            <span class="tst-avatar" [style.background]="getTestimonialGradient(i)" aria-hidden="true">{{ t.initials }}</span>
+            <span class="tst-avatar" [style.background]="getTestimonialGradient(i)" aria-hidden="true">{{ t.initials }}<app-season part="cap" /></span>
             <span class="tst-author-info">
               <span class="tst-author-name">{{ t.author }}</span>
               <span class="tst-author-role">{{ t.role }} · {{ t.company }}</span>
@@ -342,6 +356,7 @@
     </div>
 
     <div class="faq-list">
+      <app-season part="perch" [at]="1" />
       @for (f of faqs; track f.question; let i = $index) {
         <div class="faq-item reveal" [style.--rvl-i]="i" [class.faq-item-open]="openFaq() === i">
           <h3 class="faq-heading">
@@ -373,6 +388,7 @@
       <div class="cta-conic" aria-hidden="true"></div>
       <div class="cta-blob cta-blob-1" aria-hidden="true"></div>
       <div class="cta-blob cta-blob-2" aria-hidden="true"></div>
+      <app-season part="finale" />
 
       <h2 appRainbowHover class="section-h2 cta-title">Tell me what your business is struggling with.</h2>
       <p class="cta-sub">

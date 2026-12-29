@@ -34,6 +34,19 @@ export interface StageMood {
 
 export const LETTERS = 'AKHIGBEIRUOBE';
 const FIRST_NAME = 7;
+
+/**
+ * Where each bell hangs, measured from the left of the nav. In one row a gap parts AKHIGBE from IRUOBE,
+ * so it reads as two names. A phone has no width for that: the names take a row each, the lower strings
+ * in the gaps of the upper.
+ */
+export function bellPlaces(width: number, largest: number): { x: number[]; size: number; oneRow: boolean } {
+  const gap = 1.35, slots = LETTERS.length + gap, oneRow = width / slots >= 42;
+  const pitch = Math.min(width / (oneRow ? slots : FIRST_NAME), largest * (oneRow ? 1.16 : 1.3));
+  const start = (width - pitch * (oneRow ? slots : FIRST_NAME)) / 2;
+  const x = [...LETTERS].map((_, i) => start + pitch * (i < FIRST_NAME ? i + .5 : oneRow ? i + .5 + gap : i - FIRST_NAME + 1));
+  return { x, size: Math.min(largest, pitch * .86), oneRow };
+}
 /** Order of the ten different bells in bells.webp. */
 const BELL_CELLS = 'AKHIGBERUO';
 
@@ -395,12 +408,10 @@ export class Stage {
 
   private hangBells(L: StageLayout): void {
     const inset = L.w < 700 ? 0 : 10, left = L.nav.left + inset, width = L.nav.right - L.nav.left - inset * 2;
-    const oneRow = width / LETTERS.length >= 46, pitch = width / (oneRow ? LETTERS.length : FIRST_NAME);
-    const size = Math.min(L.bell, pitch * .93);
+    const { x, size, oneRow } = bellPlaces(width, L.bell);
     this.bells.forEach((b, i) => {
-      // On a phone the name takes two rows, AKHIGBE over IRUOBE, with the lower strings in the gaps.
       const lower = !oneRow && i >= FIRST_NAME;
-      b.x = left + pitch * (lower ? i - FIRST_NAME + 1 : i + .5);
+      b.x = left + x[i];
       b.size = size;
       b.len = oneRow ? 15 + 8 * Math.sin(i * 2.1 + .6) : lower ? 14 + size * 1.16 : 10;
     });

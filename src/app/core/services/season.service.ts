@@ -94,6 +94,8 @@ export class SeasonService {
   readonly tunes = signal(0);
   readonly horns = signal(0);
   readonly tunePlaying = signal(false);
+  /** Asks for a full burst at this point of the window. */
+  readonly bursts = signal<{ x: number; y: number } | null>(null);
 
   /** How the drifting letters and dots behave today. Set by the scene's lazy chunk. */
   readonly fieldMood = signal<FieldMood | null>(null);

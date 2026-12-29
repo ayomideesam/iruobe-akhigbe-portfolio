@@ -46,6 +46,7 @@ import { SeasonComponent } from '../season/season.component';
     MediaPipe,
     RainbowHoverDirective,
     PointerGlowDirective,
+    SeasonComponent,
     CommonModule,
     RouterModule,
     ReactiveFormsModule
