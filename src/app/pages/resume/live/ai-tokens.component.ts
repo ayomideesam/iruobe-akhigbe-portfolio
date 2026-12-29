@@ -18,6 +18,9 @@ export function shapesFor(line: string): readonly string[] {
   return /MCP/.test(line) ? ['plug'] : /\.md/.test(line) ? ['#'] : /tests/.test(line) ? ['tick'] : ['spark'];
 }
 
+/** The card the effect plays on. The direct parent is a `display: contents` wrapper: it has no box, so it is never "seen". */
+export function cardOf(host: Element): HTMLElement | null { return host.closest<HTMLElement>('.skill-tier'); }
+
 interface Dot { x: number; y: number; vx: number; vy: number; colour: string; late: number }
 interface Piece { x: number; y: number; w: number; h: number; at: number; colour: string; cover: string; good: boolean }
 interface Flight { dot: number; piece: Piece; from: number; fx: number; fy: number; bend: number }
@@ -60,6 +63,7 @@ export class AiTokensComponent implements AfterViewInit {
   private ctx: CanvasRenderingContext2D | null = null;
   private card!: HTMLElement;
   private width = 0;
+  private size = '';
   private dots: Dot[] = [];
   private pieces: Piece[] = [];
   private flights: Flight[] = [];
@@ -72,7 +76,7 @@ export class AiTokensComponent implements AfterViewInit {
   private readonly points = new Map<string, Float32Array>();
 
   ngAfterViewInit(): void {
-    const card = this.host.parentElement;
+    const card = cardOf(this.host);
     this.ctx = this.canvas().nativeElement.getContext('2d');
     if (!card || !this.ctx) return;
     this.card = card;
@@ -80,8 +84,13 @@ export class AiTokensComponent implements AfterViewInit {
     this.zone.runOutsideAngular(() => {
       let written = false, wait: ReturnType<typeof setTimeout> | undefined;
       const lines = this.lines();
-      const sized = new ResizeObserver(() => { this.fit(); if (still) this.paint(0, true); });
-      const seen = new IntersectionObserver(([e]) => {
+      const sized = new ResizeObserver(() => {
+        const writing = this.pieces.length > 0;
+        if (!this.fit()) return;
+        if (still) this.paint(0, true); else if (writing) this.write(lines); // the lines moved, so start them again
+      });
+      const seen = new IntersectionObserver(entries => {
+        const e = entries[entries.length - 1]; // a fast scroll can report several crossings at once
         this.on.set(e.isIntersecting && !still);
         cancelAnimationFrame(this.raf);
         if (!e.isIntersecting || still) return;
@@ -109,14 +118,18 @@ export class AiTokensComponent implements AfterViewInit {
   private lines(): HTMLElement[] { return [...this.card.querySelectorAll<HTMLElement>('.skill-chip, .skill-tier-note')]; }
   private centre(): [number, number] { return [this.width - 34, 33]; }
 
-  private fit(): void {
-    const el = this.canvas().nativeElement, zoom = el.getBoundingClientRect().width / el.offsetWidth || 1, k = Math.min(devicePixelRatio * zoom, 3);
+  /** Measures the card again. False when nothing changed: a repeat report must not stop the writing halfway. */
+  private fit(): boolean {
+    const el = this.canvas().nativeElement, zoom = el.getBoundingClientRect().width / el.offsetWidth || 1, k = Math.min(devicePixelRatio * zoom, 3), size = `${el.offsetWidth}x${el.offsetHeight}@${k}`;
+    if (size === this.size) return false;
+    this.size = size;
     this.width = el.offsetWidth;
     el.width = Math.round(el.offsetWidth * k); el.height = Math.round(el.offsetHeight * k);
     this.ctx?.setTransform(k, 0, 0, k, 0, 0);
-    this.pieces = []; this.flights = []; this.queue = [];
+    this.pieces = []; this.flights = []; this.queue = []; this.show(['spark']);
     const [cx, cy] = this.centre(), at = this.shape('spark');
     this.dots = Array.from({ length: DOTS }, (_, i) => ({ x: cx + at[i * 2], y: cy + at[i * 2 + 1], vx: 0, vy: 0, colour: TINT['spark'], late: Math.random() * 140 }));
+    return true;
   }
 
   private show(shapes: readonly string[]): void { this.shapes = shapes; this.shapeSince = performance.now(); }

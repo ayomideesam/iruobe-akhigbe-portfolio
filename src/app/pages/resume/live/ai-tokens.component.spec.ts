@@ -1,4 +1,4 @@
-import { shapesFor, tokenise } from './ai-tokens.component';
+import { cardOf, shapesFor, tokenise } from './ai-tokens.component';
 
 describe('AI tier tokens', () => {
   it('should cover every letter of a line once, in order', () => {
@@ -16,5 +16,13 @@ describe('AI tier tokens', () => {
     expect(shapesFor('CLAUDE.md repo constitutions')).toEqual(['#']);
     expect(shapesFor('with tests and audits as the gate')).toEqual(['tick']);
     expect(shapesFor('anything else')).toEqual(['spark']);
+  });
+
+  it('should play on the card, not on the boxless wrapper it is loaded through', () => {
+    const page = document.createElement('div');
+    page.innerHTML = '<div class="skill-tier skill-tier-ai"><ul><li class="skill-chip">Claude</li></ul><app-cv-live><app-ai-tokens></app-ai-tokens></app-cv-live></div>';
+    const card = cardOf(page.querySelector('app-ai-tokens')!);
+    expect(card).toBe(page.querySelector('.skill-tier-ai'));
+    expect(card?.querySelectorAll('.skill-chip').length).toBe(1);
   });
 });
