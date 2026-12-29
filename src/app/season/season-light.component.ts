@@ -1,6 +1,7 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, viewChild } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
+import { uiScale } from '../core/utils/ui-scale';
 import { prefersStill, trimsFor } from './trims';
 
 interface Mark { x: number; y: number; age: number; /** Written under the headline: it stays. */ stays: boolean; /** Starts a new stroke. */ lift: boolean }
@@ -68,7 +69,7 @@ export class SeasonLightComponent implements AfterViewInit {
     const still = prefersStill();
     this.zone.runOutsideAngular(() => {
       const off = new AbortController(), on = { signal: off.signal, passive: true };
-      const place = (e: PointerEvent) => { const b = this.host.getBoundingClientRect(); this.hand = [e.clientX - b.left, e.clientY - b.top]; };
+      const place = (e: PointerEvent) => { const b = this.host.getBoundingClientRect(), z = uiScale(); this.hand = [(e.clientX - b.left) / z, (e.clientY - b.top) / z]; };
       const leave = () => { this.hand = null; };
       if (!still) {
         section.addEventListener('pointermove', place, on);
@@ -76,15 +77,15 @@ export class SeasonLightComponent implements AfterViewInit {
         for (const end of ['pointerleave', 'pointercancel'] as const) section.addEventListener(end, leave, on);
       }
       const measure = () => {
-        const w = this.host.clientWidth, h = this.host.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), canvas = this.canvas().nativeElement;
+        const w = this.host.clientWidth, h = this.host.clientHeight, dpr = Math.min(devicePixelRatio * uiScale() || 1, 2), canvas = this.canvas().nativeElement;
         if (!w || (w === this.w && h === this.h)) return;
         this.w = w; this.h = h;
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
         this.ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
         const range = document.createRange();
         range.selectNodeContents(word);
-        const text = range.getBoundingClientRect(), box = this.host.getBoundingClientRect();
-        this.path = flourish(text.left - box.left, text.bottom - box.top + 22, text.width);
+        const text = range.getBoundingClientRect(), box = this.host.getBoundingClientRect(), z = uiScale();
+        this.path = flourish((text.left - box.left) / z, (text.bottom - box.top) / z + 22, text.width / z);
         this.marks = []; this.written = 0; this.tip = [...this.path[0]];
         if (still) { this.marks = this.path.map(([x, y], i) => ({ x, y, age: 0, stays: true, lift: !i })); this.tip = [...this.path[90]]; this.draw(0); }
       };

@@ -123,6 +123,21 @@ describe('festive Services page', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('should end the fuse at the last step on a large display, where the page is enlarged', () => {
+    on('2026-12-31');
+    const wrap = document.createElement('div'), badge = document.createElement('span'), f = TestBed.createComponent(SeasonFuseComponent), root = document.documentElement;
+    wrap.className = 'proc-wrap under-test'; badge.className = 'proc-badge';
+    wrap.append(f.nativeElement, badge); document.body.append(wrap);
+    // What the browser reports for a 400px run of steps on a page enlarged 1.75 times.
+    f.nativeElement.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    badge.getBoundingClientRect = () => ({ top: 665, height: 70 }) as DOMRect;
+    root.style.setProperty('--z', '1.75');
+    try {
+      f.detectChanges();
+      expect(f.nativeElement.style.height).toBe('400px');
+    } finally { root.style.removeProperty('--z'); wrap.remove(); }
+  });
+
   it('should let snow slide to the lowest place near where it lands', () => {
     const heap = [0, 0, 10, 0, 0];
     settle(heap, 2, 1, 26);

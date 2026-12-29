@@ -1,5 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, inject, viewChild } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
+import { uiScale } from '../core/utils/ui-scale';
 import { prefersStill } from './trims';
 
 /** How far the fuse has burnt: from its top reaching the reading line to its end reaching it. */
@@ -55,11 +56,11 @@ export class SeasonFuseComponent implements AfterViewInit {
   private burn(first = false): void {
     const badges = this.host.closest('.proc-wrap')?.querySelectorAll('.proc-badge'), last = badges?.[badges.length - 1];
     if (!last) return;
-    const top = this.host.getBoundingClientRect().top, end = last.getBoundingClientRect(), length = Math.round(end.top + end.height / 2 - top);
-    this.host.style.height = `${length}px`;
+    const top = this.host.getBoundingClientRect().top, end = last.getBoundingClientRect(), length = end.top + end.height / 2 - top, own = Math.round(length / uiScale());
+    this.host.style.height = `${own}px`;
     const at = this.still ? 1 : burnt(top, length, innerHeight * .62);
     this.trail().nativeElement.style.transform = `scaleY(${at})`;
-    this.flame().nativeElement.style.transform = `translateY(${at * length}px)`;
+    this.flame().nativeElement.style.transform = `translateY(${at * own}px)`;
     this.flame().nativeElement.style.opacity = at > 0 && at < 1 ? '1' : '0';
     if (at < .9) this.launched = false;
     else if (at === 1 && !this.launched) {
@@ -69,12 +70,12 @@ export class SeasonFuseComponent implements AfterViewInit {
   }
 
   private launch(from: DOMRect): void {
-    const rise = Math.min(from.top - 110, 380), drift = 34;
+    const rise = Math.min(from.top - 110, 380), drift = 34, z = uiScale();
     if (rise < 80) return;
     this.rocket().nativeElement.animate([
       { transform: 'translate(0, 0)', opacity: 1 },
-      { transform: `translate(${drift * .2}px, ${-rise * .3}px) rotate(3deg)`, opacity: 1, offset: .45 },
-      { transform: `translate(${drift}px, ${-rise}px) rotate(8deg)`, opacity: 1 }
+      { transform: `translate(${drift * .2 / z}px, ${-rise * .3 / z}px) rotate(3deg)`, opacity: 1, offset: .45 },
+      { transform: `translate(${drift / z}px, ${-rise / z}px) rotate(8deg)`, opacity: 1 }
     ], { duration: 850, easing: 'cubic-bezier(.5, 0, .8, .6)' }).onfinish = () => {
       const end = this.host.getBoundingClientRect();
       this.season.bursts.set({ x: end.left + drift, y: end.bottom - rise });

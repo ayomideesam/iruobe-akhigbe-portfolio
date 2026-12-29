@@ -1,5 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, input } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
+import { uiScale } from '../core/utils/ui-scale';
 import { prefersStill, trimsFor } from './trims';
 
 export interface Stop { x: number; y: number }
@@ -54,9 +55,9 @@ export class SeasonParcelComponent implements AfterViewInit {
   }
 
   private travel(rail: Element, time = 0): Animation | undefined {
-    const home = this.host.offsetParent?.getBoundingClientRect(), markers = [...rail.querySelectorAll('.fp-rail-marker')];
+    const home = this.host.offsetParent?.getBoundingClientRect(), markers = [...rail.querySelectorAll('.fp-rail-marker')], z = uiScale();
     if (!home || !markers.length) return undefined;
-    const stops = markers.map(m => { const b = m.getBoundingClientRect(); return { x: b.left + b.width / 2 - home.left, y: b.top + 2 - home.top }; });
+    const stops = markers.map(m => { const b = m.getBoundingClientRect(); return { x: (b.left + b.width / 2 - home.left) / z, y: (b.top - home.top) / z + 2 }; });
     this.host.style.opacity = '1';
     return this.host.animate(route(stops, 13), { duration: time || (prefersStill() ? 1 : 420 * stops.length), delay: time || prefersStill() ? 0 : 350, fill: 'both' });
   }

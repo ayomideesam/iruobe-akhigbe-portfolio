@@ -1,6 +1,7 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
 import { Glyph, HORIZON, SHOWS, Show, glow, glyphs, keepLetters, light, paintPostcard, paintStill, skyName, skylineBox } from './name-lights';
+import { uiScale } from '../core/utils/ui-scale';
 import { prefersStill, trimsFor } from './trims';
 
 interface Dot { x: number; y: number; vx: number; vy: number; tx: number; ty: number; phase: number; age: number; wait: number }
@@ -84,7 +85,7 @@ export class SeasonSkyComponent implements AfterViewInit {
     if (!show || !(this.ctx = canvas.getContext('2d'))) return;
     this.zone.runOutsideAngular(() => {
       const off = new AbortController(), on = { signal: off.signal };
-      const place = (e: PointerEvent): [number, number] => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+      const place = (e: PointerEvent): [number, number] => { const b = canvas.getBoundingClientRect(), z = uiScale(); return [(e.clientX - b.left) / z, (e.clientY - b.top) / z]; };
       canvas.addEventListener('pointermove', e => { this.pointer = place(e); }, on);
       canvas.addEventListener('pointerleave', () => { this.pointer = null; }, on);
       canvas.addEventListener('click', e => { const [x, y] = place(e as PointerEvent); this.touch(x, y); }, on);
@@ -137,7 +138,7 @@ export class SeasonSkyComponent implements AfterViewInit {
   }
 
   private measure(): boolean {
-    const w = this.host.clientWidth, h = this.host.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), canvas = this.canvas().nativeElement;
+    const w = this.host.clientWidth, h = this.host.clientHeight, dpr = Math.min(devicePixelRatio * uiScale() || 1, 2), canvas = this.canvas().nativeElement;
     if (!w || !h || (w === this.w && h === this.h)) return false;
     this.w = w; this.h = h;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);

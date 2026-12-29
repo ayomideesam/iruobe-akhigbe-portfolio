@@ -1,6 +1,7 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
+import { uiScale } from '../core/utils/ui-scale';
 import { prefersStill, trimsFor } from './trims';
 
 interface Bit { x: number; y: number; vx: number; vy: number; r: number; a: number; age: number; life: number; colour: string; /** Height it adds where it lands. */ mass: number }
@@ -93,8 +94,8 @@ export class SeasonFinaleComponent implements AfterViewInit {
       });
       const press = (e: Event) => {
         if ((e.target as Element).closest('a, button')) return;
-        const box = this.host.getBoundingClientRect();
-        this.play((e as MouseEvent).clientX - box.left, (e as MouseEvent).clientY - box.top);
+        const box = this.host.getBoundingClientRect(), z = uiScale();
+        this.play(((e as MouseEvent).clientX - box.left) / z, ((e as MouseEvent).clientY - box.top) / z);
       };
       seen.observe(this.host);
       panel.addEventListener('click', press);
@@ -137,7 +138,7 @@ export class SeasonFinaleComponent implements AfterViewInit {
     this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
     this.w = w; this.h = h; this.bits = [];
     const last = this.host.closest('.cta-panel')?.querySelector('.cta-meta')?.getBoundingClientRect().bottom ?? 0;
-    this.most = Math.max(20, this.host.getBoundingClientRect().bottom - last - 5);
+    this.most = Math.max(20, (this.host.getBoundingClientRect().bottom - last) / uiScale() - 5);
     this.heap = Array.from({ length: Math.ceil(w / COLUMN) + 1 }, (_, i) => 5 + 3 * Math.sin(i * .21) + 2 * Math.sin(i * .57));
   }
 
