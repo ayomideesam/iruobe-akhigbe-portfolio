@@ -83,6 +83,22 @@ describe('festive parts of the Home page', () => {
     expect(host.classList).not.toContain('crowing');
   });
 
+  it('should let the cockerel sleep at night until somebody wakes it', () => {
+    const crowed = [10, 22].map(h => {
+      vi.setSystemTime(new Date(2026, 11, 30, h));
+      let see = (_: unknown[]) => undefined as void;
+      const seers: typeof see[] = [];
+      vi.stubGlobal('IntersectionObserver', class { constructor(cb: typeof see) { seers.push(see = cb); } observe() {} disconnect() {} });
+      const { fixture, host, section } = place(SeasonMorningComponent, '<div class="cta-panel"></div>', '.cta-panel');
+      seers.forEach(s => s([{ isIntersecting: true }]));
+      vi.advanceTimersByTime(1600); fixture.detectChanges();
+      const loud = host.classList.contains('crowing');
+      fixture.destroy(); section.remove();
+      return loud;
+    });
+    expect(crowed).toEqual([true, false]);
+  });
+
   it('should keep the alarm clock on the current time', () => {
     vi.setSystemTime(new Date(2026, 11, 29, 18, 49, 30));
     const { fixture, host } = place(SeasonMorningComponent, '<div class="cta-panel"></div>', 'section');
@@ -130,9 +146,19 @@ describe('festive parts of the Home page', () => {
 
     it('should explain itself the first time the clock appears, and only then', () => {
       const { fixture, section, clock } = night();
-      expect(clock.textContent).toContain('turns to sunrise');
+      expect(clock.textContent).toContain('comes with you');
       vi.advanceTimersByTime(7000); go(section, .2); fixture.detectChanges();
-      expect(clock.textContent).not.toContain('turns to sunrise');
+      expect(clock.textContent).not.toContain('comes with you');
+    });
+
+    it('should show the sun by day and the moon after dark', () => {
+      const bodies = [7, 13, 17, 21, 3].map(h => {
+        vi.setSystemTime(new Date(2026, 11, 30, h));
+        const { fixture, section } = night(), found = [...fixture.nativeElement.querySelectorAll('img')].map((i: HTMLImageElement) => /(sun|moon)/.exec(i.src)![1]);
+        fixture.destroy(); section.remove();
+        return found.join();
+      });
+      expect(bodies).toEqual(['sun,sun', 'sun,sun', 'sun,sun', 'moon,moon', 'moon,moon']);
     });
 
     it('should show the real time however far down the page is', () => {

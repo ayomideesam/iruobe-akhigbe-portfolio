@@ -1,8 +1,9 @@
+import type { Heavens } from './engine/sky';
 import { trimsFor } from './trims';
 
-/** The sky behind the Home page is one night: dusk at the first project, sunrise at the last panel. Every clock shows the real time. */
+/** The sky behind the Home page is one night, from dusk at the first project to the last panel, where the sun or the moon stands as it does at the visitor's own hour. */
 export const MIDNIGHT = 5 / 12;
-/** First light. */
+/** From here the sun or the moon stands in the window over the last panel. */
 export const CLOCK_IN = 10.5 / 12;
 
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
@@ -22,6 +23,29 @@ export function alarmSays(now: Date): string {
   return `It’s ${timeOf(now)}. ${hour >= 7 && hour < 22 ? 'A good time to get in touch.' : 'Write now and it’s first in line in the morning.'}`;
 }
 
+/** The sky over the last panel at one moment. `light` runs from 0 to 1 with the height of the sun. */
+export interface SkyNow extends Heavens { light: number; night: boolean; name: 'sunrise' | 'daylight' | 'sunset' | 'moonlight' }
+
+type Path = readonly (readonly [hour: number, x: number, alt: number])[];
+/** Up at six and dim, highest around two, clearly going down from half past four, gone by seven. */
+const SUN: Path = [[0, .1, -30], [4.5, .18, -17], [5.5, .21, -6], [6, .22, .6], [7, .25, 4.6], [8, .28, 8], [10, .37, 14.6], [12, .45, 19.4], [14, .53, 21.6], [16.5, .62, 16.5], [17.25, .65, 10.6], [18, .68, 3.6], [18.5, .695, -1.6], [19, .71, -5.4], [20, .74, -11], [21, .77, -17], [24, .86, -30]];
+/** Comes up on the right as the sun leaves, highest in the small hours, down by half past six. Hours past 24 are the next morning. */
+const MOON: Path = [[18, .78, -7], [18.6, .775, -3], [19, .77, 1.5], [20, .755, 9], [22, .72, 18.6], [26, .62, 21], [28.5, .54, 14.5], [30, .49, 4], [30.6, .47, -7]];
+
+function along(path: Path, hour: number): { x: number; alt: number } {
+  const next = path.findIndex(([h]) => h > hour);
+  if (next < 1) { const [, x, alt] = path[next === 0 ? 0 : path.length - 1]; return { x, alt }; }
+  const [h0, x0, a0] = path[next - 1], [h1, x1, a1] = path[next], t = (hour - h0) / (h1 - h0);
+  return { x: x0 + (x1 - x0) * t, alt: a0 + (a1 - a0) * t };
+}
+
+/** Where everything stands at an hour of the day, 0 to 24. */
+export function skyAtHour(hour: number): SkyNow {
+  const sun = along(SUN, hour), night = hour < 6 || hour >= 18.75;
+  return { sun, moon: along(MOON, hour < 12 ? hour + 24 : hour), light: Math.max(0, sun.alt / 21.6), night, name: night ? 'moonlight' : hour < 8 ? 'sunrise' : hour < 16.5 ? 'daylight' : 'sunset' };
+}
+export const hourOf = (now: Date): number => now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+
 /** Runs at every full minute, until the returned function is called. */
 export function everyMinute(run: () => void): () => void {
   let id: ReturnType<typeof setTimeout>;
@@ -30,7 +54,7 @@ export function everyMinute(run: () => void): () => void {
   return () => clearTimeout(id);
 }
 
-/** Height of the moon in percent of the window, highest in the small hours. It keeps to the margin, so it is never behind the words. */
+/** Height of the sun or the moon in percent of the window, highest halfway. It keeps to the margin, so it is never behind the words. */
 export const moonAt = (t: number): number => 24 + (2 * clamp(t) - 1) ** 2 * 60;
 
 export const crossesMidnight = (before: number, now: number): boolean => before < MIDNIGHT && now >= MIDNIGHT;

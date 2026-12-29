@@ -67,6 +67,11 @@ below. The string of lights under the nav is `nav-bulbs.webp` (8 cells, lit abov
 The footer is the last bus stop and adds `bus-stop` (the page names are written on it in code), `street-lamp`,
 `channel-youtube`, and what stands on the "back to top" button: the `skyrocket`, or the `paper-plane` on 4 January.
 
+The sky over the last Home panel is drawn, not filmed: `season/engine/sky.ts` works out the colour of the air for the
+visitor's own hour, and only `moon.webp` is a picture. `sun.webp` (generated in ElevenLabs, cut out with its corona as
+transparency) is the companion in the right-hand margin and in the time chip by day; `moon.webp` takes over after dark.
+Preview any hour with `?season=2026-12-30T17:30`.
+
 ## Footer objects (`src/assets/icons/`)
 
 `coffee-cup`, `gold-bell` and `ladybird` (the bug the "0" chases away) stay all year.

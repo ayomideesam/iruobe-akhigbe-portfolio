@@ -1,17 +1,24 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, isDevMode, signal } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
+import { uiScale } from '../core/utils/ui-scale';
 import { Chimes } from './engine/chimes';
-import { alarmSays, everyMinute, handsAt, play, sayingsFor, timeOf } from './home-night';
+import { alarmSays, everyMinute, handsAt, hourOf, play, sayingsFor, skyAtHour, timeOf } from './home-night';
+import { Sky } from './engine/sky';
 import { prefersStill, trimsFor } from './trims';
 
-/** The end of the night: the sun comes up behind the last panel, a cockerel says so, and the alarm clock tells the real time. */
+/**
+ * The sky at the visitor's own hour, above the last panel: the sun from six until it sets, then the moon until six again.
+ * It arrives as a time lapse of the hours just gone. The alarm clock tells the real time, and ringing it runs a whole day through the sky.
+ */
 @Component({
   selector: 'app-season-morning',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.up]': 'up()', '[class.crowing]': 'crowing()', '[class.ringing]': 'ringing()' },
   template: `
-    <span class="sun" aria-hidden="true"><i class="rays"></i><i class="disc"></i></span>
+    <div class="sky" aria-hidden="true" [class.plain]="plain()" [attr.data-at]="sky().name">
+      @if (plain()) { <span class="air"><i class="orb" [class.moon]="sky().night" [style.left.%]="orb().x * 100" [style.bottom.%]="orb().alt / 28 * 100"></i></span> } @else { <canvas></canvas> }
+    </div>
     <div class="ledge">
       <button type="button" class="alarm" [attr.aria-label]="'Alarm clock: it is ' + time()" (click)="ring()">
         <img src="assets/season/clock.webp" alt="" width="178" height="243" loading="lazy">
@@ -39,12 +46,18 @@ import { prefersStill, trimsFor } from './trims';
   `,
   styles: `
     :host { display: contents; }
-    .sun { position: absolute; left: 50%; top: calc(var(--ledge, 190px) - 58px); z-index: -1; width: 0; height: 0; pointer-events: none; opacity: 0; transform: translateY(170px); transition: transform 2.4s cubic-bezier(.2, .8, .3, 1), opacity 1.2s; }
-    :host(.up) .sun { opacity: 1; transform: none; }
-    .sun i { position: absolute; border-radius: 50%; }
-    .disc { left: -115px; top: -115px; width: 230px; height: 230px; background: radial-gradient(circle, #fff6d8 0 34%, #ffd36b 58%, #ff9d3c 100%); box-shadow: 0 0 90px 34px rgba(255, 170, 70, .55), 0 0 230px 90px rgba(255, 120, 90, .3); }
-    .rays { left: -330px; top: -330px; width: 660px; height: 660px; background: repeating-conic-gradient(rgba(255, 205, 110, .3) 0 7deg, transparent 7deg 20deg); mask: radial-gradient(circle, #000 34%, transparent 70%); animation: spin 60s linear infinite; }
-    :host(.crowing) .rays { scale: 1.22; } .rays { transition: scale .8s cubic-bezier(.2, 1, .4, 1); }
+    /* A window of real sky on top of the panel. Together they are one card, and the panel's edge is the shore we stand on. */
+    .sky { position: absolute; left: var(--sky-x, 24px); right: var(--sky-x, 24px); top: calc(var(--ledge, 190px) - var(--sky, 180px)); height: var(--sky, 180px); border-radius: 28px 28px 0 0; overflow: hidden; background: #0b1226; box-shadow: 0 24px 80px -30px rgba(0, 0, 0, .6); pointer-events: none; }
+    canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.1s; }
+    :host(.up) canvas { opacity: 1; }
+    /* Without WebGL: the same hours in plain colours. */
+    .plain { background: linear-gradient(#2f6fb8, #a9cfe8 78%, #35637f 80%, #1b3c55); }
+    .plain[data-at='sunrise'] { background: linear-gradient(#54719f, #f0a878 78%, #5a5a72 80%, #2a3350); }
+    .plain[data-at='sunset'] { background: linear-gradient(#3d5487, #e98a4e 78%, #6a4a52 80%, #2b2a45); }
+    .plain[data-at='moonlight'] { background: linear-gradient(#050a1a, #16233f 78%, #0c1526 80%, #060b18); }
+    .air { position: absolute; inset: 0 0 20%; overflow: hidden; }
+    .orb { position: absolute; width: 74px; height: 74px; margin: 0 0 -37px -37px; border-radius: 50%; background: radial-gradient(circle, #fff 35%, #ffe9ae); box-shadow: 0 0 70px 26px rgba(255, 214, 140, .6); }
+    .orb.moon { background: url('/assets/season/moon.webp') center / cover; box-shadow: 0 0 60px 14px rgba(200, 215, 255, .35); }
     .ledge { position: absolute; left: 24px; right: 24px; top: 0; height: var(--ledge, 190px); z-index: 2; pointer-events: none; }
     button { position: absolute; bottom: -5px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; transform-origin: 50% 100%; transition: transform .35s cubic-bezier(.3, 1.8, .5, 1); }
     button:hover { transform: scale(1.06); }
@@ -68,11 +81,10 @@ import { prefersStill, trimsFor } from './trims';
     @keyframes pop { from { opacity: 0; transform: scale(.4); } }
     @media (max-width: 767px) {
       .cock { width: 118px; height: 124px; right: 3%; } .alarm { width: 62px; height: 85px; left: 4%; }
-      .disc { left: -80px; top: -80px; width: 160px; height: 160px; } .rays { left: -230px; top: -230px; width: 460px; height: 460px; } .sun { top: calc(var(--ledge, 190px) - 40px); }
       .by-cock { right: 12px; bottom: 140px; font-size: 13px; } .by-clock { left: calc(4% + 78px); bottom: 26px; max-width: min(118px, 30vw); font-size: 13px; }
     }
-    @media (prefers-reduced-motion: reduce) { .rays, q, .alarm img, .alarm svg { animation: none !important; } .second { display: none; } .sun, .rays, button { transition: none; } }
-    @media print { .sun, .ledge { display: none; } }
+    @media (prefers-reduced-motion: reduce) { q, .alarm img, .alarm svg { animation: none !important; } .second { display: none; } canvas, button { transition: none; } }
+    @media print { .sky, .ledge { display: none; } }
   `
 })
 export class SeasonMorningComponent implements AfterViewInit {
@@ -85,7 +97,15 @@ export class SeasonMorningComponent implements AfterViewInit {
   protected readonly up = signal(false);
   protected readonly crowing = signal(false);
   protected readonly ringing = signal(false);
-  private readonly now = signal(new Date());
+  /** No WebGL2 here, or it was lost: show the plain sky. */
+  protected readonly plain = signal(false);
+  protected readonly orb = computed(() => this.sky().night ? this.sky().moon : this.sky().sun);
+  private frame = 0;
+  /** Seconds left of a time lapse, how long it lasts and how many hours it runs through. */
+  private lapse = { from: 0, ms: 0, hours: 0 };
+  private flare = 0;
+  private readonly now = signal(this.season.wallClock());
+  protected readonly sky = computed(() => skyAtHour(hourOf(this.now())));
   protected readonly time = computed(() => timeOf(this.now()));
   protected readonly hands = computed(() => handsAt(this.now()));
   protected readonly alarm = computed(() => alarmSays(this.now()));
@@ -95,7 +115,7 @@ export class SeasonMorningComponent implements AfterViewInit {
   protected readonly hat = computed(() => trimsFor(this.season.day())?.hat ?? null);
 
   ngAfterViewInit(): void {
-    this.destroyRef.onDestroy(this.zone.runOutsideAngular(() => everyMinute(() => this.now.set(new Date()))));
+    this.destroyRef.onDestroy(this.zone.runOutsideAngular(() => everyMinute(() => this.now.set(this.season.wallClock()))));
     const panel = this.host.closest('section')?.querySelector('.cta-panel');
     if (!panel) return;
     this.zone.runOutsideAngular(() => {
@@ -103,11 +123,55 @@ export class SeasonMorningComponent implements AfterViewInit {
         if (!entries.some(e => e.isIntersecting)) return;
         seen.disconnect();
         this.up.set(true);
-        this.later(() => this.crow(false), 1500);
+        if (!prefersStill()) this.lapse = { from: performance.now(), ms: 3600, hours: 5 };
+        // At night it sleeps until somebody wakes it.
+        if (!this.sky().night) this.later(() => this.crow(false), 1500);
       }, { threshold: .25 });
       seen.observe(panel);
+      this.openSky();
       this.destroyRef.onDestroy(() => { seen.disconnect(); this.waits.forEach(clearTimeout); this.chimes.destroy(); });
     });
+  }
+
+  /** Draws the sky while it is on screen, about thirty times a second; once a minute for people who prefer less motion. */
+  private openSky(): void {
+    const canvas = this.host.querySelector('canvas');
+    if (!canvas) return;
+    let sky: Sky | undefined, last = -1e9, visible = false;
+    const still = prefersStill();
+    const paint = (t: number) => {
+      const { from, ms, hours } = this.lapse, p = ms ? Math.min(1, (t - from) / ms) : 1, left = (1 - p) ** 3 * hours;
+      const real = hourOf(this.now()) + (still ? 0 : this.now().getSeconds() ? 0 : new Date().getSeconds() / 3600), hour = ((real - left) % 24 + 24) % 24;
+      this.flare += ((this.crowing() ? .8 : 0) - this.flare) * .08;
+      sky?.draw(skyAtHour(hour), still ? 40 : t / 1000 % 5000 + hours * p * 2, this.flare);
+      if (hours > 12) this.turn(p < 1 ? hour : null);
+    };
+    const tick = (t: number) => {
+      this.frame = visible ? requestAnimationFrame(tick) : 0;
+      if (t - last < (still ? 1000 : 30)) return;
+      last = t;
+      paint(t);
+    };
+    const fail = () => { cancelAnimationFrame(this.frame); this.frame = 0; visible = false; near.disconnect(); this.plain.set(true); };
+    const near = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !sky) {
+        try { sky = new Sky(canvas, 'assets/season/moon.webp', () => { last = -1e9; }); } catch (error) { if (isDevMode()) console.error(error); return fail(); }
+        fit.observe(canvas);
+      }
+      if (visible && !this.frame) this.frame = requestAnimationFrame(tick);
+    }, { rootMargin: '200px' });
+    const fit = new ResizeObserver(() => { sky?.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio * uiScale()); last = -1e9; });
+    canvas.addEventListener('webglcontextlost', fail);
+    near.observe(canvas);
+    this.destroyRef.onDestroy(() => { canvas.removeEventListener('webglcontextlost', fail); near.disconnect(); fit.disconnect(); cancelAnimationFrame(this.frame); sky?.destroy(); });
+  }
+
+  /** The hands run with the sky while a day goes by. Null puts them back on the real time. */
+  private turn(hour: number | null): void {
+    const { hour: h, minute } = hour === null ? this.hands() : { hour: hour % 12 * 30, minute: hour % 1 * 360 };
+    this.host.querySelectorAll<HTMLElement>('.hand:not(.second)').forEach((hand, i) => { hand.style.transform = `rotate(${i ? minute : h}deg)`; });
+    if (hour === null) this.lapse = { from: 0, ms: 0, hours: 0 };
   }
 
   protected crow(pressed: boolean): void {
@@ -120,13 +184,14 @@ export class SeasonMorningComponent implements AfterViewInit {
 
   protected ring(): void {
     if (this.ringing()) return;
-    this.now.set(new Date());
+    this.now.set(this.season.wallClock());
     this.ringing.set(true);
     this.chimes.muted = this.season.muted();
     this.chimes.unlock();
     // It rings for a reason: the button to press is the one that moves.
     if (!prefersStill()) this.host.closest('section')?.querySelector('.cta-buttons .btn-primary')?.animate?.([{ transform: 'none' }, { transform: 'scale(1.09) rotate(-1.5deg)', offset: .2 }, { transform: 'scale(1.09) rotate(1.5deg)', offset: .5 }, { transform: 'scale(1.06) rotate(-1deg)', offset: .8 }, { transform: 'none' }], { duration: 640, iterations: 5, easing: 'ease-in-out' });
     for (let i = 0; i < 16; i++) this.later(() => this.chimes.ring(i % 2 ? 12 : 11, .5), 60 + i * 95);
+    if (!prefersStill()) this.lapse = { from: performance.now(), ms: 9000, hours: 24 };
     this.later(() => this.ringing.set(false), 4200);
   }
 

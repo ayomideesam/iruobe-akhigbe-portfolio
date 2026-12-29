@@ -120,6 +120,11 @@ export class SeasonService {
     try { localStorage.setItem(MUTE_KEY, String(this.mute())); } catch { /* storage unavailable: lasts for this visit */ }
   }
 
+  /** What the clocks and the sky go by: the visitor's real time, or the hour asked for in a preview such as `?season=2026-12-30T14:00`. */
+  wallClock(): Date {
+    return new Date(typeof window !== 'undefined' && /[?&]season=[\d-]+T/.test(window.location.search) ? this.nowMs() : Date.now());
+  }
+
   /** Current time, shifted by the preview offset. */
   nowMs(): number {
     return Date.now() + this.offset;

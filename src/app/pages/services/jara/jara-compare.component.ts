@@ -40,11 +40,11 @@ import { InViewDirective } from 'src/app/shared/directives/in-view.directive';
   styles: `
     .frame { position: relative; display: grid; margin: 18px 0; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 18px 34px -22px rgba(0, 0, 0, .8); isolation: isolate; }
     .pane { grid-area: 1 / 1; display: flex; flex-direction: column; min-height: 356px; padding: 20px max(18px, 50% - 190px); text-align: start; }
-    .rough { gap: 3px; background: #d6d3ce; color: #6a6a6a; font: 13px/1.25 'Times New Roman', serif; }
+    .rough { gap: 3px; background: #d6d3ce; color: #505050; font: 13px/1.25 'Times New Roman', serif; }
     .rough b { margin: 0 0 6px 26px; color: #00c; font-size: 21px; text-decoration: underline; }
     .rough i { width: 74%; padding: 2px 4px; border: 2px inset #aaa; background: #fff; color: #000; font: 13px 'Courier New', monospace; }
     .rough .empty { width: 92%; height: 58px; margin-left: 9px; }
-    .rough em { margin: 7px 0; color: #e00; font-style: normal; font-size: 12px; }
+    .rough em { margin: 7px 0; color: #a80000; font-style: normal; font-size: 12px; }
     .rough .row { display: flex; gap: 2px; justify-content: flex-end; }
     .rough u { padding: 3px 8px; border: 2px outset #bbb; background: #c9c9c9; color: #222; text-decoration: none; }
     .good { gap: 14px; background: linear-gradient(170deg, #f6fbf8, #e3f1ea); color: #0c2a20; font: 400 13px/1.45 Sora, sans-serif; clip-path: inset(0 0 0 calc(var(--cut) * 1%)); transition: clip-path 1.1s cubic-bezier(.3, .9, .3, 1); }

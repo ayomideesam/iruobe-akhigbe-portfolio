@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOCK_IN, MIDNIGHT, POSE, Perch, alarmSays, crossesMidnight, handsAt, leapBeats, leapTo, moonAt, nightAt, sayingsFor, timeOf } from './home-night';
+import { CLOCK_IN, MIDNIGHT, POSE, Perch, alarmSays, crossesMidnight, handsAt, leapBeats, leapTo, moonAt, nightAt, sayingsFor, skyAtHour, timeOf } from './home-night';
 
 describe('festive Home page', () => {
   it('should tell the real time, in words and on the dial', () => {
@@ -70,5 +70,40 @@ describe('festive Home page', () => {
     expect(sayingsFor('2027-01-04')!.midnight).not.toMatch(/christmas|new year/i);
     expect(sayingsFor('2027-01-05')).toBeNull();
     expect(CLOCK_IN).toBeGreaterThan(MIDNIGHT);
+  });
+});
+
+describe('skyAtHour()', () => {
+  it('should keep the sun low and dim at six and lift it hour by hour until two', () => {
+    const hours = [6, 7, 8, 9, 10, 11, 12, 13, 14].map(h => skyAtHour(h).light);
+    expect(hours[0]).toBeLessThan(.1);
+    for (let i = 1; i < hours.length; i++) expect(hours[i]).toBeGreaterThan(hours[i - 1]);
+  });
+
+  it('should bring the sun down from half past four and under the sea by seven', () => {
+    const down = [14, 16.5, 17, 17.5, 18, 18.5, 19].map(h => skyAtHour(h).sun.alt);
+    for (let i = 1; i < down.length; i++) expect(down[i]).toBeLessThan(down[i - 1]);
+    expect(down[4]).toBeGreaterThan(0);
+    expect(down[6]).toBeLessThan(-4);
+  });
+
+  it('should bring the moon up on the right as the sun leaves and keep it until six', () => {
+    expect(skyAtHour(17).moon.alt).toBeLessThan(0);
+    for (const h of [19.5, 20, 22, 0, 3, 5.9]) expect(skyAtHour(h).moon.alt).toBeGreaterThan(0);
+    expect(skyAtHour(20).moon.x).toBeGreaterThan(.7);
+    expect(skyAtHour(22).moon.alt).toBeGreaterThan(skyAtHour(20).moon.alt);
+    expect(skyAtHour(9).moon.alt).toBeLessThan(0);
+  });
+
+  it('should have no jump anywhere in the 24 hours, midnight included', () => {
+    for (let m = 0; m < 1440; m++) {
+      const a = skyAtHour(m / 60), b = skyAtHour((m + 1) % 1440 / 60);
+      expect(Math.abs(a.moon.alt - b.moon.alt), `moon at minute ${m}`).toBeLessThan(m === 719 ? 2 : .4);
+      if (m < 1439) expect(Math.abs(a.sun.alt - b.sun.alt), `sun at minute ${m}`).toBeLessThan(.4);
+    }
+  });
+
+  it('should name what the visitor is about to see', () => {
+    expect([6, 12, 17, 21, 3].map(h => skyAtHour(h).name)).toEqual(['sunrise', 'daylight', 'sunset', 'moonlight', 'moonlight']);
   });
 });

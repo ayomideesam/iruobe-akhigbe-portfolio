@@ -1877,14 +1877,15 @@ h2 {
 :host-context(.festive-season) .t-track { padding-top: 52px; padding-bottom: 34px; }
 :host-context(.festive-season) .t-card { transform: rotate(calc(var(--sway, 0) * 1deg)); transform-origin: 50% -28px; transition: transform 0.55s cubic-bezier(0.3, 1.7, 0.5, 1); }
 /* the cockerel and the alarm clock stand on the last panel */
-:host-context(.festive-season) #cta { --ledge: 236px; padding-top: var(--ledge); }
+:host-context(.festive-season) #cta { --sky: 400px; --sky-x: 24px; --ledge: calc(var(--sky) + 64px); padding-top: var(--ledge); }
+:host-context(.festive-season) .cta-panel { border-top-left-radius: 0; border-top-right-radius: 0; }
 :host-context(.festive-season) #cta h2 { text-shadow: 0 0 18px var(--bg), 0 0 5px var(--bg); }
 @media (max-width: 767px) {
   :host-context(.festive-season) .win-hint { margin-bottom: 72px; }
   :host-context(.festive-season) .cb-head { padding-right: 0; }
   :host-context(.festive-season) .cb-eyebrow-row { padding-right: 104px; }
   :host-context(.festive-season) .arc { padding-top: 0; }
-  :host-context(.festive-season) #cta { --ledge: 196px; }
+  :host-context(.festive-season) #cta { --sky: 290px; --ledge: calc(var(--sky) + 48px); }
 }
 @media (prefers-reduced-motion: reduce) { :host-context(.festive-season) .t-card { transition: none; } }
 
