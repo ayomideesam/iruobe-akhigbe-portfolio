@@ -64,6 +64,13 @@ The Resume page adds `cv-*`: the rubber stamp and pad, and Christmas versions (s
 below. The string of lights under the nav is `nav-bulbs.webp` (8 cells, lit above unlit) on `nav-pine`, `nav-tinsel` or
 `nav-cable`.
 
+The footer is the last bus stop and adds `bus-stop` (the page names are written on it in code), `street-lamp`,
+`channel-youtube`, and what stands on the "back to top" button: the `skyrocket`, or the `paper-plane` on 4 January.
+
+## Footer objects (`src/assets/icons/`)
+
+`coffee-cup`, `gold-bell` and `ladybird` (the bug the "0" chases away) stay all year.
+
 ## Living resume (`src/assets/resume/`)
 
 The plain objects that stay all year: phone, envelope, map pin, link icons, staff ID card, six achievement objects, tech

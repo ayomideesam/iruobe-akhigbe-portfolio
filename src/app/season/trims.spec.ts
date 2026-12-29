@@ -62,7 +62,7 @@ describe('festive trims', () => {
     on('2026-12-30');
     const season = TestBed.inject(SeasonService), fixture = TestBed.createComponent(SeasonRoadComponent);
     fixture.detectChanges();
-    const bus = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
+    const bus = (fixture.nativeElement as HTMLElement).querySelector('.bus') as HTMLButtonElement;
     expect(bus.getAttribute('aria-label')).toContain('Last bus to 2027!');
     bus.click();
     expect(season.horns()).toBe(1);
@@ -73,7 +73,7 @@ describe('festive trims', () => {
     on('2027-01-04');
     const fixture = TestBed.createComponent(SeasonRoadComponent);
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('img')?.getAttribute('src')).toContain('danfo-office');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.bus img')?.getAttribute('src')).toContain('danfo-office');
     fixture.destroy();
   });
 

@@ -14,7 +14,9 @@ import { SeasonLightsComponent } from './season-lights.component';
 import { SeasonOrnamentComponent } from './season-ornaments.component';
 import { SeasonParcelComponent } from './season-parcel.component';
 import { SeasonPostComponent } from './season-post.component';
+import { SeasonRocketComponent, SeasonSocialComponent, SeasonYearComponent } from './season-parting.component';
 import { SeasonRoadComponent } from './season-road.component';
+import { SeasonHaltComponent, SeasonRouteComponent } from './season-route.component';
 import { SeasonRuleComponent } from './season-rule.component';
 import { SeasonSentComponent } from './season-sent.component';
 import { SeasonSkyComponent } from './season-sky.component';
@@ -40,7 +42,7 @@ import { SeasonWrapComponent } from './season-wrap.component';
 @Component({
   selector: 'app-season',
   standalone: true,
-  imports: [SeasonStageComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent, SeasonStampComponent, SeasonRuleComponent, SeasonGlowComponent, SeasonNightComponent, SeasonWindowsComponent, SeasonPowerComponent, SeasonLockComponent, SeasonToolboxComponent, SeasonToolComponent, SeasonLanternComponent, SeasonLineComponent, SeasonPegsComponent, SeasonTrainComponent, SeasonMorningComponent],
+  imports: [SeasonStageComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent, SeasonStampComponent, SeasonRuleComponent, SeasonGlowComponent, SeasonNightComponent, SeasonWindowsComponent, SeasonPowerComponent, SeasonLockComponent, SeasonToolboxComponent, SeasonToolComponent, SeasonLanternComponent, SeasonLineComponent, SeasonPegsComponent, SeasonTrainComponent, SeasonMorningComponent, SeasonHaltComponent, SeasonRouteComponent, SeasonSocialComponent, SeasonRocketComponent, SeasonYearComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: contents; }
@@ -101,13 +103,18 @@ import { SeasonWrapComponent } from './season-wrap.component';
         @case ('wagon') { @defer (on idle) { <app-season-train kind="wagon" /> } }
         @case ('whistle') { @defer (on idle) { <app-season-train kind="whistle" /> } }
         @case ('morning') { @defer (on idle) { <app-season-morning /> } }
+        @case ('halt') { @defer (on idle) { <app-season-halt [path]="text() ?? ''" /> } }
+        @case ('route') { @defer (on idle) { <app-season-route /> } }
+        @case ('social') { @defer (on idle) { <app-season-social [at]="at()" /> } }
+        @case ('rocket') { @defer (on idle) { <app-season-rocket /> } }
+        @case ('year') { @defer (on idle) { <app-season-year /> } }
         @case ('road') { @defer (on idle) { <app-season-road /> } }
       }
     }
   `
 })
 export class SeasonComponent {
-  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'stamp' | 'rule' | 'glow' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper' | 'night' | 'windows' | 'power' | 'lock' | 'toolbox' | 'tool' | 'lantern' | 'line' | 'pegs' | 'engine' | 'wagon' | 'whistle' | 'morning'>();
+  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'stamp' | 'rule' | 'glow' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper' | 'night' | 'windows' | 'power' | 'lock' | 'toolbox' | 'tool' | 'lantern' | 'line' | 'pegs' | 'engine' | 'wagon' | 'whistle' | 'morning' | 'halt' | 'route' | 'social' | 'rocket' | 'year'>();
   /** Place in a repeated row. */
   readonly at = input(0);
   /** Lights a lamp, or drops the seal. */

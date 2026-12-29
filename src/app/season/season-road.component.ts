@@ -1,5 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, signal, viewChild } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
+import { BusRoute, lampsOn } from './bus-route';
 import { Trims, prefersStill, trimsFor } from './trims';
 
 /** Where the hubcaps sit in each picture, in % of its width and height. */
@@ -21,8 +22,9 @@ export function parkingSpot(road: number, bus: number): number {
 }
 
 /**
- * The danfo drives in along the top of the footer each time a reader arrives there. Pressing it
- * sounds the horn and sends it round again.
+ * The last bus stop. The danfo drives in along the top of the footer each time a reader arrives there, and
+ * pressing it sounds the horn and sends it round again. Pointing at a footer link puts that page on the sign and
+ * in the conductor's mouth. The street lamp follows the sun in Lagos until somebody presses it.
  */
 @Component({
   selector: 'app-season-road',
@@ -30,8 +32,12 @@ export function parkingSpot(road: number, bus: number): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (trims(); as t) {
+      <span class="sign" aria-hidden="true"><img src="assets/season/bus-stop.webp" alt="" width="183" height="320"><b [class.page]="route.pointed()">{{ route.pointed()?.name ?? 'Last bus stop' }}</b></span>
+      <button type="button" class="lamp" [class.lit]="lit()" [attr.aria-pressed]="lit()" aria-label="Street lamp" (click)="pressed.set(!lit())">
+        <span class="light"></span><img src="assets/season/street-lamp.webp" alt="" width="132" height="320"><span class="bulb"></span>
+      </button>
       <button #bus type="button" class="bus" [class.parked]="parked()" (click)="honk()" [attr.aria-label]="'Danfo conductor: ' + t.call + ' Sound the horn'">
-        <span class="call" aria-hidden="true">{{ t.call }}</span>
+        <span class="call" aria-hidden="true">{{ said() || t.call }}</span>
         <span class="body">
           <span class="beam"></span>
           <img [src]="picture()" alt="" width="480" [attr.height]="art().height">
@@ -59,6 +65,18 @@ export function parkingSpot(road: number, bus: number): number {
     .call { position: absolute; left: 50%; bottom: calc(100% + 7px); padding: 6px 12px; border-radius: 13px 13px 13px 3px; white-space: nowrap;
       font: 600 12.5px/1.3 Sora, sans-serif; color: #1b1300; background: #ffd23f; opacity: 0; transform: translate(-50%, 8px) scale(.9); transition: opacity .3s, transform .4s cubic-bezier(.34, 1.7, .5, 1); }
     .parked .call { opacity: 1; transform: translate(-50%, 0); }
+    .sign { position: absolute; left: 6%; bottom: -34px; width: clamp(84px, 10vw, 112px); }
+    .sign b { position: absolute; left: 4%; right: 4%; top: 3.6%; height: 23%; display: flex; align-items: center; justify-content: center; text-align: center; font: 800 clamp(11.5px, 1.35vw, 15px)/1.02 Outfit, sans-serif; color: #1b1300; }
+    .sign .page { font-size: clamp(15px, 1.75vw, 20px); }
+    .lamp { position: absolute; right: 5%; bottom: -4px; width: clamp(44px, 5.2vw, 62px); padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+    .lamp:focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; border-radius: 8px; }
+    .bulb { position: absolute; left: -8%; top: -1%; width: 56%; aspect-ratio: 1.7; border-radius: 50%; background: radial-gradient(closest-side, #fffbe6, rgba(255, 214, 120, .75) 45%, transparent); }
+    .light { position: absolute; right: 26%; top: 6%; width: 310%; height: 92%; pointer-events: none; background: radial-gradient(72% 100% at 84% 0, rgba(255, 219, 138, .62), rgba(255, 205, 110, .16) 58%, transparent 82%); clip-path: polygon(79% 0, 88% 0, 100% 100%, 26% 100%); }
+    .bulb, .light { opacity: 0; transition: opacity .25s; }
+    .lit .bulb, .lit .light { opacity: 1; animation: strike .7s steps(1); }
+    :host-context(.thm-light) .lit .light { opacity: .75; }
+    @keyframes strike { 0% { opacity: 0; } 18% { opacity: .9; } 30% { opacity: .1; } 52% { opacity: .8; } 64% { opacity: .2; } 100% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .lit .bulb, .lit .light { animation: none; } }
     @keyframes jolt { 50% { transform: translateY(-1.5px) rotate(-.35deg); } }
     @media print { :host { display: none; } }
   `
@@ -82,6 +100,12 @@ export class SeasonRoadComponent implements AfterViewInit {
     });
   });
   protected readonly parked = signal(false);
+  protected readonly route = inject(BusRoute);
+  /** Null until the lamp is pressed. */
+  protected readonly pressed = signal<boolean | null>(null);
+  private readonly dark = signal(lampsOn(this.season.nowMs()));
+  protected readonly lit = computed(() => this.pressed() ?? this.dark());
+  protected readonly said = computed(() => { const stop = this.route.pointed(); return stop && (stop.path === this.route.here() ? 'You don reach already!' : stop.call); });
 
   private moves: Animation[] = [];
   private trip = 0;
@@ -112,6 +136,7 @@ export class SeasonRoadComponent implements AfterViewInit {
     const bus = this.bus()?.nativeElement;
     if (!bus) return;
     const trip = ++this.trip;
+    this.dark.set(lampsOn(this.season.nowMs()));
     if (this.canDrive(bus)) {
       this.parked.set(false);
       await this.drive(-bus.offsetWidth - 80, this.spot(bus), 2600, 'cubic-bezier(.2, .55, .3, 1)');

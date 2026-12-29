@@ -131,18 +131,12 @@
 .soc-li:hover { color: #0a66c2; }
 .soc-yt:hover { color: #f43f5e; }
 .soc-wa:hover { color: #25D366; }
-.soc-tw:hover { color: #1d9bf0; }
+.soc-tw:hover { color: var(--tx); }
 
 .touch-list { display: flex; flex-direction: column; gap: 14px; }
-.touch-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-decoration: none;
-  transition: transform 0.2s;
-}
+.touch-item { position: relative; --hint-right: 0; }
+.touch-item, .touch-link { display: flex; align-items: center; gap: 12px; text-decoration: none; transition: transform 0.2s; }
 .touch-item:hover { transform: translateX(5px); }
-.touch-item-static:hover { transform: none; }
 .touch-icon {
   display: flex;
   align-items: center;
@@ -160,7 +154,8 @@
 .touch-clock-row { display: inline-flex; align-items: center; gap: 7px; font: 500 12px ui-monospace, Menlo, monospace; color: var(--tx); white-space: nowrap; }
 .touch-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; }
 .touch-dot-open { background: #34d399; }
-.touch-status { font-family: Sora, sans-serif; font-size: 11.5px; color: var(--coffee); cursor: pointer; border-radius: 4px; transition: text-decoration-color 0.2s; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px; }
+.touch-yours { font: 400 11.5px/1.5 Sora, sans-serif; color: var(--tx2); }
+.touch-status { position: relative; z-index: 4; padding: 5px 0; margin: -5px 0; font-family: Sora, sans-serif; font-size: 11.5px; color: var(--coffee); cursor: pointer; border-radius: 4px; transition: text-decoration-color 0.2s; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px; }
 .touch-status:hover { text-decoration-color: currentColor; }
 .touch-status:focus-visible { outline: 2px solid var(--pr); outline-offset: 2px; }
 .touch-status-open { color: var(--ok); }
@@ -168,6 +163,7 @@
 .stats-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  position: relative;
   gap: 14px;
   padding: 15px 0;
   border-top: 1px solid var(--gbrd);
@@ -230,12 +226,30 @@
   transition: transform 0.25s, box-shadow 0.25s, background 0.25s;
 }
 .coffee-pill:hover { transform: translateY(-2px); background: rgba(var(--coffee-rgb), 0.15); box-shadow: 0 10px 24px -8px rgba(var(--coffee-rgb), 0.5); }
-.coffee-icon { display: inline-block; animation: coffeeWobble 3.2s ease-in-out infinite; }
-@keyframes coffeeWobble {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  50%      { transform: rotate(-10deg) translateY(-1px); }
+.coffee-icon { position: relative; display: block; width: 29px; margin: -4px -1px -4px -4px; transition: transform 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.coffee-icon img { display: block; width: 100%; height: auto; }
+.coffee-icon i { position: absolute; left: 22%; bottom: 82%; width: 5px; height: 17px; border-radius: 50%; background: linear-gradient(transparent, var(--tx) 45%, transparent); filter: blur(1.6px); opacity: 0; pointer-events: none; animation: steam 3s ease-out infinite; }
+.coffee-icon i:nth-of-type(2) { left: 38%; animation-delay: 1s; }
+.coffee-icon i:nth-of-type(3) { left: 52%; animation-delay: 1.9s; }
+.coffee-pill:hover .coffee-icon { transform: rotate(-11deg) scale(1.16); }
+.coffee-pill:hover .coffee-icon i { animation-play-state: paused; }
+@keyframes steam {
+  0%   { opacity: 0; transform: translateY(7px) scaleY(0.6); }
+  35%  { opacity: 0.55; }
+  100% { opacity: 0; transform: translate(3px, -13px) scaleY(1.35) skewX(-12deg); }
+}
+.subscribe-bell { width: 17px; height: auto; margin: -2px -3px -2px 0; transform-origin: 50% 6%; }
+.subscribe-pill:hover .subscribe-bell, .subscribe-pill:focus-visible .subscribe-bell { animation: ringBell 1.1s ease-out; }
+@keyframes ringBell {
+  0%, 100% { transform: rotate(0deg); }
+  12% { transform: rotate(26deg); }
+  30% { transform: rotate(-21deg); }
+  48% { transform: rotate(14deg); }
+  66% { transform: rotate(-9deg); }
+  84% { transform: rotate(4deg); }
 }
 .back-to-top {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -252,3 +266,33 @@
 .back-to-top:hover { transform: translateY(-4px) scale(1.06); box-shadow: 0 16px 32px -8px rgba(var(--prr), 0.75); }
 .back-to-top:active { transform: scale(0.94); }
 .back-to-top svg { animation: bounceUp 1.8s ease-in-out infinite; }
+
+.year { position: relative; }
+.card-year > span { color: transparent; }
+
+/* Festive days: the page links become the stops of one bus route, and each icon a tree ornament. */
+.quick-links { position: relative; }
+:host-context(.festive-season) .quick-links { gap: 12px; }
+:host-context(.festive-season) .quick-links::before { content: ''; position: absolute; left: 18px; top: 13px; height: 144px; border-left: 2px dashed rgba(255, 194, 26, 0.55); pointer-events: none; }
+:host-context(.festive-season) .quick-link { position: relative; padding-left: 48px; }
+:host-context(.festive-season) .quick-link:is(:hover, .active) { transform: none; }
+:host-context(.festive-season) .quick-link-chevron { display: none; }
+:host-context(.festive-season) .connect-link { position: relative; gap: 12px; }
+:host-context(.festive-season) .connect-icon { width: 30px; justify-content: center; }
+.pad > svg { opacity: 0; }
+
+/* Phones: the two short lists stand side by side and the figures sit two by two, which halves the footer. */
+@media (max-width: 599px) {
+  .footer-grid { grid-template-columns: 1fr 1fr; }
+  .footer-brand, .parent-touch-list { grid-column: 1 / -1; }
+  .stats-strip { grid-template-columns: 1fr 1fr; row-gap: 20px; }
+}
+/* The narrowest phones: the status drops under the clock, and the last row stays clear of the WhatsApp button. */
+@media (max-width: 359px) {
+  .touch-clock-row { flex-wrap: wrap; row-gap: 2px; }
+  .bottom-bar { padding-bottom: 68px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coffee-icon, .subscribe-icon, .subscribe-bell, .back-to-top svg { animation: none !important; transition: none; }
+  .coffee-icon i { animation: none; opacity: 0; }
+}

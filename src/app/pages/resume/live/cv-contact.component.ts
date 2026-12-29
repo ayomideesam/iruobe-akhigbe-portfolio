@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { ResumeDataService } from 'src/app/core/services/resume-data.service';
 import { contactFor, lagosNow } from './cv';
 
 /**
  * Makes a contact line on the CV do what it says. The phone asks before it calls and says what time it is in Lagos,
- * the email opens the visitor's own mail service, and the location opens on the map. Covers the line it sits in.
+ * the email opens the visitor's own mail service, and the location opens on the map. Covers the line it sits in, and a plain link
+ * that was there for want of it steps back.
  */
 @Component({
   selector: 'app-cv-contact',
@@ -33,12 +34,12 @@ import { contactFor, lagosNow } from './cv';
   `,
   styles: `
     .line { position: absolute; inset: -6px -6px -6px -8px; z-index: 3; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; font: inherit; transition: background-color .25s; }
-    .line:hover { background-color: color-mix(in srgb, var(--link-color) 11%, transparent); }
-    .line:focus-visible { outline: 3px solid var(--link-color); outline-offset: 1px; }
-    .line span { position: absolute; right: 54px; top: 3px; padding: 2px 8px; border-radius: 20px; background: var(--link-color); color: var(--left-bg); font: 700 10.5px/1.45 Outfit, Sora, sans-serif; opacity: 0; transform: translateX(10px); transition: opacity .2s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+    .line:hover { background-color: color-mix(in srgb, var(--link-color, var(--pr)) 11%, transparent); }
+    .line:focus-visible { outline: 3px solid var(--link-color, var(--pr)); outline-offset: 1px; }
+    .line span { position: absolute; right: var(--hint-right, 54px); top: 3px; padding: 2px 8px; border-radius: 20px; background: var(--link-color, var(--pr)); color: var(--left-bg, var(--bg)); font: 700 10.5px/1.45 Outfit, Sora, sans-serif; opacity: 0; transform: translateX(10px); transition: opacity .2s, transform .35s cubic-bezier(.3, 1.6, .5, 1); }
     .line:hover span, .line:focus-visible span { opacity: 1; transform: none; }
 
-    .card { position: fixed; inset: auto; margin: 0; width: 268px; max-width: calc(100vw - 24px); padding: 18px; border: 1px solid color-mix(in srgb, var(--link-color) 45%, transparent); border-radius: 18px; background: var(--left-bg); color: var(--text-primary); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); opacity: 0; transform: translateY(-8px) scale(.9); transform-origin: 80% 0; transition: opacity .2s, transform .4s cubic-bezier(.3, 1.5, .5, 1), overlay .2s allow-discrete, display .2s allow-discrete; }
+    .card { position: fixed; inset: auto; margin: 0; width: 268px; max-width: calc(100vw - 24px); padding: 18px; border: 1px solid color-mix(in srgb, var(--link-color, var(--pr)) 45%, transparent); border-radius: 18px; background: var(--left-bg, var(--bg)); color: var(--text-primary); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); opacity: 0; transform: translateY(-8px) scale(.9); transform-origin: 80% 0; transition: opacity .2s, transform .4s cubic-bezier(.3, 1.5, .5, 1), overlay .2s allow-discrete, display .2s allow-discrete; }
     .card:popover-open { opacity: 1; transform: none; }
     @starting-style { .card:popover-open { opacity: 0; transform: translateY(-8px) scale(.9); } }
     strong { display: block; font: 700 19px/1.25 Outfit, Sora, sans-serif; }
@@ -49,8 +50,8 @@ import { contactFor, lagosNow } from './cv';
     .clock i { font-style: normal; }
     .ways { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .ways > * { flex: 1 1 calc(50% - 8px); min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 6px 10px; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 12px; background: transparent; color: var(--text-primary); font: 600 13px/1.2 Sora, sans-serif; text-align: center; text-decoration: none; cursor: pointer; transition: background-color .2s, transform .2s; }
-    .ways > *:hover { background-color: color-mix(in srgb, var(--link-color) 16%, transparent); transform: translateY(-2px); }
-    .ways > *:focus-visible { outline: 3px solid var(--link-color); outline-offset: 2px; }
+    .ways > *:hover { background-color: color-mix(in srgb, var(--link-color, var(--pr)) 16%, transparent); transform: translateY(-2px); }
+    .ways > *:focus-visible { outline: 3px solid var(--link-color, var(--pr)); outline-offset: 2px; }
     .ways .main { flex-basis: 100%; border-color: transparent; background: #1d4ed8; color: #fff; font-size: 14.5px; }
     .ways .main:hover { background: #1e40af; }
     .ways .main.call { background: #15803d; }
@@ -59,7 +60,8 @@ import { contactFor, lagosNow } from './cv';
     @media (prefers-reduced-motion: reduce) { .card, .line, .line span, .ways > * { transition: none; } }
   `
 })
-export class CvContactComponent {
+export class CvContactComponent implements AfterViewInit {
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   /** `phone`, `email`, or anything else for the place on the map. */
   readonly kind = input('');
   private readonly data = inject(ResumeDataService).getContact();
@@ -71,6 +73,8 @@ export class CvContactComponent {
   protected readonly copied = signal(false);
   /** While Lagos sleeps the message comes first. */
   protected readonly ways = computed(() => { const ways = this.contact()?.ways ?? []; return this.kind() === 'phone' && !this.lagos().awake ? [...ways].reverse() : ways; });
+
+  ngAfterViewInit(): void { this.host.closest('.touch-item')?.querySelector('.touch-link')?.setAttribute('inert', ''); }
 
   protected open(): void {
     const card = this.card()?.nativeElement, line = this.line()?.nativeElement;
