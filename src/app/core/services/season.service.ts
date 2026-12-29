@@ -92,6 +92,7 @@ export class SeasonService {
   /** Requests from the page to the scene. Each bump is one request. */
   readonly plays = signal(0);
   readonly tunes = signal(0);
+  readonly horns = signal(0);
   readonly tunePlaying = signal(false);
 
   /** How the drifting letters and dots behave today. Set by the scene's lazy chunk. */

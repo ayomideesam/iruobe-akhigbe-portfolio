@@ -54,7 +54,7 @@ revalidate), so a new deploy is picked up straight away.
 
 ## Festive scene (`src/assets/season/`)
 
-These nine WebP files are WebGL textures, not page images, so they skip the pipeline: the scene needs one
+`hat-*.webp` and `danfo-*.webp` are small page images for the nav and footer. The other nine are WebGL textures, not page images, so they skip the pipeline: the scene needs one
 known size of each, with exact cell positions in `digits.webp` (0–9) and `bells.webp` (A K H I G B E R U O).
 They are requested only from 29 December to 4 January (Lagos), after the page is idle, and never with Data
 Saver on. After the season the folder can be deleted together with `src/app/season/`.

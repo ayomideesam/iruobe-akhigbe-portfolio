@@ -15,6 +15,7 @@ import { MediaPipe } from './pipes/media.pipe';
 import { ToolTipComponent } from './components/tooltips/tooltip.component';
 import { RainbowHoverDirective } from './directives/rainbow-hover.directive';
 import { PointerGlowDirective } from './directives/pointer-glow.directive';
+import { SeasonComponent } from '../season/season.component';
 
 @NgModule({
   declarations: [
@@ -31,7 +32,7 @@ import { PointerGlowDirective } from './directives/pointer-glow.directive';
     RainbowHoverDirective,
     PointerGlowDirective
   ],
-  imports: [CommonModule, RouterModule, ReactiveFormsModule],
+  imports: [CommonModule, RouterModule, ReactiveFormsModule, SeasonComponent],
   exports: [
     FooterComponent,
     HeaderComponent,

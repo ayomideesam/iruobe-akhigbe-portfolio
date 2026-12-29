@@ -1,7 +1,7 @@
 // Vitest setup (angular.json → test.options.setupFiles).
 //
-// Tests run in jsdom, which implements neither matchMedia nor IntersectionObserver. Pages read both
-// while initialising, so inert versions are installed here: no media query matches and nothing ever
+// Tests run in jsdom, which implements neither matchMedia, IntersectionObserver nor ResizeObserver. Pages
+// read them while initialising, so inert versions are installed here: no media query matches and nothing ever
 // intersects. A spec that depends on a particular device stubs matchMedia itself (see
 // pointer-glow.directive.spec.ts).
 //
@@ -41,4 +41,13 @@ if (typeof window.IntersectionObserver !== 'function') {
     writable: true,
     value: InertIntersectionObserver
   });
+}
+
+if (typeof window.ResizeObserver !== 'function') {
+  class InertResizeObserver implements ResizeObserver {
+    observe(): void { }
+    unobserve(): void { }
+    disconnect(): void { }
+  }
+  Object.defineProperty(window, 'ResizeObserver', { configurable: true, writable: true, value: InertResizeObserver });
 }

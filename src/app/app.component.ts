@@ -45,6 +45,8 @@ const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
 
       <app-footer></app-footer>
 
+      <app-season part="sparks" />
+
       <a href="https://wa.me/2347038772342" target="_blank" rel="noopener noreferrer"
          class="whatsapp-float" aria-label="Chat on WhatsApp">
         <svg width="26" height="26" viewBox="0 0 24 24">

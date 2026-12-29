@@ -20,6 +20,7 @@
 
 /* ─── Glass pill ─── */
 .nav-pill {
+    position: relative;
     width: 100%;
     max-width: 1240px;
     display: flex;
@@ -46,6 +47,7 @@
 }
 
 .brand-chip {
+    position: relative; /* anchors the festive hat */
     display: flex;
     align-items: center;
     justify-content: center;

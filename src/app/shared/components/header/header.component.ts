@@ -27,6 +27,7 @@ interface HdrTier {
       <a class="brand" routerLink="/" (click)="onLinkClick()">
         <span class="brand-chip">
           <img src="assets/icons/logo-mark-256.png" alt="Akhigbe Iruobe logo" width="28" height="28">
+          <app-season part="hat" />
         </span>
         <span class="brand-text">
           <span class="brand-name">Akhigbe Iruobe</span>
@@ -79,6 +80,7 @@ interface HdrTier {
           </button>
         </div>
       }
+      <app-season part="lights" />
     </nav>
 
     <!-- Full-screen mobile menu -->

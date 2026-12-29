@@ -30,7 +30,10 @@
   margin: clamp(52px, 8vw, 104px) auto 0;
   padding: 0 24px 26px;
 }
+/* Festive days: room for the danfo that drives along the top of the panel. */
+:host-context(.festive-season) .footer { margin-top: clamp(132px, 14vw, 176px); }
 .footer-panel {
+  position: relative;
   border-radius: 28px 28px 0 0;
   border: 1px solid var(--gbrd);
   border-bottom: none;

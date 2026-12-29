@@ -101,6 +101,7 @@ export class SeasonStageComponent implements AfterViewInit {
       this.season.fieldMood.set(this.field);
     });
     effect(() => { this.chimes.muted = this.season.muted(); });
+    this.onRequest(this.season.horns, () => this.chimes.horn());
     this.onRequest(this.season.plays, () => this.play());
     this.onRequest(this.season.tunes, () => this.tuneTimers.length ? this.stopTune() : this.playTune());
   }
