@@ -1,11 +1,12 @@
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
+import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture } from './gl';
 import { Hour, LIT, Plate, hourAt, swell } from './hours';
 import * as S from './shaders';
 
 /** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
 export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug' | 'none';
-type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'flag' | 'bells' | 'garland';
+type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'flag' | 'canoe' | 'bells' | 'garland';
 type RGB = readonly [number, number, number];
 
 /** All lengths are CSS pixels inside the canvas. */
@@ -133,6 +134,8 @@ export class Stage {
   private readonly ptr = { x: -1e4, y: -1e4, px: -1e4, on: false, cam: 0, trail: 0 };
   private readonly knock = [{ a: 0, v: 0 }, { a: 0, v: 0 }];
   private quality = 0; private slow = 0;
+  /** When the canoe first set out. */
+  private setOut = -1;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly base_: string, private readonly still: boolean) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'high-performance' });
@@ -194,6 +197,12 @@ export class Stage {
   /** Downloads whatever the current date and theme need. Rejects if a file is missing. */
   async ready(): Promise<void> {
     await Promise.all([this.compiled, ...this.needs().map(a => this.fetchArt(a))]);
+  }
+
+  /** What can come later: the scene is whole without it. */
+  async extras(): Promise<void> {
+    if (this.L?.slot) await this.fetchArt('canoe');
+    if (this.setOut < 0) this.setOut = this.time + DELAY;
   }
 
   pointer(x: number, y: number, on: boolean): void {
@@ -446,6 +455,33 @@ export class Stage {
     }).map(b => ({ ...b, x: b.x - this.ptr.cam * 22 * (b.line - this.horizon) / Math.max(1, this.raftBase - this.horizon) }));
   }
 
+  /** Where the canoe floats: the middle of its hull, its waterline and its length. */
+  private canoe(): { x: number; line: number; hull: number } | null {
+    const L = this.L, show = this.painting();
+    if (!L?.slot || !show || !this.art.has('canoe') || this.setOut < 0) return null;
+    const near = this.raftBase - 2, depth = near - this.horizon, [x0, , k] = this.frameOf(L, show.a);
+    const at = { w: L.w, horizon: this.horizon, near, buoy: this.beside ? Math.min(230, Math.max(120, L.w * .125)) : Math.min(170, Math.max(104, L.w * .29)),
+      behind: [...this.buoys().map(b => b.line), ...(this.bare ? [] : [this.base - 2])], bridge: x0 + show.a.w * k * .86 };
+    // Standing still, it rests in the open water beside the words.
+    const c = this.still ? canoeAt((L.w * (this.beside ? .6 : .72) + canoeLength(at.buoy) * .75) / canoePace(L.w), at) : canoeAt(this.time - this.setOut, at);
+    return c && { ...c, x: c.x - this.ptr.cam * 22 * (c.line - this.horizon) / Math.max(1, depth) };
+  }
+
+  private drawCanoe(L: StageLayout, mirror: boolean, night: number): void {
+    const c = this.canoe(), pic = this.art.get('canoe'), { tint } = this.hour;
+    if (!c || !pic) return;
+    const { w, h, gap, columns, middle, draught: sink, lamp } = CANOE, unit = c.hull / CANOE.hull, n = this.still ? 0 : Math.floor((this.time - this.setOut) * CANOE.rate) % CANOE.frames;
+    const u = (n % columns) * (w + gap * 2) + gap, v = Math.floor(n / columns) * (h + gap * 2) + gap, tall = h * unit, left = -middle * unit;
+    const wave = this.still ? { lift: 0, tilt: 0 } : swell(c.x + 40, this.time), tilt = wave.tilt * .7;
+    const p = this.sprite(L, mirror ? 1 : 0, c.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', tint.map(t => t * mix(1, .74, night)) as [number, number, number]).f('uSink', sink)
+      .v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', c.x, c.line + tall * sink + wave.lift * unit * .8);
+    // The lantern is lit after dark. A flame is never quite steady.
+    const flicker = this.still ? 1 : .9 + .07 * Math.sin(this.time * 9.1) + .05 * Math.sin(this.time * 23.7);
+    p.v4('uLamp', [lamp[0], lamp[1], w / h, night * flicker]);
+    this.quad(p, [left, -tall, left + w * unit, 0], [u / pic.w, v / pic.h, (u + w) / pic.w, (v + h) / pic.h]);
+    p.f('uSink', 0).v4('uLamp', [0, 0, 0, 0]);
+  }
+
   private sail(L: StageLayout, dt: number): void {
     const { raft } = this, w = this.raftW;
     if (this.mood.danfo === 'none') return;
@@ -613,6 +649,8 @@ export class Stage {
       .v4('uMoonAt', [moonX - this.ptr.cam * 4, mix(this.horizon - size * .4, high, climb), size, face && moon !== null ? Math.min(1, climb * 5) : 0])
       .v3('uFloat[0]', [dock.x, dock.line, dock.w / 2]).v3('uFloat[1]', raft ? [raft.x, this.raftBase - 3, raft.w / 2] : [0, 0, 0]);
     const buoys = this.buoys();
+    const canoe = this.canoe();
+    this.p.lagoon.v3('uFloat[4]', canoe ? [canoe.x, canoe.line, canoe.hull * .46] : [0, 0, 0]);
     for (let i = 0; i < 2; i++) this.p.lagoon.v3(`uFloat[${i + 2}]`, buoys[i] ? [buoys[i].x, buoys[i].line, buoys[i].h * BUOY_SHAPE * .5] : [0, 0, 0]);
     [a.texture, b.texture, mirror.texture, skyline?.texture ?? a.texture, (face ?? a).texture].forEach((tex, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); });
     gl.activeTexture(gl.TEXTURE0);
@@ -636,6 +674,7 @@ export class Stage {
     }
     gl.bindVertexArray(this.empty);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.drawCanoe(L, mirror, night);
     const buoys = this.buoys();
     this.drawBuoys(L, mirror, night, buoys, b => b.line < this.raftBase);
     this.centrepiece(L, mirror, night);

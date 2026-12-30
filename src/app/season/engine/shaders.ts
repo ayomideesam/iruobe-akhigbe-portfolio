@@ -26,7 +26,7 @@ export const LAGOON_FS = NOISE + `
 in vec2 vUv; out vec4 o;
 uniform sampler2D uTex,uTex2,uRefl,uMask,uMoon; uniform vec2 uRes,uPic; uniform vec4 uMap; // offset x, offset y, scale, horizon (px)
 uniform float uTime,uMix,uNight,uLamps,uDrift,uStir,uFine; uniform vec4 uSun,uMoonAt; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
-uniform vec3 uFloat[4]; // things afloat: x, waterline, half width (px)
+uniform vec3 uFloat[5]; // things afloat: x, waterline, half width (px). The last one is under way, to the right
 const float FAR=7., SHORE=.6268;
 /** The rocks under the palms reach further down than the far shore does. */
 float rocks(float x){ return x>0.?max(min(.0172-.07*x,(.150-x)*.35),0.):0.; }
@@ -34,13 +34,13 @@ float rocks(float x){ return x>0.?max(min(.0172-.07*x,(.150-x)*.35),0.):0.; }
 vec3 art(vec2 uv,float lod){
   vec3 a=textureLod(uTex,uv,lod).rgb; if(uMix<=0.) return a;
   vec3 b=textureLod(uTex2,uv,lod).rgb; if(uLamps<.5) return mix(a,b,uMix);
-  vec3 near=textureLod(uTex2,uv,lod+4.).rgb; float lamp=smoothstep(.07,.26,max(b.r,b.g)-max(near.r,near.g));
+  vec3 near=textureLod(uTex2,uv,lod+4.).rgb; float lamp=smoothstep(.035,.17,max(b.r,b.g)-max(near.r,near.g));
   // Windows first, floor by floor. The bridge and its cables follow from the tower outwards.
   vec2 cell=floor(uv*uPic/vec2(15.,11.)); float turn=uv.x>.795?.62+.38*min(abs(uv.x-.9)*8.,1.):h1(cell)*.75;
   float on=smoothstep(turn-.03,turn+.03,(uMix-.12)/.8);
-  return mix(mix(a,b,uMix),mix(a*(1.-.72*uMix),max(b,a),on),lamp);
+  return mix(mix(a,b,uMix),mix(mix(a,min(near*.9,max(a,near*.55)),uMix),max(b,a*(1.-uMix)),on),lamp); // until it is lit, a lamp looks like the wall behind it
 }
-vec3 view(vec2 px,float lod){ vec2 uv=(px-uMap.xy)/uMap.z/uPic;
+vec3 view(vec2 px,float lod){ vec2 uv=(px-uMap.xy)/uMap.z/uPic; float disc=1.-step(1.,lod); // moving water, which looks through a softer copy, breaks the moon up: its path is drawn there
   float up=max(-uv.y,0.); // above the painting its top edge goes on, without its stars
   if(uv.x<.115&&uv.y>.36) uv.x+=sin(uTime*1.15+uv.x*70.)*.0011*smoothstep(.6,.4,uv.y); // wind in the palms
   uv=vec2(uv.x,clamp(uv.y,.002,SHORE+rocks(uv.x))); lod=max(lod,up>0.?min(up*60.,6.):0.);
@@ -56,7 +56,7 @@ vec3 view(vec2 px,float lod){ vec2 uv=(px-uMap.xy)/uMap.z/uPic;
   if(uSun.w>0.){ float d=distance(px,uSun.xy)/uSun.z;
     c+=uSunCol*uSun.w*(smoothstep(1.06,.94,d)*2.4*open+(.75*exp(-d*.75)+.2/(1.+d*d*.09))*(.3+.7*open)); }
   if(uMoonAt.w>0.){ vec2 q=(px-uMoonAt.xy)/uMoonAt.z; float d=length(q); vec4 m=texture(uMoon,q*.5+.5)*step(max(abs(q.x),abs(q.y)),1.);
-    c=mix(c,m.rgb/max(m.a,.01)*1.25,m.a*open*uMoonAt.w)+vec3(.42,.52,.72)*uMoonAt.w*open*(.34*exp(-d*.9)+.10/(1.+d*d*.12)); }
+    c=mix(c,m.rgb/max(m.a,.01)*1.25,m.a*open*uMoonAt.w*disc)+vec3(.42,.52,.72)*uMoonAt.w*open*(.34*exp(-d*.9)+.10/(1.+d*d*.12)); }
   return c; }
 /** The slope of the water at a place on it: x along the shore, y towards the viewer. \`fine\` is how much of a wave fits in one pixel. */
 vec3 slope(vec2 p,float fine){
@@ -77,9 +77,13 @@ void main(){
   } else {
     float deep=max(uRes.y-uMap.w,1.), f=FAR*deep, z=f/(below+1.5); vec2 p=vec2((px.x-uRes.x*.5)/f*z,z);
     vec3 w=slope(p,z*z/f); vec2 s=w.xy*uStir; float shade=0.;
-    for(int i=0;i<4;i++) if(uFloat[i].z>0.){ // rings and a shadow round whatever floats
+    for(int i=0;i<5;i++) if(uFloat[i].z>0.){ // rings and a shadow round whatever floats
       vec2 q=(px-uFloat[i].xy)*vec2(1.,3.4)/uFloat[i].z; float d=length(q);
-      s+=q/max(d,.01)*sin(d*21.-uTime*3.1)*.05*exp(-max(d-.9,0.)*2.6)*smoothstep(.5,.95,d); shade=max(shade,exp(-max(d-.72,0.)*5.));
+      s+=q/max(d,.01)*sin(d*21.-uTime*3.1)*(i==4?.012:.05)*exp(-max(d-.9,0.)*2.6)*smoothstep(.5,.95,d); shade=max(shade,exp(-max(d-.72,0.)*5.));
+    }
+    if(uFloat[4].z>0.){ // its wake: two arms that open and fade behind it
+      vec2 q=(px-uFloat[4].xy)*vec2(1.,3.4)/uFloat[4].z; float back=-q.x-.55, arm=(abs(q.y)-.1-back*.3)*4.2;
+      if(back>0.) s.y+=.06*exp(-arm*arm)*exp(-back*.62)*min(back*3.,1.)*sin(back*15.-abs(q.y)*9.+uTime*3.4);
     }
     float tilt=below/f, face=clamp(tilt+s.y*1.15+.02,0.,1.), mirror=.03+.97*pow(1.-face,4.6);
     // The mirror image of the shore, pulled into long broken streaks by the waves.
@@ -94,6 +98,8 @@ void main(){
     float road=max(uSun.w*exp(-abs(px.x-uSun.x)/(uSun.z*1.6+below*.5)),uMoonAt.w*.55*exp(-abs(px.x-uMoonAt.x)/(uMoonAt.z*.9+below*.22)));
     float spark=smoothstep(.13,.3,s.y+(vn(p*vec2(38.,90.)+uTime*1.3)-.5)*.34)*(1.-smoothstep(.25,.9,w.z));
     c+=mix(vec3(.8,.88,1.),uSunCol,step(.01,uSun.w))*spark*(road*.95+.10*(1.-uNight));
+    if(uMoonAt.w>0.){ float path=exp(-abs(px.x-uMoonAt.x+s.x*40.)/(uMoonAt.z*.42+below*.2)), glint=mix(smoothstep(-.01,.15,s.y+(vn(p*vec2(9.,30.)+uTime*.8)-.5)*.16),.42,smoothstep(.25,.95,w.z));
+      c+=vec3(.80,.87,1.)*uMoonAt.w*path*glint*.42*exp(-below/(deep*.55)); }
     vec4 still=vec4(0.); float streak=min(below*.16+6.,30.); // whatever floats, seen in the water
     for(int i=0;i<5;i++){ float k=(float(i)-2.)/2.; vec2 q=px+vec2(s.x*(below*1.5+18.),s.y*reach*.42+k*streak*.45); still+=texture(uRefl,vec2(q.x/uRes.x,1.-q.y/uRes.y)); }
     still*=.2; float fade=exp(-below/(uRes.y*.36))*mix(.62,.95,uNight);
@@ -110,7 +116,7 @@ void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vQ=q; vUv=mix(uUv.xy,uUv
   vec2 l=mix(uBox.xy,uBox.zw,q); l.x+=uLean*l.y*l.y; gl_Position=place(uT+mat2(uA.xy,uA.zw)*l); }`;
 
 export const SPRITE_FS = NOISE + `
-in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uRound,uCloth; uniform vec3 uGrade;
+in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uRound,uCloth; uniform vec3 uGrade; uniform vec4 uLamp; // a flame on board: place in the picture, width of the picture for one unit of height, strength
 void main(){
   vec2 uv=vUv; float fold=0.;
   if(uCloth>0.){ // a flag: held at the pole, freer the further from it (uSheen: how far its own wind has blown, uWave: how short its folds are)
@@ -119,7 +125,13 @@ void main(){
   }
   vec4 t=texture(uTex,uv);
   float line=1.-uSink-uRound*(1.-sqrt(max(1.-pow(vQ.x*2.-1.,2.),0.)))+(1.-uRound*10.)*(sin(vQ.x*19.+uTime*1.9)+.6*sin(vQ.x*41.-uTime*2.7))*.011*step(.001,uSink), wet=smoothstep(line+.016,line-.008,vQ.y); // the part under water
-  t*=wet; if(t.a<.004) discard;
+  t*=wet; vec3 halo=vec3(0.), near=vec3(0.);
+  if(uLamp.w>0.){
+    vec2 g=(vQ-uLamp.xy)*vec2(uLamp.z,1.); float d=length(g);
+    halo=uLamp.w*(vec3(1.5,1.05,.5)*exp(-dot(g*vec2(1.25,1.),g*vec2(1.25,1.))*900.)+vec3(1.,.5,.16)*(.34*exp(-d*13.)+.05*exp(-d*4.5)))*smoothstep(.62,.3,d);
+    near=vec3(1.15,.62,.25)*uLamp.w*exp(-d*2.7); // its light on whoever sits close by
+  }
+  if(t.a<.004){ if(halo.r<.003) discard; o=vec4(halo,0.); return; }
   vec3 c=t.rgb/t.a*(1.+.34*fold);
   if(uKind>.5){ // bells
     if(uBlue>0.){ float red=smoothstep(.12,.3,c.r-max(c.g,c.b)*1.45); c=mix(c,vec3(c.g*.7+c.r*.05,c.r*.34+c.g*.4,c.r*1.02+.02),red*uBlue); }
@@ -136,7 +148,7 @@ void main(){
     c+=c*uFlash;
   }
   if(uSink>0.) c*=1.-.45*smoothstep(line-.2,line,vQ.y);
-  o=vec4(c*uGrade,1.)*t.a*uAlpha;
+  o=vec4(c*(uGrade+near),1.)*t.a*uAlpha+vec4(halo,0.);
 }`;
 
 /** Steam from the mug: noise carried upwards, thinning as it rises. */

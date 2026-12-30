@@ -170,6 +170,7 @@ export class SeasonStageComponent implements AfterViewInit {
       this.draw();
       if (midnight) { stage.fireworks(18); this.playTune(); }
       else if (home && day === '2027-01-01') stage.fireworks(5);
+      return stage.extras().then(() => { if (stage === this.stage) this.draw(); });
     }).catch(() => undefined); // A missing file leaves the everyday hero in place.
   }
 

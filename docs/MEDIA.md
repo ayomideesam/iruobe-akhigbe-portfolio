@@ -82,6 +82,8 @@ off, on the same canvas; `float.webp` is the raft under the centrepiece. The wat
 
 `buoy.webp` is a generated harbour buoy with a blank banner; the NDC logo and "Vote Peter Obi" are wrapped on afterwards. `flag.webp` is the same logo on a flag with its pole, for the bridge. The logo was redrawn from the party's published artwork, supplied by Akhigbe; there is no portrait. `voter-hand.webp` (generated) and `thumbprint.webp` (drawn by a script, nobody's real print) belong to the election card those buoys and flags open. `LAST_CAMPAIGN_DAY` in `season/engine/buoys.ts` takes all of it away after 14 January 2027, when campaigning ends.
 
+`canoe.webp` (244 kB) is one stroke of a generated film (Seedance v2.5 from a generated still, nobody's likeness), cut from its green background: 60 pictures in rows of nine. Its measurements, its route and its pace are in `season/engine/canoe.ts`. It is fetched after the hero is on screen, so nothing waits for it.
+
 ## Footer objects (`src/assets/icons/`)
 
 `coffee-cup`, `gold-bell` and `ladybird` (the bug the "0" chases away) stay all year.
