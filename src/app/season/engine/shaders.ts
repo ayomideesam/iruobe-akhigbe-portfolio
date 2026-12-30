@@ -26,7 +26,7 @@ export const LAGOON_FS = NOISE + `
 in vec2 vUv; out vec4 o;
 uniform sampler2D uTex,uTex2,uRefl,uMask,uMoon; uniform vec2 uRes,uPic; uniform vec4 uMap; // offset x, offset y, scale, horizon (px)
 uniform float uTime,uMix,uNight,uLamps,uDrift,uStir,uFine; uniform vec4 uSun,uMoonAt; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
-uniform vec3 uFloat[5]; // things afloat: x, waterline, half width (px). The last one is under way, to the right
+uniform vec3 uFloat[5]; uniform vec4 uRing[8]; // things afloat: x, waterline, half width (px). The last one is under way, to the right
 const float FAR=7., SHORE=.6268;
 /** The rocks under the palms reach further down than the far shore does. */
 float rocks(float x){ return x>0.?max(min(.0172-.07*x,(.150-x)*.35),0.):0.; }
@@ -81,6 +81,10 @@ void main(){
       vec2 q=(px-uFloat[i].xy)*vec2(1.,3.4)/uFloat[i].z; float d=length(q);
       s+=q/max(d,.01)*sin(d*21.-uTime*3.1)*(i==4?.012:.05)*exp(-max(d-.9,0.)*2.6)*smoothstep(.5,.95,d); shade=max(shade,exp(-max(d-.72,0.)*5.));
     }
+    for(int i=0;i<8;i++){ // rings from a splash or a touch: x, y, radius, strength
+      vec4 r=uRing[i]; if(r.w<=0.) continue; vec2 q=(px-r.xy)*vec2(1.,3.4); float d=length(q), len=2.6+r.z*.13, e=(d-r.z)/len;
+      if(abs(e)<3.4) s+=q/max(d,.5)*sin(e*2.6)*exp(-e*e*.42)*r.w;
+    }
     if(uFloat[4].z>0.){ // its wake: two arms that open and fade behind it
       vec2 q=(px-uFloat[4].xy)*vec2(1.,3.4)/uFloat[4].z; float back=-q.x-.55, arm=(abs(q.y)-.1-back*.3)*4.2;
       if(back>0.) s.y+=.06*exp(-arm*arm)*exp(-back*.62)*min(back*3.,1.)*sin(back*15.-abs(q.y)*9.+uTime*3.4);
@@ -111,12 +115,12 @@ void main(){
 }`;
 
 export const SPRITE_VS = PLACE + `
-uniform vec4 uA; uniform vec2 uT; uniform vec4 uBox,uUv; uniform float uLean; out vec2 vUv; out vec2 vQ;
+uniform vec4 uA; uniform vec2 uT; uniform vec4 uBox,uUv; uniform float uLean; out vec2 vUv; out vec2 vQ; out float vHigh;
 void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vQ=q; vUv=mix(uUv.xy,uUv.zw,q);
-  vec2 l=mix(uBox.xy,uBox.zw,q); l.x+=uLean*l.y*l.y; gl_Position=place(uT+mat2(uA.xy,uA.zw)*l); }`;
+  vec2 l=mix(uBox.xy,uBox.zw,q); l.x+=uLean*l.y*l.y; l=uT+mat2(uA.xy,uA.zw)*l; vHigh=l.y; gl_Position=place(l); }`;
 
 export const SPRITE_FS = NOISE + `
-in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uRound,uCloth; uniform vec3 uGrade; uniform vec4 uLamp; // a flame on board: place in the picture, width of the picture for one unit of height, strength
+in vec2 vUv; in vec2 vQ; in float vHigh; out vec4 o; uniform sampler2D uTex; uniform float uCut; /* the surface, for what leaps through it at an angle */ uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uRound,uCloth; uniform vec3 uGrade; uniform vec4 uLamp; // a flame on board: place in the picture, width of the picture for one unit of height, strength
 void main(){
   vec2 uv=vUv; float fold=0.;
   if(uCloth>0.){ // a flag: held at the pole, freer the further from it (uSheen: how far its own wind has blown, uWave: how short its folds are)
@@ -125,6 +129,7 @@ void main(){
   }
   vec4 t=texture(uTex,uv);
   float line=1.-uSink-uRound*(1.-sqrt(max(1.-pow(vQ.x*2.-1.,2.),0.)))+(1.-uRound*10.)*(sin(vQ.x*19.+uTime*1.9)+.6*sin(vQ.x*41.-uTime*2.7))*.011*step(.001,uSink), wet=smoothstep(line+.016,line-.008,vQ.y); // the part under water
+  if(uCut>0.) wet*=smoothstep(uCut+.7,uCut-.7,vHigh);
   t*=wet; vec3 halo=vec3(0.), near=vec3(0.);
   if(uLamp.w>0.){
     vec2 g=(vQ-uLamp.xy)*vec2(uLamp.z,1.); float d=length(g);

@@ -202,6 +202,9 @@ export class SeasonStageComponent implements AfterViewInit {
       const slot = local(hero.slot), text = local(poster ? hero.head : hero.text), end = local(poster ? hero.foot : hero.section);
       layout.h = Math.ceil(end.y + end.h + (poster ? 44 : 60));
       layout.slot = slot;
+      const caption = document.querySelector('app-season-caption');
+      layout.covers = () => [hero.text, hero.foot, ...Array.from(document.querySelectorAll('.whatsapp-float')), ...(caption ? [caption, ...Array.from(caption.children)] : [])].map(local).filter(b => b.w > 0 && b.h > 0)
+        .concat({ x: 0, y: (innerHeight - shell.getBoundingClientRect().top) / z, w: layout.w, h: 1e5 }); // and nothing below the fold
       layout.text = { left: text.x, right: text.x + text.w, top: text.y, bottom: text.y + text.h };
     }
     this.box = { w: layout.w, h: layout.h };

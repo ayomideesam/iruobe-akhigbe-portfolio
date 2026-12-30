@@ -1,4 +1,5 @@
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
+import { Area, CLOSEST, Leap, MULLET, leapAt, mulletAt, openRun, surface, wait } from './mullet';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture } from './gl';
 import { Hour, LIT, Plate, hourAt, swell } from './hours';
@@ -6,7 +7,7 @@ import * as S from './shaders';
 
 /** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
 export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug' | 'none';
-type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'flag' | 'canoe' | 'bells' | 'garland';
+type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'flag' | 'canoe' | 'mullet' | 'bells' | 'garland';
 type RGB = readonly [number, number, number];
 
 /** All lengths are CSS pixels inside the canvas. */
@@ -22,6 +23,8 @@ export interface StageLayout {
   slot: { x: number; y: number; w: number; h: number } | null;
   /** The text the scene must stay quiet behind. */
   text: { left: number; right: number; top: number; bottom: number } | null;
+  /** Words and buttons over the water, looked up when a fish needs to know. */
+  covers?: () => Area[];
   page: RGB;
 }
 
@@ -77,12 +80,14 @@ const ANGULAR: RGB = [1, .05, .2];
 
 interface Bell { cell: number; x: number; len: number; size: number; a: number; v: number; twist: number; tv: number; flash: number; rang: number }
 interface Glyph { ch: string; was: string; at: number }
-interface Bead { x: number; y: number; vx: number; vy: number; r: number; c: RGB; floor: number }
+interface Bead { x: number; y: number; vx: number; vy: number; r: number; c: RGB; floor: number; /** Its own gravity, for water. */ g?: number }
 interface Ring { x: number; y: number; at: number; size: number }
 interface Burst { x: number; y: number; at: number; size: number; c: RGB; shield: boolean; rise: number }
 interface Cell { ch: string; x: number; y: number; h: number; id: number }
 
 const MAX_BEADS = 360;
+/** Rings larger than this move the water itself; the small ones are only drawn on it. */
+const DEEP_RING = .5;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => { const t = Math.max(0, Math.min(1, k)); return 1 - (1 - t) ** 3; };
 /** Grows past 1 and settles. */
@@ -136,6 +141,9 @@ export class Stage {
   private quality = 0; private slow = 0;
   /** When the canoe first set out. */
   private setOut = -1;
+  private leaps: Leap[] = [];
+  private nextRun = -1;
+  private taps = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly base_: string, private readonly still: boolean) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'high-performance' });
@@ -203,6 +211,7 @@ export class Stage {
   async extras(): Promise<void> {
     if (this.L?.slot) await this.fetchArt('canoe');
     if (this.setOut < 0) this.setOut = this.time + DELAY;
+    if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) this.nextRun = this.time + 4; }
   }
 
   pointer(x: number, y: number, on: boolean): void {
@@ -280,6 +289,11 @@ export class Stage {
     if (!this.L?.slot || y < this.horizon + 10) return false;
     const near = Math.min(1.5, .35 + (y - this.horizon) / 150);
     this.ripple(x, y, near); setTimeout(() => this.ripple(x, y, near * .6), 190);
+    // The first touch always startles a fish, later ones now and then.
+    if (this.art.has('mullet') && !this.leaps.length && !this.still && (this.taps++ === 0 || Math.random() < .34)) {
+      const line = Math.max(y, mix(this.horizon, this.raftBase, .5));
+      this.leaps.push(leapAt(this.time + .45, x, line, Math.min(CLOSEST, this.metre(line)), (this.L as StageLayout).w, Math.random));
+    }
     return true;
   }
 
@@ -428,11 +442,12 @@ export class Stage {
       raft.hopV += (-260 * raft.hop - 9 * raft.hopV) * dt; raft.hop += raft.hopV * dt;
       for (const k of this.knock) { k.v += (-22 * k.a - 1.5 * k.v) * dt; k.a += k.v * dt; }
       if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
-      for (const b of this.beads) { b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.floor && b.vy > 0) this.ripple(b.x, b.floor, .25 + b.r * .03); }
+      if (L.slot) this.swim(L, dt);
+      for (const b of this.beads) { b.vy += (b.g ?? 900) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.floor && b.vy > 0 && (!b.g || Math.random() < .12)) this.ripple(b.x, b.floor, .25 + b.r * .03); }
       this.beads = this.beads.filter(b => b.y <= b.floor || b.vy <= 0);
     } else if (this.mood.danfo !== 'none') raft.x = this.berth(L);
     this.flash *= Math.exp(-dt * 2.4);
-    this.rings = this.rings.filter(r => this.time - r.at < 1.8);
+    this.rings = this.rings.filter(r => this.time - r.at < (r.size > DEEP_RING ? 2.8 : 1.8));
     this.bursts = this.bursts.filter(b => this.time - b.at < b.rise + 2.8);
   }
 
@@ -480,6 +495,67 @@ export class Stage {
     p.v4('uLamp', [lamp[0], lamp[1], w / h, night * flicker]);
     this.quad(p, [left, -tall, left + w * unit, 0], [u / pic.w, v / pic.h, (u + w) / pic.w, (v + h) / pic.h]);
     p.f('uSink', 0).v4('uLamp', [0, 0, 0, 0]);
+  }
+
+  // ─── Fish ───
+
+  /** Pixels in a metre at a waterline. The canoe, 5.6 m long, gives the scale. */
+  private metre(line: number): number {
+    const buoy = this.beside ? Math.min(230, Math.max(120, (this.L?.w ?? 0) * .125)) : Math.min(170, Math.max(104, (this.L?.w ?? 0) * .29));
+    return canoeLength(buoy) / 5.6 * 4 * (line - this.horizon) / Math.max(1, this.raftBase - this.horizon);
+  }
+
+  private swim(L: StageLayout, dt: number): void {
+    if (this.nextRun > 0 && this.time > this.nextRun) {
+      this.nextRun = this.time + wait(this.hour.lamps, Math.random);
+      if (!this.leaps.length) {
+        const s = L.slot as NonNullable<StageLayout['slot']>, d = this.dock(L), bus = this.danfo(), covers = L.covers?.() ?? [], taken: Area[] = [...covers];
+        if (d.w) taken.push({ x: d.x - d.w / 2, y: s.y, w: d.w, h: d.line + 6 - s.y, behind: this.raftBase });
+        if (bus) taken.push({ x: bus.x - bus.w / 2, y: bus.y, w: bus.w, h: this.raftBase + 8 - bus.y, behind: this.raftBase + 4 });
+        for (const b of this.buoys()) taken.push({ x: b.x - b.h * BUOY_SHAPE / 2, y: b.line - b.h, w: b.h * BUOY_SHAPE, h: b.h + 6 });
+        this.leaps = openRun(this.time, { w: L.w, horizon: this.horizon, near: this.raftBase, bottom: L.h - 70, metre: this.metre(this.raftBase), taken }, Math.random) ?? [];
+        if (!this.leaps.length) this.nextRun = this.time + 2; // the bus may have moved on by then
+      }
+    }
+    for (const leap of this.leaps) {
+      const [out, back] = surface(leap), t = this.time - leap.at, now = mulletAt(t, leap), then = t - dt;
+      if (!now) continue;
+      if (then < out && t >= out) this.spray(now.x, leap, 13, 1.5);
+      if (then < back && t >= back) this.spray(now.x, leap, 30, 2.3);
+      if (t > out && t < back * .6 && Math.random() < dt * 34) this.drop(now.x - leap.way * leap.metre * .2, now.y, leap, leap.way * leap.along * .5, 0); // water running off its tail
+    }
+    this.leaps = this.leaps.filter(l => this.time < l.at + 2);
+  }
+
+  private drop(x: number, y: number, leap: Leap, vx: number, vy: number): void {
+    if (this.beads.length >= MAX_BEADS) return;
+    const m = leap.metre, light = mix(1, .42, this.hour.lamps);
+    this.beads.push({ x, y, vx: vx * m, vy: -vy * m, r: Math.max(.55, m * (.006 + .013 * Math.random() ** 2)), c: [.82 * light, .92 * light, light], floor: leap.line + (Math.random() - .3) * m * .12, g: 9.8 * m });
+  }
+
+  /** The surface breaks: drops go up and out, most of them the way the fish is going, and rings follow. */
+  private spray(x: number, leap: Leap, drops: number, speed: number): void {
+    for (let i = 0; i < drops; i++) {
+      const side = Math.random() * 2 - 1;
+      this.drop(x + side * leap.metre * .13, leap.line, leap, side * .8 + leap.way * .35, speed * (.35 + .65 * Math.random()) * (1 - .45 * Math.abs(side)));
+    }
+    const size = Math.max(.8, leap.metre / 60 * speed / 2.3);
+    this.ripple(x, leap.line, size); setTimeout(() => this.ripple(x, leap.line, size * .65), 210);
+  }
+
+  private drawFish(L: StageLayout, mirror: boolean, night: number, front: boolean): void {
+    const pic = this.art.get('mullet'), { tint } = this.hour, { w, h, columns, body, metres } = MULLET;
+    if (!pic) return;
+    for (const leap of this.leaps) {
+      const f = mulletAt(this.time - leap.at, leap);
+      if (!f || leap.line >= this.raftBase !== front) continue;
+      const unit = metres * leap.metre / body, u = f.pose % columns * w, v = Math.floor(f.pose / columns) * h, cos = Math.cos(f.angle), sin = Math.sin(f.angle);
+      const p = this.sprite(L, mirror ? 1 : 0, leap.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).f('uCut', leap.line)
+        .v3('uGrade', tint.map(c => c * mix(1.12, .62, night)) as [number, number, number]).v4('uA', [cos, sin, -sin, cos]).v2('uT', f.x, f.y);
+      const [a, b] = leap.way > 0 ? [u, u + w] : [u + w, u];
+      this.quad(p, [-w / 2 * unit, -h / 2 * unit, w / 2 * unit, h / 2 * unit], [a / pic.w, v / pic.h, b / pic.w, (v + h) / pic.h]);
+      p.f('uCut', 0);
+    }
   }
 
   private sail(L: StageLayout, dt: number): void {
@@ -652,6 +728,11 @@ export class Stage {
     const canoe = this.canoe();
     this.p.lagoon.v3('uFloat[4]', canoe ? [canoe.x, canoe.line, canoe.hull * .46] : [0, 0, 0]);
     for (let i = 0; i < 2; i++) this.p.lagoon.v3(`uFloat[${i + 2}]`, buoys[i] ? [buoys[i].x, buoys[i].line, buoys[i].h * BUOY_SHAPE * .5] : [0, 0, 0]);
+    const deep = this.rings.filter(r => r.size > DEEP_RING).slice(-8);
+    for (let i = 0; i < 8; i++) {
+      const r = deep[i], k = r ? (this.time - r.at) / 2.8 : 0;
+      this.p.lagoon.v4(`uRing[${i}]`, r ? [r.x, r.y, (4 + 84 * k ** .8) * r.size * (1 + (r.y - this.horizon) / 160), .3 * (1 - k) ** 1.6 * Math.min(1, k * 14)] : [0, 0, 0, 0]);
+    }
     [a.texture, b.texture, mirror.texture, skyline?.texture ?? a.texture, (face ?? a).texture].forEach((tex, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); });
     gl.activeTexture(gl.TEXTURE0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -677,10 +758,12 @@ export class Stage {
     this.drawCanoe(L, mirror, night);
     const buoys = this.buoys();
     this.drawBuoys(L, mirror, night, buoys, b => b.line < this.raftBase);
+    this.drawFish(L, mirror, night, false);
     this.centrepiece(L, mirror, night);
     if (!mirror) this.drawRings(L, night);
     this.drawRaft(L, mirror);
     this.drawBuoys(L, mirror, night, buoys, b => b.line >= this.raftBase);
+    this.drawFish(L, mirror, night, true);
     this.drawBeads(L, mirror, px);
   }
 
@@ -832,7 +915,7 @@ export class Stage {
     const p = this.p.ring.use().v2('uRes', L.w, L.h).f('uMirror', 0).f('uLine', 0).f('uLean', 0).v4('uA', [1, 0, 0, 1]);
     for (const r of this.rings) {
       const k = (this.time - r.at) / 1.8, w = (8 + 74 * ease(k)) * r.size * (1 + (r.y - this.horizon) / 160), h = w * .24;
-      if (r.y < this.horizon + 3) continue;
+      if (r.y < this.horizon + 3 || r.size > DEEP_RING && L.slot) continue;
       p.f('uAlpha', (1 - k) ** 2 * (night > .3 ? .3 : .5)).v2('uT', r.x, r.y);
       this.quad(p, [-w, -h, w, h], [0, 0, 1, 1]);
     }
@@ -842,7 +925,7 @@ export class Stage {
   private drawBeads(L: StageLayout, mirror: boolean, px: number): void {
     const { gl } = this, n = this.beads.length;
     if (!n) return;
-    this.beads.forEach((b, i) => this.beadData.set([b.x, b.y, b.r * 2, 1, b.c[0], b.c[1], b.c[2], 1], i * 8));
+    this.beads.forEach((b, i) => this.beadData.set([b.x, b.y + (mirror ? 2 * (this.base - b.floor) : 0), b.r * 2, 1, b.c[0], b.c[1], b.c[2], 1], i * 8));
     gl.bindBuffer(gl.ARRAY_BUFFER, this.beadBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.beadData, 0, n * 8);
     this.p.bead.use().v2('uRes', L.w, L.h).f('uMirror', mirror ? 1 : 0).f('uLine', this.base).f('uPx', px);
@@ -855,7 +938,7 @@ export class Stage {
 
   private sprite(L: StageLayout, mirror: number, line: number, pic: Picture): Program {
     this.gl.bindTexture(this.gl.TEXTURE_2D, pic.texture);
-    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0).f('uSink', 0).f('uCloth', 0).f('uRound', 0);
+    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0).f('uSink', 0).f('uCut', 0).f('uCloth', 0).f('uRound', 0);
   }
 
   private quad(p: Program, box: readonly number[], uv: readonly number[]): void {
