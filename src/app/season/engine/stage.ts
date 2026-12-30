@@ -1,8 +1,9 @@
 import { GL, Picture, Program, Target, loadPicture } from './gl';
+import { Hour, LIT, Plate, hourAt, swell } from './hours';
 import * as S from './shaders';
 
 export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug';
-type Art = 'night' | 'day' | 'dawn' | 'tree' | 'digits' | 'mug' | 'raft' | 'bells' | 'garland';
+type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'bells' | 'garland';
 type RGB = readonly [number, number, number];
 
 /** All lengths are CSS pixels inside the canvas. */
@@ -22,6 +23,7 @@ export interface StageLayout {
 }
 
 export interface StageMood {
+  /** The page is dark. Only counts where there is no lagoon: that keeps the visitor's own hour, whatever the theme. */
   dark: boolean;
   piece: Centrepiece;
   /** 4 January: no garland, blue office lanyards. */
@@ -50,8 +52,10 @@ export function bellPlaces(width: number, largest: number): { x: number[]; size:
 /** Order of the ten different bells in bells.webp. */
 const BELL_CELLS = 'AKHIGBERUO';
 
-/** Height of the horizon in each painting, as a fraction from the top. */
-const HORIZON = { night: .618, day: .594, dawn: .622 } as const;
+/** Height of the horizon in the paintings, as a fraction from the top. */
+const HORIZON = .6268;
+/** How much of the drums of a raft is under water, as a fraction of its picture. */
+const DRAUGHT = .2;
 
 /** Scene resolution steps for devices that cannot keep up. The bells always stay sharp. */
 const QUALITY = [1, .78, .6, .45] as const;
@@ -68,6 +72,7 @@ interface Burst { x: number; y: number; at: number; size: number; c: RGB; shield
 interface Cell { ch: string; x: number; y: number; h: number; id: number }
 
 const MAX_BEADS = 360;
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => { const t = Math.max(0, Math.min(1, k)); return 1 - (1 - t) ** 3; };
 /** Grows past 1 and settles. */
 const spring = (k: number) => k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(9 * k);
@@ -98,10 +103,9 @@ export class Stage {
 
   private L: StageLayout | null = null;
   private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', fireworksEvery: 0 };
-  /** The painting on show, the one it is fading from, and when the fade began. */
-  private plate: Art = 'night';
-  private oldPlate: Art = 'night';
-  private plateAt = -9;
+  private hour: Hour = hourAt(12);
+  /** The shade behind the words: 0 is dark, for light words, and 1 is light haze, for dark ones. Below 0 before the first frame. */
+  private haze = -1;
   private horizon = 0;
   private base = 0;
 
@@ -149,21 +153,29 @@ export class Stage {
     this.L = L;
     if (L.slot) {
       this.base = L.slot.y + L.slot.h;
-      this.horizon = this.base - Math.max(12, L.slot.h * .045);
+      this.horizon = this.base - Math.max(26, L.slot.h * .1);
     }
     this.hangBells(L);
     this.want();
   }
 
   setMood(mood: StageMood): void {
-    const next: Art = !mood.dark ? 'day' : mood.office ? 'dawn' : 'night';
-    if (next !== this.plate) { this.oldPlate = this.plate; this.plate = next; this.plateAt = this.time; }
     if (mood.piece !== this.mood.piece) { this.pieceAt = this.time; this.glyphs.clear(); }
     if (mood.danfo !== this.mood.danfo) this.raft.x = -1e3;
     this.mood = mood;
     if (this.L) this.hangBells(this.L);
     this.want();
   }
+
+  /** The visitor's own time of day, 0 to 24. Fetches the paintings that hour needs. */
+  setHour(clock: number): void {
+    const { from, to } = this.hour;
+    this.hour = hourAt(clock);
+    if (from !== this.hour.from || to !== this.hour.to) this.want();
+  }
+
+  /** Whether the light behind the words is bright enough for dark ones. */
+  get bright(): boolean { return this.hour.bright; }
 
   /** HHMMSS left until midnight. */
   setClock(hhmmss: string): void { this.clock = hhmmss; }
@@ -245,7 +257,7 @@ export class Stage {
 
   /** The danfo in canvas pixels: centre x, top y, width. */
   danfo(): { x: number; y: number; w: number; parked: boolean } | null {
-    if (!this.L?.slot || this.mood.danfo === 'none' || !this.art.has('raft')) return null;
+    if (!this.L?.slot || this.mood.danfo === 'none' || !this.art.has(this.hour.lamps < 1 ? 'raft-day' : 'raft')) return null;
     const w = this.raftW;
     return { x: this.raft.x - this.ptr.cam * 22, y: this.raftBase - w * .633, w, parked: this.mood.danfo === 'parked' && Math.abs(this.raft.v) < 3 };
   }
@@ -260,7 +272,7 @@ export class Stage {
     this.last = nowMs;
     this.time += dt;
     const { gl } = this;
-    const complete = !L.slot || this.needs().every(a => this.art.has(a)) || this.inAt >= 0 && this.art.has(this.plate);
+    const complete = !L.slot || this.needs().every(a => this.art.has(a)) || this.inAt >= 0 && !!this.painting();
     this.step(dt);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -304,8 +316,12 @@ export class Stage {
     if (!this.mood.office) list.push('garland');
     if (this.L?.slot) {
       const { piece, danfo } = this.mood;
-      list.push(this.plate, piece === 'tree' || piece === 'mug' ? piece : 'digits');
-      if (danfo !== 'none') list.push('raft');
+      const { from, to, lamps, moon } = this.hour, dressed = (name: 'tree' | 'raft') => { if (lamps > 0) list.push(name); if (lamps < 1) list.push(`${name}-day`); };
+      list.push(from, 'skyline', 'float');
+      if (to !== from) list.push(to);
+      if (moon !== null) list.push('moon');
+      if (piece === 'tree') dressed('tree'); else list.push(piece === 'mug' ? 'mug' : 'digits');
+      if (danfo !== 'none') dressed('raft');
     }
     return list;
   }
@@ -442,7 +458,7 @@ export class Stage {
     // Garland: strips that follow gentle swags from edge to edge.
     const h = this.garlandH, tile = h * garland.w / garland.h, span = Math.max(150, L.w / Math.round(L.w / 210)), step = 14;
     const sag = (x: number) => 7 * Math.abs(Math.sin(Math.PI * x / span)) ** 1.3;
-    const g = this.sprite(L, 0, 0, garland).f('uKind', 0).f('uGlow', this.mood.dark ? .9 : .35).f('uWave', Math.min(1, this.beat)).f('uFlash', this.mood.dark ? -.12 : .04).v3('uGrade', [1, 1, 1]);
+    const lamps = L.slot ? this.hour.lamps : this.mood.dark ? 1 : 0, g = this.sprite(L, 0, 0, garland).f('uKind', 0).f('uGlow', mix(.12, .9, lamps)).f('uWave', Math.min(1, this.beat)).f('uFlash', mix(.04, -.12, lamps)).v3('uGrade', [1, 1, 1]);
     for (let x = 0; x < L.w; x += step) {
       const y = sag(x), slope = (sag(x + step) - y) / step, k = x / tile, n = Math.floor(k), a = k - n, b = a + step / tile;
       const flip = n % 2 === 1; // mirrored every other tile, so the seams meet
@@ -464,7 +480,8 @@ export class Stage {
     const w = Math.max(2, Math.round(this.canvas.width * k)), h = Math.max(2, Math.round(this.canvas.height * k));
     const pair = (n: number) => [0, 1].map(() => new Target(gl, Math.max(2, w >> n), Math.max(2, h >> n), this.hdr));
     const t = this.targets ??= { main: new Target(gl, w, h, this.hdr), mirror: new Target(gl, w >> 1, h >> 1, this.hdr), b1: pair(2), b2: pair(4) };
-    const night = this.plate === 'day' ? 0 : this.plate === 'dawn' ? .75 : 1;
+    const night = this.hour.lamps, haze = this.hour.bright ? 1 : 0;
+    this.haze = this.haze < 0 || this.still ? haze : this.haze + Math.max(-.02, Math.min(.02, haze - this.haze));
 
     t.mirror.bind();
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -477,7 +494,7 @@ export class Stage {
     gl.disable(gl.BLEND);
     gl.activeTexture(gl.TEXTURE0);
     const pass = (to: Target, from: Target, prog: Program) => { to.bind(); gl.bindTexture(gl.TEXTURE_2D, from.texture); prog.i('uTex', 0); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-    p.bright.use().f('uCut', night > .3 ? .72 : 1.02).v2('uTexel', 1 / w, 1 / h);
+    p.bright.use().f('uCut', mix(1.02, .72, night)).v2('uTexel', 1 / w, 1 / h);
     pass(t.b1[0], t.main, p.bright);
     p.blur.use();
     for (const [from, to] of [[t.b1, t.b1], [t.b1, t.b2]] as const) for (let n = 0; n < 2; n++) {
@@ -488,32 +505,46 @@ export class Stage {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     const x = L.text, wide = this.beside;
-    p.comp.use().i('uTex', 0).i('uB1', 1).i('uB2', 2).v3('uPage', L.page).f('uTime', this.still ? 0 : this.time).f('uFlash', this.flash).v2('uRes', L.w, L.h)
-      .f('uBloom', night > .3 ? .5 + .25 * Math.min(1, this.beat) : .12).f('uIn', this.still ? 1 : ease((this.time - this.inAt) / 1.1)).f('uFade', Math.min(150, L.h * .14))
-      .v4('uScrim', x ? [wide ? x.right / L.w * 1.1 : 3, x.top / L.h, x.bottom / L.h, night > .3 ? .62 : .66] : [0, 0, 0, 0]);
+    p.comp.use().i('uTex', 0).i('uB1', 1).i('uB2', 2).v3('uVeil', this.hour.veil.map((v, i) => mix(L.page[0] < .5 ? L.page[i] : [.035, .055, .11][i], v, this.haze))).f('uTime', this.still ? 0 : this.time).f('uFlash', this.flash).v2('uRes', L.w, L.h)
+      .f('uBloom', mix(.12, .5 + .25 * Math.min(1, this.beat), night)).f('uIn', this.still ? 1 : ease((this.time - this.inAt) / 1.1)).f('uFade', Math.min(150, L.h * .14))
+      .v4('uScrim', x ? [wide ? x.right / L.w * 1.1 : 3, x.top / L.h, x.bottom / L.h, mix(.68, .62, this.haze)] : [0, 0, 0, 0]);
     [t.main, t.b1[0], t.b2[0]].forEach((b, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, b.texture); });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  /** Fits the painting so its horizon sits on ours and it always covers the canvas. */
-  private frameOf(L: StageLayout, art: 'night' | 'day' | 'dawn', pic: Picture): number[] {
-    const hz = HORIZON[art], wide = this.beside, slot = L.slot as NonNullable<StageLayout['slot']>;
-    const scale = Math.max(L.w * 1.02 / pic.w, (L.h - this.horizon) * 1.04 / ((1 - hz) * pic.h), this.horizon * (wide ? .82 : .5) / (hz * pic.h));
+  /** The paintings to draw: the later one, or the one with its lamps on, comes second. Falls back to whichever has arrived. */
+  private painting(): { a: Picture; b: Picture; mix: number; lamps: boolean } | null {
+    const { from, to, mix: k } = this.hour, a = this.art.get(from), b = this.art.get(to);
+    if (!a || !b) { const only = a ?? b; return only ? { a: only, b: only, mix: 0, lamps: false } : null; }
+    const swap = LIT[from] && !LIT[to];
+    return swap ? { a: b, b: a, mix: 1 - k, lamps: true } : { a, b, mix: from === to ? 0 : k, lamps: LIT[to] && !LIT[from] };
+  }
+
+  /** Fits the painting so its horizon sits on ours and it always covers the sky. */
+  private frameOf(L: StageLayout, pic: Picture): number[] {
+    const wide = this.beside, slot = L.slot as NonNullable<StageLayout['slot']>;
+    const scale = Math.max(L.w * 1.02 / pic.w, this.horizon * (wide ? .82 : .5) / (HORIZON * pic.h));
     const w = pic.w * scale, focus = slot.x + slot.w / 2 - (wide ? .73 : .8) * w;
     const x = Math.max(L.w - w + 8, Math.min(-8, focus)) - this.ptr.cam * 7;
-    return [x, this.horizon - hz * pic.h * scale, scale, this.horizon];
+    return [x, this.horizon - HORIZON * pic.h * scale, scale, this.horizon];
   }
 
   private lagoon(L: StageLayout, mirror: Target, night: number): void {
-    const { gl } = this, now = this.plate as 'night' | 'day' | 'dawn', pic = this.art.get(now), old = this.art.get(this.oldPlate);
-    if (!pic) return;
-    const mix = this.still || !old || this.plate === this.oldPlate ? 0 : 1 - ease((this.time - this.plateAt) / .9);
-    const p = this.p.lagoon.use().i('uTex', 0).i('uTex2', 1).i('uRefl', 2).v2('uRes', L.w, L.h).v2('uPic', pic.w, pic.h)
-      .v4('uMap', this.frameOf(L, now, pic)).f('uTime', this.still ? 4 : this.time).f('uCalm', .8).f('uMix', mix).f('uNight', night);
-    [pic.texture, (old ?? pic).texture, mirror.texture].forEach((tex, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); });
+    const { gl } = this, show = this.painting();
+    if (!show) return;
+    const { a, b, mix: k, lamps } = show, map = this.frameOf(L, a), { sun, moon } = this.hour, skyline = this.art.get('skyline'), face = this.art.get('moon');
+    const slot = L.slot as NonNullable<StageLayout['slot']>, size = Math.min(46, Math.max(26, L.w * .024)), climb = moon ?? 0;
+    // The moon keeps to the gap between the words and the centrepiece, or above its shoulder on a phone.
+    const moonX = this.beside && L.text ? Math.max(L.text.right + size, (L.text.right + slot.x + slot.w / 2 - slot.h * .24) / 2) : Math.min(L.w - size * 1.3, slot.x + slot.w / 2 + slot.h * .42);
+    const high = this.beside ? this.top + L.bell * 1.7 + size : slot.y + size * .8, raft = this.danfo(), dock = this.dock(L);
+    this.p.lagoon.use().i('uTex', 0).i('uTex2', 1).i('uRefl', 2).i('uMask', 3).i('uMoon', 4).v2('uRes', L.w, L.h).v2('uPic', a.w, a.h)
+      .v4('uMap', map).f('uTime', this.still ? 4 : this.time).f('uMix', k).f('uNight', night).f('uLamps', lamps ? 1 : 0).f('uDrift', this.still ? 0 : 1).f('uStir', 2.3)
+      .v4('uSun', [map[0] + sun.x * a.w * map[2], map[1] + sun.y * a.h * map[2], size * .8, sun.power]).v3('uSunCol', [1, .86 - .3 * sun.low, .66 - .46 * sun.low])
+      .v4('uMoonAt', [moonX - this.ptr.cam * 4, mix(this.horizon - size * .4, high, climb), size, face && moon !== null ? Math.min(1, climb * 5) : 0])
+      .v3('uFloat[0]', [dock.x, dock.line, dock.w / 2]).v3('uFloat[1]', raft ? [raft.x, this.raftBase - 3, raft.w / 2] : [0, 0, 0]);
+    [a.texture, b.texture, mirror.texture, skyline?.texture ?? a.texture, (face ?? a).texture].forEach((tex, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); });
     gl.activeTexture(gl.TEXTURE0);
-    void p;
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -534,41 +565,64 @@ export class Stage {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.centrepiece(L, mirror, night);
     if (!mirror) this.drawRings(L, night);
-    this.drawRaft(L, mirror, night);
+    this.drawRaft(L, mirror);
     this.drawBeads(L, mirror, px);
   }
 
+  /** The raft the centrepiece stands on: centre, waterline, width, height, and where the foot of the piece goes. */
+  private dock(L: StageLayout): { x: number; line: number; w: number; h: number; foot: number; tall: number; lift: number; tilt: number } {
+    const s = L.slot as NonNullable<StageLayout['slot']>, pic = this.art.get('float'), { piece } = this.mood, x = s.x + s.w / 2 - this.ptr.cam * 14;
+    const wide = piece === 'tree' ? s.h * .66 : piece === 'mug' ? Math.min(s.h, s.w) * .98 : Math.min(s.h * .95, s.w * 1.12), w = Math.min(wide, L.w * .94), h = pic ? w * pic.h / pic.w : 0;
+    const line = this.base - 2, foot = line - h * (.68 - DRAUGHT), { lift, tilt } = this.still ? { lift: 0, tilt: 0 } : swell(x, this.time);
+    return { x, line, w, h, foot, tall: s.h - (this.base - foot), lift: lift + this.lean * .12, tilt: tilt + this.lean * .0012 };
+  }
+
   private centrepiece(L: StageLayout, mirror: boolean, night: number): void {
-    const s = L.slot as NonNullable<StageLayout['slot']>, { piece } = this.mood;
-    const cx = s.x + s.w / 2 - this.ptr.cam * 14, grow = this.still ? 1 : spring((this.time - this.pieceAt) / 1.3);
-    const lit = night > .3 ? 1 : .4, bob = this.still ? 0 : Math.sin(this.time * .9) * 1.2;
+    const s = L.slot as NonNullable<StageLayout['slot']>, { piece } = this.mood, { tint, lamps } = this.hour, dock = this.dock(L);
+    const grow = this.still ? 1 : spring((this.time - this.pieceAt) / 1.3), lit = mix(.4, 1, night), float = this.art.get('float');
+    const c = Math.cos(dock.tilt), n = Math.sin(dock.tilt), y = dock.line + dock.lift, turn = [c, n, -n, c], up = dock.foot - dock.line;
+    if (float) {
+      const p = this.sprite(L, mirror ? 1 : 0, dock.line, float).f('uKind', 0).f('uGlow', 0).f('uWave', 0).f('uFlash', 0).f('uSink', DRAUGHT).v3('uGrade', night > 0 ? tint.map((t, i) => t * mix(1, [.42, .36, .36][i], night)) : tint)
+        .v4('uA', turn).v2('uT', dock.x, y);
+      this.quad(p, [-dock.w / 2, dock.h * (DRAUGHT - 1), dock.w / 2, dock.h * DRAUGHT], [0, 0, 1, 1]);
+      p.f('uSink', 0);
+    }
+    const stand = [c, n, -n * grow, c * grow], at = [dock.x - n * up, y + c * up] as const;
     if (piece === 'tree' || piece === 'mug') {
-      const pic = this.art.get(piece);
+      const tree = piece === 'tree', night_ = this.art.get(piece), day = tree ? this.art.get('tree-day') : undefined, pic = night_ ?? day;
       if (!pic) return;
-      const tree = piece === 'tree', h = Math.min(s.h * (tree ? 1 : .78), (tree ? 1.5 : .98) * s.w * pic.h / pic.w), w = h * pic.w / pic.h;
-      if (!tree) this.steam(L, mirror, cx - w * .1, this.base - h * .86 * grow, w * .62, h * .62);
-      const p = this.sprite(L, mirror ? 1 : 0, this.base, pic).f('uKind', 0).f('uGlow', (tree ? .9 : .25) * lit).f('uWave', Math.min(1.4, this.beat)).f('uFlash', tree ? 0 : .04)
-        .f('uLean', -this.lean * .035 / h * (tree ? 1 : .35)).v4('uA', [1, 0, 0, grow]).v2('uT', cx + (tree ? 0 : w * .07), this.base + bob).v3('uGrade', night > .3 ? [1, 1, 1] : [1.06, 1.05, 1.06]);
-      this.quad(p, [-w / 2, -h, w / 2, h * .006], [0, 0, 1, 1]);
-      p.f('uLean', 0);
+      const h = Math.min(dock.tall * (tree ? 1 : .78), (tree ? 1.5 : .98) * s.w * pic.h / pic.w), w = h * pic.w / pic.h;
+      if (!tree) this.steam(L, mirror, dock.x - w * .1, dock.foot + dock.lift - h * .86 * grow, w * .62, h * .62);
+      this.dressed(day, night_, lamps, (art, alpha, glow) => {
+        const p = this.sprite(L, mirror ? 1 : 0, dock.line, art).f('uKind', 0).f('uGlow', (tree ? .9 * glow : .25 * lit)).f('uWave', glow * Math.min(1.4, this.beat)).f('uFlash', tree ? 0 : .04).f('uAlpha', alpha)
+          .f('uLean', -this.lean * .035 / h * (tree ? 1 : .35)).v4('uA', stand).v2('uT', at[0] + (tree ? 0 : w * .07), at[1]).v3('uGrade', tint);
+        this.quad(p, [-w / 2, -h, w / 2, h * .006], [0, 0, 1, 1]);
+        p.f('uLean', 0).f('uAlpha', 1);
+      });
       return;
     }
     const pic = this.art.get('digits');
     if (!pic) return;
-    const p = this.sprite(L, mirror ? 1 : 0, this.base, pic).f('uKind', 0).f('uGlow', .55 * lit).f('uFlash', 0).f('uWave', Math.min(1.2, this.beat)).v3('uGrade', [1, 1, 1]).f('uLean', -this.lean * .03 / s.h);
-    const cells = this.digits(s.h, s.w);
-    for (const cell of cells) {
+    const p = this.sprite(L, mirror ? 1 : 0, dock.line, pic).f('uKind', 0).f('uGlow', .55 * lit).f('uFlash', 0).f('uWave', Math.min(1.2, this.beat)).v3('uGrade', [1, 1, 1]).f('uLean', -this.lean * .03 / s.h)
+      .v4('uA', stand).v2('uT', at[0], at[1]);
+    for (const cell of this.digits(dock.tall, s.w)) {
       const g = this.glyphs.get(cell.id);
       if (!g) this.glyphs.set(cell.id, { ch: cell.ch, was: cell.ch, at: -9 });
-      else if (g.ch !== cell.ch && !mirror) { g.was = g.ch; g.ch = cell.ch; g.at = this.time; this.spill(cx + cell.x, this.base - cell.y - cell.h * .5, cell.h); }
+      else if (g.ch !== cell.ch && !mirror) { g.was = g.ch; g.ch = cell.ch; g.at = this.time; this.spill(dock.x + cell.x, dock.foot - cell.y - cell.h * .5, cell.h); }
       const k = this.still || !g ? 1 : (this.time - g.at) / .34, first = k < .5;
       const flip = k >= 1 ? 1 : Math.max(.02, Math.abs(Math.cos(Math.PI * Math.min(1, k)))), ch = first && g ? g.was : cell.ch;
       const u = Number(ch) / 10, w = cell.h * (pic.w / 10) / pic.h;
-      p.v4('uA', [1, 0, 0, grow]).v2('uT', cx + cell.x, this.base + bob).f('uFlash', k < 1 ? .35 * (1 - k) : 0);
+      p.f('uFlash', k < 1 ? .35 * (1 - k) : 0);
       const mid = -cell.y - cell.h / 2, half = cell.h / 2 * flip;
-      this.quad(p, [-w / 2, mid - half, w / 2, mid + half], [u + .001, 0, u + .099, 1]);
+      this.quad(p, [cell.x - w / 2, mid - half, cell.x + w / 2, mid + half], [u + .001, 0, u + .099, 1]);
     }
     p.f('uLean', 0);
+  }
+
+  /** Draws a thing in daylight, and over it the same thing with its lamps on as they come up. */
+  private dressed(day: Picture | undefined, night: Picture | undefined, lamps: number, draw: (art: Picture, alpha: number, glow: number) => void): void {
+    if (day && (lamps < 1 || !night)) draw(day, 1, 0);
+    if (night && (lamps > 0 || !day)) draw(night, day ? lamps : 1, lamps);
   }
 
   /** The numerals are stacked so the countdown itself has the outline of a Christmas tree. */
@@ -598,13 +652,17 @@ export class Stage {
     this.quad(p, [-w / 2, -tall, w / 2, h * .1], [0, 0, 1, 1]);
   }
 
-  private drawRaft(L: StageLayout, mirror: boolean, night: number): void {
-    const pic = this.art.get('raft'), d = this.danfo();
-    if (!pic || !d) return;
-    const h = d.w * pic.h / pic.w, tilt = this.still ? 0 : Math.sin(this.time * 1.1) * .012 + this.raft.hop * .0016, bob = this.still ? 0 : Math.sin(this.time * 1.5) * 1.6 + this.raft.hop * .4;
-    const p = this.sprite(L, mirror ? 1 : 0, this.raftBase - 4, pic).f('uKind', 0).f('uGlow', night > .3 ? .8 : .3).f('uFlash', 0).f('uWave', Math.min(1, this.beat)).v3('uGrade', night > .3 ? [.96, .94, .96] : [1.1, 1.08, 1.08])
-      .f('uAlpha', 1).v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', d.x, this.raftBase + bob);
-    this.quad(p, [-d.w / 2, -h, d.w / 2, 0], [0, 0, 1, 1]);
+  private drawRaft(L: StageLayout, mirror: boolean): void {
+    const d = this.danfo(), { lamps, tint } = this.hour;
+    if (!d) return;
+    const line = this.raftBase - 4, wave = this.still ? { lift: 0, tilt: 0 } : swell(d.x, this.time), tilt = wave.tilt * 1.25 + this.raft.hop * .0016;
+    this.dressed(this.art.get('raft-day'), this.art.get('raft'), lamps, (pic, alpha, glow) => {
+      const h = d.w * pic.h / pic.w;
+      const p = this.sprite(L, mirror ? 1 : 0, line, pic).f('uKind', 0).f('uGlow', .8 * glow).f('uFlash', 0).f('uWave', glow * Math.min(1, this.beat)).v3('uGrade', tint).f('uSink', .035)
+        .f('uAlpha', alpha).v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', d.x, this.raftBase + wave.lift + this.raft.hop * .4);
+      this.quad(p, [-d.w / 2, -h, d.w / 2, 0], [0, 0, 1, 1]);
+      p.f('uAlpha', 1).f('uSink', 0);
+    });
   }
 
   private drawRings(L: StageLayout, night: number): void {
@@ -637,7 +695,7 @@ export class Stage {
 
   private sprite(L: StageLayout, mirror: number, line: number, pic: Picture): Program {
     this.gl.bindTexture(this.gl.TEXTURE_2D, pic.texture);
-    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0);
+    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0).f('uSink', 0);
   }
 
   private quad(p: Program, box: readonly number[], uv: readonly number[]): void {

@@ -72,6 +72,14 @@ visitor's own hour, and only `moon.webp` is a picture. `sun.webp` (generated in 
 transparency) is the companion in the right-hand margin and in the time chip by day; `moon.webp` takes over after dark.
 Preview any hour with `?season=2026-12-30T17:30`.
 
+The Home hero is a lagoon that keeps the visitor's own hour, whatever the theme. `src/app/season/engine/hours.ts` holds the
+timetable; the five paintings `morning`, `noon`, `gold`, `night` (dusk) and `late` are one view relit in ElevenLabs from
+`night.webp`, so they line up to a pixel or two and fade into each other. A visitor downloads only the one or two their hour needs. A new painting must keep
+every building in place and the waterline at .6268 of its height. `skyline.webp` is the mask of the sky (white) that lets
+the sun, the moon and the clouds pass behind the city. `tree-day` and `raft-day` are `tree` and `raft` with their lamps
+off, on the same canvas; `float.webp` is the raft under the centrepiece. The water is not a picture: `LAGOON_FS` in
+`engine/shaders.ts` computes the waves and mirrors the scene in them. `dawn.webp` is used only by the Contact page.
+
 ## Footer objects (`src/assets/icons/`)
 
 `coffee-cup`, `gold-bell` and `ladybird` (the bug the "0" chases away) stay all year.

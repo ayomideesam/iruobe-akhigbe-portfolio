@@ -89,6 +89,8 @@ export class SeasonService {
 
   /** Set by the scene once it has drawn a frame. Until then the page keeps its normal hero. */
   readonly sceneReady = signal(false);
+  /** Whether it is light out on the lagoon. The words of the hero stand on it, so their ink follows this and not the theme. */
+  readonly sceneBright = signal(false);
   /** Requests from the page to the scene. Each bump is one request. */
   readonly plays = signal(0);
   readonly tunes = signal(0);

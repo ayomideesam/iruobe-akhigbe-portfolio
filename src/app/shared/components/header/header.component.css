@@ -577,3 +577,5 @@
 @media (max-width: 1024px) {
     .nav-pill { background: linear-gradient(var(--glass2), var(--glass2)), color-mix(in srgb, var(--bg) 72%, transparent); }
 }
+/* Over the lagoon on Home the pill is firmer still: it may be noon behind it while the site is dark. */
+:host-context(.over-scene) .nav-pill { background: linear-gradient(var(--glass2), var(--glass2)), color-mix(in srgb, var(--bg) 82%, transparent); }

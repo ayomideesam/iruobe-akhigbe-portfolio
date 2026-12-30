@@ -16,7 +16,7 @@ const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
 @Component({
   selector: 'app-root',
   template: `
-    <div class="app-shell" [class.festive-season]="season.active()">
+    <div class="app-shell" [class.festive-season]="season.active()" [class.over-scene]="season.sceneReady()">
       <app-spinner [isLoading]="isSpinner" [text]="loadingText"></app-spinner>
 
       <!-- Ambient background: aurora blobs + canvas letter-field + cursor spotlight -->

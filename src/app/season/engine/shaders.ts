@@ -17,46 +17,87 @@ vec4 place(vec2 p){ if(uMirror>.5) p.y=2.*uLine-p.y; return vec4(p.x/uRes.x*2.-1
 export const SCREEN_VS = `
 out vec2 vUv; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 
-/** The painted lagoon: lights twinkle, the water moves, and live objects are reflected in it. */
+/**
+ * The lagoon. Above the horizon it shows the painting of the hour, with drifting clouds, the sun or the moon behind the
+ * skyline, and lamps that come on one by one. Below it nothing is painted: every pixel of water is a surface with waves
+ * on it, which mirrors whatever stands above it and shows the colour of the water where it leans towards the viewer.
+ */
 export const LAGOON_FS = NOISE + `
 in vec2 vUv; out vec4 o;
-uniform sampler2D uTex,uTex2,uRefl; uniform vec2 uRes,uPic; uniform vec4 uMap; // offset x, offset y, scale, horizon (px)
-uniform float uTime,uMix,uNight,uCalm;
-vec3 art(vec2 uv,float lod){ vec3 a=textureLod(uTex,uv,lod).rgb; return uMix<=0.?a:mix(a,textureLod(uTex2,uv,lod).rgb,uMix); }
-void main(){
-  vec2 px=vec2(vUv.x*uRes.x,(1.-vUv.y)*uRes.y);
-  float below=px.y-uMap.w; vec2 off=vec2(0.); float swell=0.; vec4 mirror=vec4(0.);
-  if(below>0.){
-    // Perspective: ripples are small and slow near the horizon, broad and quick near the viewer.
-    float depth=below+7., t=uTime*uCalm;
-    vec2 w=vec2((px.x-uRes.x*.5)/depth*9.,140./depth*3.);
-    float a=vn(w*vec2(1.1,3.)+vec2(t*.5,t*1.1)), b=vn(w*vec2(2.6,7.)+vec2(-t*.7,t*1.7));
-    swell=a*.65+b*.35-.5;
-    float reach=min(depth*.085,11.);
-    off=vec2(swell*reach*.9,(b-.5)*reach*1.5);
-    float streak=min(below*.16,26.);
-    for(int i=0;i<6;i++){
-      float k=(float(i)-2.5)/3.;
-      vec2 q=px+vec2(off.x*2.3+(a-.5)*streak*.7,off.y*2.6+k*streak*.55);
-      mirror+=texture(uRefl,vec2(q.x/uRes.x,1.-q.y/uRes.y));
-    }
-    mirror/=6.;
+uniform sampler2D uTex,uTex2,uRefl,uMask,uMoon; uniform vec2 uRes,uPic; uniform vec4 uMap; // offset x, offset y, scale, horizon (px)
+uniform float uTime,uMix,uNight,uLamps,uDrift,uStir; uniform vec4 uSun,uMoonAt; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
+uniform vec3 uFloat[2]; // things afloat: x, waterline, half width (px)
+const float FAR=7., SHORE=.6268;
+/** The rocks under the palms reach further down than the far shore does. */
+float rocks(float x){ return x<.134&&x>0.?.0172-.07*x:0.; }
+/** One spot of the painting. uTex2 is the later one, or the one with its lamps on. */
+vec3 art(vec2 uv,float lod){
+  vec3 a=textureLod(uTex,uv,lod).rgb; if(uMix<=0.) return a;
+  vec3 b=textureLod(uTex2,uv,lod).rgb; if(uLamps<.5) return mix(a,b,uMix);
+  vec3 near=textureLod(uTex2,uv,lod+4.).rgb; float lamp=smoothstep(.07,.26,max(b.r,b.g)-max(near.r,near.g));
+  // Windows first, floor by floor. The bridge and its cables follow from the tower outwards.
+  vec2 cell=floor(uv*uPic/vec2(15.,11.)); float turn=uv.x>.795?.62+.38*min(abs(uv.x-.9)*8.,1.):h1(cell)*.75;
+  float on=smoothstep(turn-.03,turn+.03,(uMix-.12)/.8);
+  return mix(mix(a,b,uMix),mix(a*(1.-.72*uMix),max(b,a),on),lamp);
+}
+vec3 view(vec2 px,float lod){ vec2 uv=(px-uMap.xy)/uMap.z/uPic;
+  float up=max(-uv.y,0.); // above the painting its top edge goes on, without its stars
+  if(uv.x<.115&&uv.y>.36) uv.x+=sin(uTime*1.15+uv.x*70.)*.0011*smoothstep(.6,.4,uv.y); // wind in the palms
+  uv=vec2(uv.x,clamp(uv.y,.002,SHORE+rocks(uv.x))); lod=max(lod,up>0.?min(up*60.,6.):0.);
+  vec3 c=art(uv,lod); float open=textureLod(uMask,uv,min(lod,3.)).r;
+  if(uDrift>.5&&lod<1.&&open>.9){ // the clouds move, the city does not
+    float k=fract(uTime*.011), j=fract(k+.5); vec2 p=uv-vec2((k-.5)*.02,0.), q=uv-vec2((j-.5)*.02,0.);
+    float free=step(.9,textureLod(uMask,p,2.).r)*step(.9,textureLod(uMask,q,2.).r);
+    if(free>0.) c=mix(art(p,lod),art(q,lod),abs(k-.5)*2.);
   }
-  vec2 uv=(px+off-uMap.xy)/uMap.z/uPic;
-  float up=max(-uv.y,0.); // sky above the painting continues from its top edge, without its stars
-  vec3 c=art(vec2(uv.x,clamp(uv.y,.002,.998)),up>0.?min(up*60.,6.):0.);
   c*=1.-min(up*.5,.35)*uNight;
-  float l=max(c.r,max(c.g,c.b));
-  float ph=vn((px-uMap.xy)/uMap.z/24.)*15.; // smooth noise, so neighbouring pixels agree
-  // Only small lamps flicker: they are much brighter than their surroundings. A sunset is not.
-  vec3 around=art(clamp(uv,.002,.998),5.); float warm=smoothstep(.16,.5,l-max(around.r,around.g))*step(c.b,c.r+.05);
-  if(below<=0.) c*=1.+warm*uNight*(.55+.6*sin(uTime*1.9+ph));
-  else {
-    c*=1.+swell*mix(.16,.75,uNight)*smoothstep(0.,60.,below);
-    c+=c*warm*uNight*.7*sin(uTime*3.+ph);
-    float fade=exp(-below/(uRes.y*.34));
-    c=mix(c,c*.72,mirror.a*.5*fade);
-    c+=mirror.rgb*mix(.42,1.05,uNight)*fade*(.72+swell*1.3);
+  if(uSun.w>0.){ float d=distance(px,uSun.xy)/uSun.z;
+    c+=uSunCol*uSun.w*(smoothstep(1.06,.94,d)*2.4*open+(.75*exp(-d*.75)+.2/(1.+d*d*.09))*(.3+.7*open)); }
+  if(uMoonAt.w>0.){ vec2 q=(px-uMoonAt.xy)/uMoonAt.z; float d=length(q); vec4 m=texture(uMoon,q*.5+.5)*step(max(abs(q.x),abs(q.y)),1.);
+    c=mix(c,m.rgb/max(m.a,.01)*1.25,m.a*open*uMoonAt.w)+vec3(.42,.52,.72)*uMoonAt.w*open*(.34*exp(-d*.9)+.10/(1.+d*d*.12)); }
+  return c; }
+/** The slope of the water at a place on it: x along the shore, y towards the viewer. \`fine\` is how much of a wave fits in one pixel. */
+vec3 slope(vec2 p,float fine){
+  const vec4 W[7]=vec4[7](vec4(.18,.98,4.6,.034),vec4(-.42,.91,7.3,.040),vec4(.55,.83,11.9,.040),vec4(-.16,.99,19.,.042),vec4(.71,.70,31.,.036),vec4(-.62,.78,47.,.034),vec4(.33,.94,71.,.030));
+  p+=(vec2(vn(p*.9+uTime*.07),vn(p*.9+7.3-uTime*.05))-.5)*.9;
+  vec2 s=vec2(0.); float lost=0.;
+  for(int i=0;i<7;i++){ vec4 w=W[i]; float keep=1.-smoothstep(.7,2.6,w.z*fine);
+    s+=w.xy*w.w*keep*cos(dot(w.xy,p)*w.z+uTime*sqrt(w.z)*1.35+float(i)*2.1); lost+=w.w*(1.-keep); }
+  return vec3(s*(.55+.9*vn(p*.42+vec2(uTime*.05,-uTime*.09))),lost); // gusts: some patches are rougher than others
+}
+void main(){
+  vec2 px=vec2(vUv.x*uRes.x,(1.-vUv.y)*uRes.y); float below=px.y-uMap.w, bank=rocks((px.x-uMap.x)/uMap.z/uPic.x)*uMap.z*uPic.y; vec3 c;
+  if(below<=bank){
+    c=view(px,0.);
+    vec2 uv=(px-uMap.xy)/uMap.z/uPic; vec3 around=textureLod(uTex2,clamp(uv,.002,.998),5.).rgb;
+    float warm=smoothstep(.16,.5,max(c.r,c.g)-max(around.r,around.g))*step(c.b,c.r+.05); // only small lamps flicker
+    c*=1.+warm*uNight*(.45+.5*sin(uTime*1.9+vn((px-uMap.xy)/uMap.z/24.)*15.));
+  } else {
+    float deep=max(uRes.y-uMap.w,1.), f=FAR*deep, z=f/(below+1.5); vec2 p=vec2((px.x-uRes.x*.5)/f*z,z);
+    vec3 w=slope(p,z*z/f); vec2 s=w.xy*uStir; float shade=0.;
+    for(int i=0;i<2;i++) if(uFloat[i].z>0.){ // rings and a shadow round whatever floats
+      vec2 q=(px-uFloat[i].xy)*vec2(1.,3.4)/uFloat[i].z; float d=length(q);
+      s+=q/max(d,.01)*sin(d*21.-uTime*3.1)*.05*exp(-max(d-.9,0.)*2.6)*smoothstep(.5,.95,d); shade=max(shade,exp(-max(d-.72,0.)*5.));
+    }
+    float tilt=below/f, face=clamp(tilt+s.y*1.15+.02,0.,1.), mirror=.03+.97*pow(1.-face,4.6);
+    // The mirror image of the shore, pulled into long broken streaks by the waves.
+    float reach=f*.17; vec3 r=vec3(0.); float spread=8.+reach*w.z*1.5, soft=1.2+min(w.z*9.,2.2);
+    for(int i=0;i<4;i++){ float k=(float(i)-1.5)/2.; float up=abs((below-bank)*.94+s.y*reach+k*spread);
+      r+=view(vec2(px.x+s.x*(below*1.6+14.),uMap.w+bank-min(up,uMap.w*1.2)-1.),soft); }
+    r*=.25;
+    vec2 uv=(px+s*vec2(26.,60.)*min(below/90.,1.)-uMap.xy)/uMap.z/uPic; uv=vec2(clamp(uv.x,.002,.998),clamp(uv.y,.65,.99));
+    vec3 grain=art(uv,.6), body=art(vec2(.42,.95),8.); body=mix(body*mix(body,vec3(.32,.62,.78),.45)*1.05,body*.42,uNight);
+    c=mix(body,r,mirror); c=mix(c,grain,mix(.3,.3,uNight));
+    // Where a wave faces the light it flashes: a road of light under the sun or the moon, and a few sparks everywhere by day.
+    float road=max(uSun.w*exp(-abs(px.x-uSun.x)/(uSun.z*1.6+below*.5)),uMoonAt.w*.55*exp(-abs(px.x-uMoonAt.x)/(uMoonAt.z*.9+below*.22)));
+    float spark=smoothstep(.13,.3,s.y+(vn(p*vec2(38.,90.)+uTime*1.3)-.5)*.34)*(1.-smoothstep(.25,.9,w.z));
+    c+=mix(vec3(.8,.88,1.),uSunCol,step(.01,uSun.w))*spark*(road*.95+.10*(1.-uNight));
+    vec4 still=vec4(0.); float streak=min(below*.16+6.,30.); // whatever floats, seen in the water
+    for(int i=0;i<5;i++){ float k=(float(i)-2.)/2.; vec2 q=px+vec2(s.x*(below*1.5+18.),s.y*reach*.42+k*streak*.45); still+=texture(uRefl,vec2(q.x/uRes.x,1.-q.y/uRes.y)); }
+    still*=.2; float fade=exp(-below/(uRes.y*.36))*mix(.62,.95,uNight);
+    c=mix(c,still.rgb/max(still.a,.05),clamp(still.a,0.,1.)*fade*clamp(mirror*1.25,.35,1.));
+    c+=max(still.rgb-.8,0.)*fade*uNight;
+    c*=1.-shade*mix(.34,.22,uNight);
   }
   o=vec4(max(c,0.),1.);
 }`;
@@ -67,9 +108,11 @@ void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vQ=q; vUv=mix(uUv.xy,uUv
   vec2 l=mix(uBox.xy,uBox.zw,q); l.x+=uLean*l.y*l.y; gl_Position=place(uT+mat2(uA.xy,uA.zw)*l); }`;
 
 export const SPRITE_FS = NOISE + `
-in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind; uniform vec3 uGrade;
+in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink; uniform vec3 uGrade;
 void main(){
-  vec4 t=texture(uTex,vUv); if(t.a<.004) discard;
+  vec4 t=texture(uTex,vUv);
+  float line=1.-uSink+(sin(vQ.x*19.+uTime*1.9)+.6*sin(vQ.x*41.-uTime*2.7))*.011*step(.001,uSink), wet=smoothstep(line+.016,line-.008,vQ.y); // the part under water
+  t*=wet; if(t.a<.004) discard;
   vec3 c=t.rgb/t.a;
   if(uKind>.5){ // bells
     if(uBlue>0.){ float red=smoothstep(.12,.3,c.r-max(c.g,c.b)*1.45); c=mix(c,vec3(c.g*.7+c.r*.05,c.r*.34+c.g*.4,c.r*1.02+.02),red*uBlue); }
@@ -85,6 +128,7 @@ void main(){
     c+=c*bulb*uGlow*(.35+1.1*tw+uWave*2.2*wave);
     c+=c*uFlash;
   }
+  if(uSink>0.) c*=1.-.45*smoothstep(line-.2,line,vQ.y);
   o=vec4(c*uGrade,1.)*t.a*uAlpha;
 }`;
 
@@ -135,16 +179,17 @@ void main(){ vec3 c=texture(uTex,vUv).rgb*.227; c+=(texture(uTex,vUv+uStep*1.385
   c+=(texture(uTex,vUv+uStep*3.231).rgb+texture(uTex,vUv-uStep*3.231).rgb)*.0703; o=vec4(c,1.); }`;
 
 export const COMPOSITE_FS = NOISE + `
-in vec2 vUv; out vec4 o; uniform sampler2D uTex,uB1,uB2; uniform vec3 uPage; uniform vec4 uScrim; uniform float uBloom,uTime,uFlash,uIn,uFade; uniform vec2 uRes;
+in vec2 vUv; out vec4 o; uniform sampler2D uTex,uB1,uB2; uniform vec3 uVeil; uniform vec4 uScrim; uniform float uBloom,uTime,uFlash,uIn,uFade; uniform vec2 uRes;
 void main(){
   vec3 c=texture(uTex,vUv).rgb+uBloom*(texture(uB1,vUv).rgb*.55+texture(uB2,vUv).rgb*.95)+uFlash;
   c=mix(c,1.-.08*exp((.92-c)/.08),step(.92,c)); // roll highlights off instead of clipping them
   float y=1.-vUv.y;
   // Calm the picture behind the text. uScrim: right edge, top, bottom (0..1), strength.
-  float s=(1.-smoothstep(uScrim.x*.55,uScrim.x,vUv.x))*smoothstep(uScrim.y-.14,uScrim.y,y)*(1.-smoothstep(uScrim.z,uScrim.z+.10,y));
-  // Lights behind words are dimmed most, dark water hardly at all.
+  float s=(1.-smoothstep(uScrim.x*.55,uScrim.x,vUv.x))*smoothstep(uScrim.y-.14,uScrim.y,y)*(1.-smoothstep(uScrim.z,uScrim.z+(uScrim.x>1.5?.055:.10),y));
   float lum=max(c.r,max(c.g,c.b));
-  c=mix(c,uPage,s*uScrim.w); if(uPage.r<.5) c*=mix(1.,min(1.,.24/max(lum*(1.-uScrim.w),.24)),s);
+  c=mix(c,uVeil,s*uScrim.w);
+  if(uVeil.r<.5) c*=mix(1.,min(1.,.2/max(lum*(1.-uScrim.w),.2)),s); // light ink: lights behind it are dimmed most, dark water hardly at all
+  else c+=s*max(.74-dot(c,vec3(.3,.59,.11)),0.); // dark ink: whatever is dark behind it is lifted most
   c+=(h1(vUv*uRes+fract(uTime))-.5)*.012;
   float a=smoothstep(0.,uFade/uRes.y,vUv.y)*uIn;
   o=vec4(clamp(c,0.,1.)*a,a);

@@ -309,6 +309,55 @@ h2 {
 /* The danfo drives across behind this paragraph, so it gets brighter ink and a panel of its own. */
 :host-context(.festive-season) .hero-copy { position: relative; isolation: isolate; color: color-mix(in srgb, var(--tx) 92%, var(--bg)); }
 :host-context(.festive-season) .hero-copy::before { content: ''; position: absolute; inset: -14px -18px; z-index: -1; border-radius: 16px; background: color-mix(in srgb, var(--bg) 50%, transparent); pointer-events: none; }
+/* The words stand on the lagoon, and the lagoon keeps the visitor's own hour: dark ink by day and light ink by night,
+   whatever the theme. These are the theme tokens of src/styles.css, with deeper accents by day. */
+.scene-day {
+  --bg: #f3f4fa;
+  --tx: #0f172a;
+  --tx2: #2f3c50;
+  --pr: #3730a3;
+  --prr: 55, 48, 163;
+  --ac: #074a5e; /* deeper than the theme's: it stands on a blue sky, not on white */
+  --acr: 7, 74, 94;
+  --glass: rgba(255, 255, 255, 0.60);
+  --glass2: rgba(255, 255, 255, 0.78);
+  --gbrd: rgba(15, 23, 42, 0.09);
+  --gbrd2: rgba(15, 23, 42, 0.16);
+  --shdw: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 18px 40px -20px rgba(15, 23, 42, 0.22);
+  --btntx: #ffffff;
+  --coffee: #92400e;
+  --co-mix-to: #000000;
+  --co-mix-pct: 62%;
+  --li-text: #0a66c2;
+  --coffee-rgb: 146, 64, 14;
+  --ok: #047857;
+  --ok-rgb: 4, 120, 87;
+}
+.scene-night {
+  --bg: #090e1c;
+  --tx: #f1f5f9;
+  --tx2: #94a3b8;
+  --pr: #818cf8;
+  --prr: 129, 140, 248;
+  --ac: #22d3ee;
+  --acr: 34, 211, 238;
+  --glass: rgba(255, 255, 255, 0.05);
+  --glass2: rgba(255, 255, 255, 0.085);
+  --gbrd: rgba(255, 255, 255, 0.10);
+  --gbrd2: rgba(255, 255, 255, 0.18);
+  --shdw: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 22px 50px -22px rgba(0, 0, 0, 0.75);
+  --btntx: #0b1120;
+  --coffee: #f59e0b;
+  --co-mix-to: #ffffff;
+  --co-mix-pct: 75%;
+  --li-text: #70b5f9;
+  --coffee-rgb: 245, 158, 11;
+  --ok: #34d399;
+  --ok-rgb: 52, 211, 153;
+}
+.scene-day, .scene-night { color: var(--tx); }
+.scene-on .status-pill { color: var(--tx); }
+.scene-on .btn-link { color: var(--tx); text-shadow: 0 0 12px var(--bg), 0 0 5px var(--bg); } /* it stands on moving water, with no panel of its own */
 .scene-on .orbit-wrap { opacity: 0; visibility: hidden; }
 .season-caption { display: none; }
 :host-context(.festive-season) .season-caption { width: min(360px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }

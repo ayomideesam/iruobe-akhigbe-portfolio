@@ -6,6 +6,7 @@ import { ThemeService } from '../core/services/theme.service';
 import { uiScale } from '../core/utils/ui-scale';
 import { AULD_LANG_SYNE, Chimes, JINGLE_BELLS, Note } from './engine/chimes';
 import { FestiveMood, fieldMoodFor } from './field-moods';
+import { everyMinute, hourOf } from './home-night';
 import { Stage, StageLayout, StageMood } from './engine/stage';
 
 const MOODS: Record<string, Omit<StageMood, 'dark'>> = {
@@ -116,6 +117,8 @@ export class SeasonStageComponent implements AfterViewInit {
         return; // No WebGL2: the page keeps its everyday hero.
       }
       this.stage.onRing = (bell, velocity) => this.chimes.ring(bell, velocity);
+      this.tellTime();
+      this.destroyed(everyMinute(() => { this.tellTime(); this.draw(); }));
       this.listen();
       this.dress(this.season.day(), this.theme.isDarkTheme(), !!this.season.hero());
     });
@@ -149,6 +152,14 @@ export class SeasonStageComponent implements AfterViewInit {
       if (midnight) { stage.fireworks(18); this.playTune(); }
       else if (home && day === '2027-01-01') stage.fireworks(5);
     }).catch(() => undefined); // A missing file leaves the everyday hero in place.
+  }
+
+  /** The lagoon keeps the visitor's own hour. */
+  private tellTime(): void {
+    const { stage } = this;
+    if (!stage) return;
+    stage.setHour(hourOf(this.season.wallClock()));
+    if (stage.bright !== this.season.sceneBright()) this.season.sceneBright.set(stage.bright);
   }
 
   private measure(): void {
