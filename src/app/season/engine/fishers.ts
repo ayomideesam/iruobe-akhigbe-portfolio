@@ -40,7 +40,8 @@ export interface FishingWater {
   /** What already floats there or covers the water, from left to right edge. */
   taken: readonly (readonly [from: number, to: number])[];
 }
-export interface FishingSpot { x: number; line: number; hull: number; net: { left: number; right: number } }
+/** `room` is how far the boat can go either way without touching what is there. */
+export interface FishingSpot { x: number; line: number; hull: number; room: number; net: { left: number; right: number } }
 
 /**
  * Open water for the boat: nearer than the canoe passes, further out than the buoys. Where nothing is wide enough, as on a phone beside
@@ -51,11 +52,12 @@ export function fishingSpot({ w, horizon, near, metre, taken }: FishingWater): F
   let from = 4;
   for (const [a, b] of [...taken].sort((p, q) => p[0] - q[0])) { if (a > from) free.push([from, a]); from = Math.max(from, b); }
   if (w - 4 > from) free.push([from, w - 4]);
-  const at = (x: number, k: number, hull: number): FishingSpot => ({ x, line: horizon + (near - horizon) * k, hull, net: { left: x + BOY * hull, right: x + REACH * hull } });
+  const at = (x: number, k: number, hull: number, room = 0): FishingSpot => ({ x, line: horizon + (near - horizon) * k, hull, room, net: { left: x + BOY * hull, right: x + REACH * hull } });
   const [a, b] = free.reduce((best, gap) => gap[1] - gap[0] > best[1] - best[0] ? gap : best, [0, 0]);
   for (const k of [.34, .3, .27]) {
     const hull = FISHERS.metres * metre * k;
-    if (b - a >= (.5 + REACH) * hull + 8) return at((a + b) / 2 - (REACH - .5) / 2 * hull, k, hull);
+    const spare = b - a - (.5 + REACH) * hull - 8;
+    if (spare >= 0) return at((a + b) / 2 - (REACH - .5) / 2 * hull, k, hull, spare / 2);
   }
   const k = .27, hull = FISHERS.metres * metre * k;
   return b - a >= (REACH - BOY) * hull ? at(b - REACH * hull, k, hull) : null;
@@ -64,10 +66,12 @@ export function fishingSpot({ w, horizon, near, metre, taken }: FishingWater): F
 /** By daylight only, sunrise to sunset around New Year: small boats are off the lagoon before dark. */
 export const atWork = (clock: number): boolean => clock >= 7 && clock < 18.5;
 
-/** Steps of paddling before a cast: about six to twelve seconds, and never the same twice running. */
-export function patience(random: () => number): number {
-  const steps = 2 * ROUND + Math.floor(random() * 3) * ROUND;
-  return random() < .5 ? steps : steps - ROUND + BACK;
+/** Steps of paddling before a cast: about six to twelve seconds, or as many as it takes to get to the next place. */
+export function patience(random: () => number, least = 0): number {
+  let steps = 2 * ROUND + Math.floor(random() * 3) * ROUND;
+  if (random() >= .5) steps += BACK - ROUND;
+  while (steps / PADDLE < least) steps += ROUND;
+  return steps;
 }
 
 /** Somebody calls: how many steps are left until the paddle is back beside its owner and the net can go. */
@@ -89,8 +93,14 @@ const thrown = UNDER / THROW, soaked = SOAKS * SOAK.length / WAIT;
 export const NET_IN = thrown, NET_OUT = thrown + 2 / THROW + soaked + (CLEAR - SOAK[0]) / HAUL;
 const WHOLE = thrown + 2 / THROW + soaked + (CAST - SOAK[0]) / HAUL;
 
-/** Eight casts in ten bring up fish: the first one does, and there are never two empty nets in a row. */
-export const luckAfter = (last: Luck | null, random: () => number): Luck => last === 'fish' && random() < .25 ? 'none' : 'fish';
+/** One time out on the water: four or five casts, and which of them comes up empty, if any. */
+export interface Outing { casts: number; blank: number }
+/** It is the third that does, nine times in ten: one cast in five over all. */
+export const outing = (random: () => number): Outing => ({ casts: random() < .5 ? 4 : 5, blank: random() < .9 ? 2 : -1 });
+export const luckOf = (cast: number, { blank }: Outing): Luck => cast === blank ? 'none' : 'fish';
+
+/** Where they lie for a cast, off their middle: forward after a catch, further back after the next, then again where they were lucky. */
+export const placeOf = (cast: number, { hull, room }: FishingSpot): number => [0, Math.min(.5 * hull, room), -Math.min(.35 * hull, room), Math.min(.5 * hull, room), 0][cast % 5];
 
 /** The picture `t` seconds into a turn of `steps` of paddling, one cast and what came of it. Null when the turn is over. */
 export function castAt(t: number, steps: number, luck: Luck | null = null): number | null {

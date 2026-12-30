@@ -4,7 +4,7 @@ import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, go
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
 import { Hatch, TARPON, flyAt, lull, openHatch, shoo } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
-import { FISHERS, FishingSpot, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, luckAfter, paddling, patience, sooner, throwsAt } from './fishers';
+import { FISHERS, FishingSpot, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, luckOf, outing, paddling, patience, placeOf, sooner, throwsAt } from './fishers';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture, pictureOf } from './gl';
 import { Hour, LIT, besideWords, hourAt, swell } from './hours';
@@ -179,6 +179,8 @@ export class Stage {
   private readonly rock = { a: 0, v: 0 };
   /** The teenagers with the net: since when their turn runs, how long they paddle before the throw, how far off their place they are and how much of them is there. */
   private readonly net = { from: -1, steps: 0, off: 0, seen: 0, a: 0, v: 0 };
+  /** This time out: which cast they are at, how far they lie from the middle of their place, and how fast they are going. */
+  private readonly trip = { ...outing(Math.random), cast: 0, at: 0, pace: 0 };
   /** What this cast brings up, and what the one before it did. Null until the pictures of it are here. */
   private luck: { now: Luck | null; last: Luck | null } = { now: null, last: null };
   /** Their place, and what it was found for. */
@@ -651,7 +653,7 @@ export class Stage {
     if (this.still ? !atWork(this.clockHour) : net.seen <= 0) return null;
     const spot = this.fishingPlace(L);
     if (!spot) return null;
-    const drift = this.still ? 0 : net.off + Math.sin(this.time * .13) * spot.hull * .03, x = spot.x + drift - this.ptr.cam * 22 * (spot.line - this.horizon) / Math.max(1, this.raftBase - this.horizon);
+    const drift = this.still ? 0 : net.off + this.trip.at + Math.sin(this.time * .13) * spot.hull * .03, x = spot.x + drift - this.ptr.cam * 22 * (spot.line - this.horizon) / Math.max(1, this.raftBase - this.horizon);
     return { ...spot, x };
   }
 
@@ -676,23 +678,28 @@ export class Stage {
     const { net } = this, spot = this.art.has('fishers') ? this.fishingPlace(L) : null, out = atWork(this.clockHour);
     net.v += (-16 * net.a - 1.7 * net.v) * dt; net.a = Math.max(-1.2, Math.min(1.2, net.a + net.v * dt));
     if (!spot) return;
-    const turn = () => {
-      net.from = this.time; net.steps = patience(Math.random);
-      const last = this.luck.now ?? this.luck.last;
-      this.luck = { now: this.art.has('catch') ? luckAfter(last, Math.random) : null, last };
+    const { trip } = this, speed = canoePace(L.w);
+    const turn = (cast: number) => {
+      if (cast >= trip.casts) { Object.assign(trip, outing(Math.random)); cast = 0; }
+      trip.cast = cast;
+      net.from = this.time; net.steps = patience(Math.random, Math.abs(placeOf(cast, spot) - trip.at) / speed * 1.1 + 1.5);
+      this.luck = { now: this.art.has('catch') ? luckOf(cast, trip) : null, last: this.luck.now ?? this.luck.last };
     };
     if (this.hurry > 6 && this.time - this.hourSet < .25) { // a whole day is running past: nobody could row that fast
       net.seen = Math.max(0, Math.min(1, net.seen + (out ? dt : -dt) * 1.6)); net.off = 0;
     } else if (net.from < 0) { // they were here before the visitor
       if (out) net.seen = 1e-3;
     } else if (net.seen > 0 && net.seen < 1) net.seen = out || net.off ? Math.min(1, net.seen + dt * .8) : 0;
-    if (net.from < 0) { if (net.seen > 0) turn(); return; }
-    if (!this.luck.now && this.art.has('catch') && this.time - net.from < throwsAt(net.steps)) this.luck.now = luckAfter(this.luck.last, Math.random); // they came while the boat was already there
-    const pace = canoePace(L.w) * dt, t = this.time - net.from, done = castAt(t, net.steps, this.luck.now) === null;
-    if (net.seen <= 0) { if (out) { net.off = -spot.x - spot.hull; net.seen = 1; turn(); } return; }
-    if (net.off < 0) { net.off = Math.min(0, net.off + pace); if (!net.off) turn(); return; }
+    if (net.from < 0) { if (net.seen > 0) turn(0); return; }
+    if (!this.luck.now && this.art.has('catch') && this.time - net.from < throwsAt(net.steps)) this.luck.now = luckOf(trip.cast, trip); // they came while the boat was already there
+    const pace = speed * dt, t = this.time - net.from, done = castAt(t, net.steps, this.luck.now) === null;
+    if (net.seen <= 0) { if (out) { trip.at = trip.pace = 0; net.off = -spot.x - spot.hull; net.seen = 1; turn(0); } return; }
+    if (net.off < 0) { net.off = Math.min(0, net.off + pace); if (!net.off) turn(0); return; }
     if (net.off > 0) { net.off += pace; if (spot.x + net.off > L.w + spot.hull) { net.seen = 0; net.off = 0; } return; }
-    if (done) { if (!out) net.off = pace || 1; turn(); return; }
+    // They paddle over while the net waits, and lie still for the cast.
+    const want = t < throwsAt(net.steps) ? Math.max(-speed, Math.min(speed, (placeOf(trip.cast, spot) - trip.at) * .9)) : 0;
+    trip.pace += (want - trip.pace) * Math.min(1, dt * 1.4); trip.at += trip.pace * dt;
+    if (done) { if (!out) net.off = pace || 1; turn(trip.cast + 1); return; }
     const s = t - throwsAt(net.steps), now = this.fishers();
     if (!now) return;
     const metre = now.hull / FISHERS.metres, at = { line: now.line + 1.5, metre, way: 1, along: 0 } as Leap;

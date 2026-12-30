@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canoeAt } from './canoe';
-import { CATCH, FISHERS, FishingWater, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, luckAfter, paddling, patience, sooner, throwsAt } from './fishers';
+import { CATCH, FISHERS, FishingWater, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, luckOf, outing, paddling, patience, placeOf, sooner, throwsAt } from './fishers';
 
 /** Real measurements of the page: with the tree, and from 5 January without it. */
 const WATERS: Record<string, FishingWater> = {
@@ -94,17 +94,39 @@ describe('castAt() with a catch', () => {
   });
 });
 
-describe('luckAfter()', () => {
-  it('should bring up fish eight times in ten, and never nothing twice running', () => {
-    let seed = 7, last: Luck | null = null, fish = 0, twice = 0;
-    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (let i = 0; i < 20000; i++) { const luck = luckAfter(last, random); if (luck === 'fish') fish++; else if (last === 'none') twice++; last = luck; }
-    expect(fish / 20000).toBeCloseTo(.8, 1.5);
-    expect(twice).toBe(0);
+describe('an outing', () => {
+  let seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const outings = Array.from({ length: 4000 }, () => outing(random));
+
+  it('should last four or five casts and bring up fish eight times in ten', () => {
+    const casts = outings.flatMap(o => Array.from({ length: o.casts }, (_, i) => luckOf(i, o)));
+    expect(new Set(outings.map(o => o.casts))).toEqual(new Set([4, 5]));
+    expect(casts.filter(l => l === 'fish').length / casts.length).toBeCloseTo(.8, 1.5);
   });
 
-  it('should give the first cast a visitor sees a catch', () => {
-    expect(luckAfter(null, () => 0)).toBe('fish');
+  it('should begin with a catch and never bring up nothing twice', () => {
+    for (const o of outings) { expect(luckOf(0, o)).toBe('fish'); expect(Array.from({ length: o.casts }, (_, i) => luckOf(i, o)).filter(l => l === 'none').length).toBeLessThan(2); }
+  });
+
+  it('should go forward after a catch, further back after the next, and return to where they were lucky', () => {
+    const spot = fishingSpot(WATERS['a desktop'])!, at = [0, 1, 2, 3].map(c => placeOf(c, spot));
+    expect(at[1]).toBeGreaterThan(at[0]);
+    expect(at[2]).toBeLessThan(at[0]);
+    expect(at[3]).toBe(at[1]);
+  });
+
+  it.each(Object.entries(WATERS))('should stay in open water wherever they go on %s', (_, water) => {
+    const spot = fishingSpot(water)!;
+    for (let c = 0; c < 5; c++) {
+      const by = placeOf(c, spot), left = spot.net.left + by, right = spot.net.right + by;
+      expect(right).toBeLessThanOrEqual(water.w);
+      for (const [from, to] of water.taken) expect(right <= from || left >= to).toBe(true);
+    }
+  });
+
+  it('should have time to get there before the throw', () => {
+    for (const r of [0, .4, .6, .99]) { const steps = patience(() => r, 17); expect(throwsAt(steps)).toBeGreaterThanOrEqual(17); expect(Math.abs(castAt(throwsAt(steps) - .02, steps)! - 65)).toBeLessThanOrEqual(1); }
   });
 });
 
