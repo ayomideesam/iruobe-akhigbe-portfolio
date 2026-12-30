@@ -10,11 +10,13 @@ import { everyMinute } from './home-night';
 import { LAST_CAMPAIGN_DAY, sceneryOf } from './engine/art';
 import { moonTurn } from './engine/moon';
 import { DAY_RUN, LIGHTS, clockOf, dayFrom, hourOf } from './engine/hours';
-import { Box, Stage, StageLayout } from './engine/stage';
+import { Box, Crew, Stage, StageLayout } from './engine/stage';
 import { WaterSound } from './engine/water-sound';
 import { Anchor, ElectionCardComponent } from './election-card.component';
 
 /** Anything the visitor may be trying to use. The scene never steals its clicks. */
+/** What is called back from each boat. */
+const GREETING: Record<Crew, string> = { canoe: 'How far!', fishers: 'Fish dey o!' };
 const CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [tabindex="0"], .nav-pill';
 
 /** Time left until midnight in Lagos, as HHMMSS. */
@@ -42,7 +44,7 @@ export function boxed(el: Element): Element[] {
     <canvas #canvas aria-hidden="true"></canvas>
     @if (hint(); as h) { <span class="hint" aria-hidden="true" [style.left.px]="h.x" [style.top.px]="h.y"><i></i><b>Tap the water</b></span> }
     <span #bubble class="bubble" aria-hidden="true" [class.show]="calling()">2027! 2027! Enter with your change!</span>
-    <span #hello class="bubble hello" aria-hidden="true" [class.show]="greeting()">How far!</span>
+    <span #hello class="bubble hello" aria-hidden="true" [class.show]="greeting()">{{ greeting() || called }}</span>
     @if (votes()) {
       <!-- The buoys and flags are paint. This is where a keyboard finds them. -->
       <button #vote type="button" class="vote" aria-label="Nigeria votes on Saturday 16 January 2027. More" (focus)="standOnVote()" (click)="openVote()"></button>
@@ -86,8 +88,9 @@ export class SeasonStageComponent implements AfterViewInit {
   private readonly bubble = viewChild.required<ElementRef<HTMLElement>>('bubble');
   private readonly hello = viewChild.required<ElementRef<HTMLElement>>('hello');
   protected readonly calling = signal(false);
-  /** Somebody in the canoe calls back. */
-  protected readonly greeting = signal(false);
+  /** What somebody on the water calls back, and the last thing they said: it stays while the bubble fades. */
+  protected readonly greeting = signal('');
+  protected called = GREETING.canoe;
   private greetUntil = 0;
   /** Where a phone is shown that the water answers to a touch. */
   protected readonly hint = signal<{ x: number; y: number } | null>(null);
@@ -253,7 +256,8 @@ export class SeasonStageComponent implements AfterViewInit {
     if (call !== this.calling()) this.calling.set(call);
     if (d && call) this.bubble().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - 290, d.x - d.w * .1))}px, ${d.y - 34}px)`;
     const greets = now < this.greetUntil, crew = greets ? stage.crew() : null;
-    if (!!crew !== this.greeting()) this.greeting.set(!!crew);
+    const says = crew ? this.called : '';
+    if (says !== this.greeting()) this.greeting.set(says);
     if (crew) this.hello().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - 90, crew.x - 12))}px, ${crew.y - 34}px)`;
     if (!this.still || greets) this.draw();
   };
@@ -279,7 +283,7 @@ export class SeasonStageComponent implements AfterViewInit {
       stage.pointer(x, y, y < this.box.h);
       const news = free(e) && !!this.season.hero() && !!stage.campaignAt(x, y);
       if (e.pointerType === 'mouse') card?.over(news ? () => this.inWindow(stage.campaignAt(x, y)) : null);
-      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.buoyAt(x, y) >= 0 || stage.birdAt(x, y) || stage.overPiece(x, y) || stage.canoeUnder(x, y)));
+      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.buoyAt(x, y) >= 0 || stage.birdAt(x, y) || stage.overPiece(x, y) || !!stage.boatAt(x, y)));
       this.setCursor(hot ? 'pointer' : '');
     }, on);
     document.addEventListener('pointerleave', () => { this.stage?.pointer(-1e4, -1e4, false); this.voteCard()?.over(null); }, on);
@@ -302,7 +306,10 @@ export class SeasonStageComponent implements AfterViewInit {
       else if (stage.buoyAt(x, y) >= 0) { this.water.wake(); stage.knockBuoy(stage.buoyAt(x, y)); } // a plain one, after the campaign
       else if (stage.birdAt(x, y, touch ? 36 : 24)) { this.water.wake(); stage.startle(x, y); this.learnt(); }
       else if (stage.overPiece(x, y)) this.play();
-      else if (stage.canoeUnder(x, y, touch ? 14 : 6)) { this.water.wake(); stage.hail(); this.greetUntil = performance.now() + 2400; this.learnt(); }
+      else if (stage.boatAt(x, y, touch ? 14 : 6)) {
+        const crew = stage.boatAt(x, y, touch ? 14 : 6) as Crew;
+        this.water.wake(); stage.hail(crew); this.called = GREETING[crew]; this.greetUntil = performance.now() + 2400; this.learnt();
+      }
       else if (stage.splash(x, y)) { this.water.wake(); this.learnt(); }
       this.draw();
     }, on);

@@ -33,7 +33,7 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
     } @else if (season.lagoon()) {
       <div class="words">
         <p class="title">The Lagos lagoon, on your time</p>
-        <p class="note">Morning, noon or night, it follows your own clock. Tap the water, the birds or the canoe.</p>
+        <p class="note">Morning, noon or night, it follows your own clock. Tap the water, the birds or a canoe.</p>
       </div>
       <div class="pair">
         <button type="button" class="act day" (click)="day()" [attr.aria-label]="season.dayRunning() ? 'Stop the day' : null">{{ season.dayLabel() }}</button>

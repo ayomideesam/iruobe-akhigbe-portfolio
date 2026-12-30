@@ -1,0 +1,97 @@
+/**
+ * fishers.webp: two teenagers with a cast net, in rows of nine. 60 pictures of one cast (swing, throw, haul in), then twelve in which
+ * the net waits and the one at the back moves the paddle from behind him to in front. All sizes are pixels of that file.
+ */
+export const FISHERS = {
+  frames: 72, columns: 9, w: 290, h: 132, gap: 3,
+  /** The boat: its length, its middle from the left of a picture, and its length in metres (the one standing is 1.68 m). */
+  hull: 223, middle: 116.5, metres: 5.2,
+  /** How much of a picture is under water. */
+  draught: .036
+} as const;
+
+const CAST = 60, STROKE = 12;
+/** The first picture in which the net is under water, and the one in which it hangs clear of it again. */
+const UNDER = 22, CLEAR = 49;
+/** Pictures of the line running into the water, for as long as the net is left to sink. */
+const SOAK = [24, 25, 26, 27, 28, 27, 26, 25] as const, SOAKS = 3;
+/** Pictures a second: paddling, throwing (as filmed), waiting for the net, hauling. */
+const PADDLE = 7, THROW = 12, WAIT = 5, HAUL = 9;
+/** Once round for the paddle, starting beside its owner: there it is where the cast begins and ends. It passes there on the way back too. */
+const ROUND = 2 * (STROKE - 1), BESIDE = 5, BACK = ROUND - 2 * BESIDE;
+
+/** As fractions of the hull, from its middle: the one who throws, and as far as the open net reaches. */
+const BOY = .1, REACH = .76;
+
+export interface FishingWater {
+  w: number; horizon: number;
+  /** The waterline of whatever floats nearest the viewer, and pixels in a metre there. */
+  near: number; metre: number;
+  /** What already floats there or covers the water, from left to right edge. */
+  taken: readonly (readonly [from: number, to: number])[];
+}
+export interface FishingSpot { x: number; line: number; hull: number; net: { left: number; right: number } }
+
+/**
+ * Open water for the boat: nearer than the canoe passes, further out than the buoys. Where nothing is wide enough, as on a phone beside
+ * the tree, its stern lies behind whatever is there and the one with the net stays in sight. Null where not even that fits.
+ */
+export function fishingSpot({ w, horizon, near, metre, taken }: FishingWater): FishingSpot | null {
+  const free: [number, number][] = [];
+  let from = 4;
+  for (const [a, b] of [...taken].sort((p, q) => p[0] - q[0])) { if (a > from) free.push([from, a]); from = Math.max(from, b); }
+  if (w - 4 > from) free.push([from, w - 4]);
+  const at = (x: number, k: number, hull: number): FishingSpot => ({ x, line: horizon + (near - horizon) * k, hull, net: { left: x + BOY * hull, right: x + REACH * hull } });
+  const [a, b] = free.reduce((best, gap) => gap[1] - gap[0] > best[1] - best[0] ? gap : best, [0, 0]);
+  for (const k of [.34, .3, .27]) {
+    const hull = FISHERS.metres * metre * k;
+    if (b - a >= (.5 + REACH) * hull + 8) return at((a + b) / 2 - (REACH - .5) / 2 * hull, k, hull);
+  }
+  const k = .27, hull = FISHERS.metres * metre * k;
+  return b - a >= (REACH - BOY) * hull ? at(b - REACH * hull, k, hull) : null;
+}
+
+/** By daylight only, sunrise to sunset around New Year: small boats are off the lagoon before dark. */
+export const atWork = (clock: number): boolean => clock >= 7 && clock < 18.5;
+
+/** Steps of paddling before a cast: about six to twelve seconds, and never the same twice running. */
+export function patience(random: () => number): number {
+  const steps = 2 * ROUND + Math.floor(random() * 3) * ROUND;
+  return random() < .5 ? steps : steps - ROUND + BACK;
+}
+
+/** Somebody calls: how many steps are left until the paddle is back beside its owner and the net can go. */
+export function sooner(t: number, steps: number): number {
+  const now = t * PADDLE;
+  if (now >= steps) return steps;
+  const round = Math.floor(now / ROUND) * ROUND;
+  return Math.min(steps, now <= round + BACK ? round + BACK : round + ROUND);
+}
+
+/** The picture of the paddle, `t` seconds after the last cast, or on the way home. */
+export function paddling(t: number): number {
+  const n = (Math.floor(t * PADDLE) + BESIDE) % ROUND;
+  return CAST + (n < STROKE ? n : ROUND - n);
+}
+
+const thrown = UNDER / THROW, soaked = SOAKS * SOAK.length / WAIT;
+/** Seconds after the throw begins when the net meets the water, and when it is out of it again. */
+export const NET_IN = thrown, NET_OUT = thrown + 2 / THROW + soaked + (CLEAR - SOAK[0]) / HAUL;
+const WHOLE = thrown + 2 / THROW + soaked + (CAST - SOAK[0]) / HAUL;
+
+/** The picture `t` seconds into a turn of `steps` of paddling and one cast. Null when the turn is over. */
+export function castAt(t: number, steps: number): number | null {
+  const wait = steps / PADDLE, s = t - wait;
+  if (s < 0) return paddling(t);
+  if (s >= WHOLE) return null;
+  const flown = SOAK[0] / THROW;
+  if (s < flown) return Math.floor(s * THROW);
+  if (s < flown + soaked) return SOAK[Math.floor((s - flown) * WAIT) % SOAK.length];
+  return Math.min(CAST - 1, SOAK[0] + Math.floor((s - flown - soaked) * HAUL));
+}
+
+/** Seconds into a turn at which the throw begins. */
+export const throwsAt = (steps: number): number => steps / PADDLE;
+
+/** Standing still, the canoe rests clear of them: to the right, or as far to the right as the screen goes. */
+export const besideThem = (spot: FishingSpot, canoe: number, w: number): number => Math.min(spot.x + spot.hull / 2 + canoe * .85, w - canoe * .55);

@@ -29,7 +29,7 @@ export const LAGOON_FS = NOISE + MOON_GLSL + `
 in vec2 vUv; out vec4 o;
 uniform sampler2D uTex,uTex2,uRefl,uMask,uMoon; uniform vec2 uRes,uPic; uniform vec4 uMap; // offset x, offset y, scale, horizon (px)
 uniform float uTime,uMix,uNight,uLamps,uDrift,uStir,uFine; uniform vec4 uSun,uMoonAt,uMoonTurn; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
-uniform vec3 uFloat[5]; uniform vec4 uRing[8]; // things afloat: x, waterline, half width (px). The last one is under way, to the right
+uniform vec3 uFloat[6]; uniform vec4 uRing[8]; // things afloat: x, waterline, half width (px). The fifth is under way, to the right
 const float FAR=7., SHORE=.6268;
 /** The rocks under the palms reach further down than the far shore does. */
 float rocks(float x){ return x>0.?max(min(.0172-.07*x,(.150-x)*.35),0.):0.; }
@@ -99,9 +99,9 @@ void main(){
     if(far>0.){ float row=sqrt(below+1.)*2.6, wide=15.+below*.7;
       float n=vn(vec2(px.x/wide+uTime*.32,row-uTime*.55))+vn(vec2(px.x/wide*1.7-uTime*.41+9.,row*1.45+uTime*.38))-1.;
       s+=vec2(.42,.085)*n*far*uStir; }
-    for(int i=0;i<5;i++) if(uFloat[i].z>0.){ // rings and a shadow round whatever floats
+    for(int i=0;i<6;i++) if(uFloat[i].z>0.){ // rings and a shadow round whatever floats
       vec2 q=(px-uFloat[i].xy)*vec2(1.,3.4)/uFloat[i].z; float d=length(q);
-      s+=q/max(d,.01)*sin(d*21.-uTime*3.1)*(i==4?.012:.05)*exp(-max(d-.9,0.)*2.6)*smoothstep(.5,.95,d); shade=max(shade,exp(-max(d-.72,0.)*5.));
+      s+=q/max(d,.01)*sin(d*21.-uTime*3.1)*(i>3?.012:.05)*exp(-max(d-.9,0.)*2.6)*smoothstep(.5,.95,d); shade=max(shade,exp(-max(d-.72,0.)*5.));
     }
     for(int i=0;i<8;i++){ // rings from a splash or a touch: x, y, radius, strength
       vec4 r=uRing[i]; if(r.w<=0.) continue; vec2 q=(px-r.xy)*vec2(1.,3.4); float d=length(q), len=2.6+r.z*.13, e=(d-r.z)/len;

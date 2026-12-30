@@ -1,7 +1,7 @@
 import type { Hour, Plate } from './hours';
 import type { StageMood } from './stage';
 
-export type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'buoy-plain' | 'aircraft' | 'flag' | 'canoe' | 'mullet' | 'tarpon' | 'birds' | 'bells' | 'garland';
+export type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'buoy-plain' | 'aircraft' | 'flag' | 'canoe' | 'fishers' | 'mullet' | 'tarpon' | 'birds' | 'bells' | 'garland';
 export type Scenery = Omit<StageMood, 'dark'>;
 
 const tree = { piece: 'tree', office: false, fireworksEvery: 0 } as const;

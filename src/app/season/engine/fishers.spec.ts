@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { canoeAt } from './canoe';
+import { FISHERS, FishingWater, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, paddling, patience, sooner, throwsAt } from './fishers';
+
+/** Real measurements of the page: with the tree, and from 5 January without it. */
+const WATERS: Record<string, FishingWater> = {
+  'a desktop with the tree': { w: 1440, horizon: 672, near: 758, metre: 71.5, taken: [[0, 685], [883, 1440]] },
+  'a desktop': { w: 1440, horizon: 551, near: 637, metre: 71.5, taken: [[0, 685], [1197, 1253]] },
+  'a tablet': { w: 820, horizon: 691, near: 813, metre: 60, taken: [[0, 390], [482, 520], [694, 732]] },
+  'a phone with the tree': { w: 390, horizon: 694, near: 743, metre: 60, taken: [[36, 88], [73, 317]] },
+  'a phone': { w: 390, horizon: 659, near: 717, metre: 60, taken: [[35, 89]] },
+  'the smallest phone': { w: 320, horizon: 472, near: 510, metre: 60, taken: [[30, 72]] }
+};
+
+describe('fishingSpot()', () => {
+  it.each(Object.entries(WATERS))('should keep the boy with the net in open water on %s', (_, water) => {
+    const spot = fishingSpot(water)!, { left, right } = spot.net;
+    expect(right).toBeLessThanOrEqual(water.w);
+    for (const [from, to] of water.taken) expect(right <= from || left >= to).toBe(true);
+  });
+
+  it.each(Object.entries(WATERS))('should lie further out than the buoys and nearer than the canoe on %s', (_, water) => {
+    const { line } = fishingSpot(water)!, depth = water.near - water.horizon;
+    const far = canoeAt(60, { ...water, buoy: 150, behind: [water.near], bridge: water.w * .86 })!;
+    expect(line).toBeLessThan(water.horizon + depth * .42);
+    expect(line).toBeGreaterThan(far.line);
+  });
+
+  it('should show the whole boat wherever there is room for it', () => {
+    const { x, hull, net } = fishingSpot(WATERS['a desktop'])!;
+    expect(x - hull / 2).toBeGreaterThan(685);
+    expect(net.right).toBeLessThan(1197);
+  });
+
+  it('should draw the boat to the scale of the water it lies on', () => {
+    const water = WATERS['a desktop'], { line, hull } = fishingSpot(water)!;
+    expect(hull / FISHERS.metres).toBeCloseTo(water.metre * (line - water.horizon) / (water.near - water.horizon), 1);
+  });
+
+  it('should stay away when nothing but a sliver of water is free', () => {
+    expect(fishingSpot({ w: 820, horizon: 790, near: 912, metre: 60, taken: [[0, 390], [409, 818]] })).toBeNull();
+  });
+});
+
+describe('atWork()', () => {
+  it('should be by daylight only: small boats are off the lagoon before dark', () => {
+    expect([5, 6.5, 19, 23, 0].some(atWork)).toBe(false);
+    expect([7.5, 12, 17.5].every(atWork)).toBe(true);
+  });
+});
+
+describe('castAt()', () => {
+  const steps = patience(() => 0), start = throwsAt(steps);
+  const film = (n: number) => { const all: number[] = []; for (let t = 0, p = castAt(0, n); p !== null; t += 1 / 60, p = castAt(t, n)) all.push(p); return all; };
+
+  it('should show pictures that are in the file, and all of the cast', () => {
+    const shown = new Set(film(steps));
+    for (const p of shown) expect(p >= 0 && p < FISHERS.frames).toBe(true);
+    for (let i = 0; i < 60; i++) expect(shown.has(i)).toBe(true);
+    expect(FISHERS.columns * (FISHERS.w + FISHERS.gap * 2)).toBeLessThanOrEqual(4096); // the widest picture a small phone takes
+  });
+
+  it('should never jump: each picture follows from the one before it', () => {
+    const beside = 65; // the paddle is beside its owner here, as it is where the cast begins and ends
+    for (const n of [0, .3, .5, .7, .99].map(r => patience(() => r))) film(n).reduce((a, b) => {
+      expect(Math.abs(a - b) <= 1 || Math.abs(a - beside) <= 1 && b === 0).toBe(true);
+      return b;
+    });
+    expect(paddling(0)).toBe(beside);
+  });
+
+  it('should throw in about two seconds, and take longer to haul the net in', () => {
+    expect(NET_IN).toBeGreaterThan(1.5);
+    expect(NET_IN).toBeLessThan(2.5);
+    expect(NET_OUT - NET_IN).toBeGreaterThan(6);
+    expect(castAt(start + NET_IN + .01, steps)).toBe(22);
+  });
+});
+
+describe('sooner()', () => {
+  it('should let the net go within two seconds of a call, without a jump of the paddle', () => {
+    const steps = patience(() => .99);
+    for (let t = 0; t < throwsAt(steps); t += .1) {
+      const wait = throwsAt(sooner(t, steps)) - t;
+      expect(wait).toBeGreaterThan(-.15);
+      expect(wait).toBeLessThan(2);
+      expect(Math.abs(castAt(throwsAt(sooner(t, steps)) - .02, sooner(t, steps))! - 65)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('should leave a cast alone that is already under way', () => {
+    expect(sooner(60, 44)).toBe(44);
+  });
+});
+
+describe('besideThem()', () => {
+  it.each(['a desktop', 'a phone', 'the smallest phone'])('should keep the resting canoe on the screen and off their boat on %s', name => {
+    const water = WATERS[name], spot = fishingSpot(water)!, canoe = 90, x = besideThem(spot, canoe, water.w);
+    expect(x + canoe / 2).toBeLessThanOrEqual(water.w);
+    expect(x - canoe / 2).toBeGreaterThan(spot.x + spot.hull * .1);
+  });
+});

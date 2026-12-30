@@ -4,6 +4,7 @@ import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, go
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
 import { Hatch, TARPON, flyAt, lull, openHatch, shoo } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
+import { FISHERS, FishingSpot, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, paddling, patience, sooner, throwsAt } from './fishers';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture, pictureOf } from './gl';
 import { Hour, LIT, besideWords, hourAt, swell } from './hours';
@@ -87,6 +88,8 @@ const GEMS: readonly RGB[] = [[.95, .16, .12], [1, .66, .2], [1, .66, .2], [.03,
 const SPARKS: readonly RGB[] = [[1, .5, .14], [1, .8, .42], [.36, .5, 1], [.2, .95, .72], [.85, .36, 1]];
 const ANGULAR: RGB = [1, .05, .2];
 
+/** Who can be called to on the water. */
+export type Crew = 'canoe' | 'fishers';
 interface Bell { cell: number; x: number; len: number; size: number; a: number; v: number; twist: number; tv: number; flash: number; rang: number }
 interface Glyph { ch: string; was: string; at: number }
 interface Bead { x: number; y: number; vx: number; vy: number; r: number; c: RGB; floor: number; /** Its own gravity, for water. */ g?: number }
@@ -100,7 +103,7 @@ const FAR_FISH = 40;
 /** Size of each lighter copy. */
 const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
   late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, raft: .72, 'raft-day': .72, float: .7,
-  buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
+  buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, fishers: .6, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
 };
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
 const DEEP_RING = .5;
@@ -174,6 +177,11 @@ export class Stage {
   /** How far the stroke of its crew has come, in seconds, until when they rest, and how the boat rocks. */
   private stroke = 0; private restUntil = -1;
   private readonly rock = { a: 0, v: 0 };
+  /** The teenagers with the net: since when their turn runs, how long they paddle before the throw, how far off their place they are and how much of them is there. */
+  private readonly net = { from: -1, steps: 0, off: 0, seen: 0, a: 0, v: 0 };
+  /** Their place, and what it was found for. */
+  private place: { key: string; spot: FishingSpot | null } = { key: '', spot: null };
+  private hailed: Crew = 'canoe';
   private leaps: Leap[] = [];
   private nextRun = -1;
   /** Fish far out. They come and go whatever the near ones do. */
@@ -270,6 +278,7 @@ export class Stage {
   async extras(): Promise<void> {
     if (this.L?.slot) await this.fetchArt('canoe');
     if (this.setOut < 0) this.setOut = this.time + DELAY;
+    if (this.L?.slot) await this.fetchArt('fishers');
     if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) { this.nextRun = this.time + 4; this.nextShoal = this.time + 1.5; } }
     if (this.L?.slot && !this.still) { await this.fetchArt('tarpon'); if (this.nextHatch < 0) this.nextHatch = this.time + 1; }
     if (this.L?.slot && !this.still) { await this.fetchArt('birds'); if (this.nextFlight < 0) this.nextFlight = this.time + FIRST_FLIGHT; }
@@ -369,6 +378,8 @@ export class Stage {
     if (this.hatch) shoo(this.hatch, this.time, x, y);
     const boat = this.canoe(), off = boat ? Math.hypot(x - boat.x, (y - boat.line) * 3) / boat.hull : 9;
     if (boat && off < 1.6) this.rock.v += (x < boat.x ? 1 : -1) * 2.2 * (1 - off / 1.6);
+    const young = this.fishers(), beside = young ? Math.hypot(x - young.x, (y - young.line) * 3) / young.hull : 9;
+    if (young && beside < 1.2) this.net.v += (x < young.x ? 1 : -1) * 1.6 * (1 - beside / 1.2);
     // The first touch always startles a fish, later ones now and then.
     if (this.art.has('mullet') && !this.leaps.length && !this.still && (this.taps++ === 0 || Math.random() < .34)) {
       const line = Math.max(y, mix(this.horizon, this.raftBase, .5));
@@ -403,26 +414,27 @@ export class Stage {
     if (length) this.hear('wings', x, .3 + .7 * Math.min(1, length / 6));
   }
 
-  /** The canoe under this point, unless the words are over it. */
-  canoeUnder(x: number, y: number, room = 6): boolean {
-    const c = this.canoe();
-    if (!c || Math.abs(x - c.x) > c.hull / 2 + room || y > c.line + room + 4 || y < c.line - c.hull * CANOE.h / CANOE.hull - room) return false;
-    return !this.L?.covers?.().some(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+  /** The boat under this point, unless the words are over it. The teenagers lie nearer than the canoe passes. */
+  boatAt(x: number, y: number, room = 6): Crew | null {
+    const under = (c: { x: number; line: number; hull: number } | null, tall: number) => !!c && Math.abs(x - c.x) < c.hull / 2 + room && y < c.line + room + 4 && y > c.line - c.hull * tall - room;
+    const crew = under(this.fishers(), .42) ? 'fishers' : under(this.canoe(), CANOE.h / CANOE.hull) ? 'canoe' : null;
+    return crew && !this.L?.covers?.().some(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) ? crew : null;
   }
 
-  /** A hand on the boat: it rocks, and the two on board stop to look. */
-  hail(): void {
-    const c = this.canoe();
+  /** A hand on a boat: it rocks. The two in the canoe stop to look, the teenagers show what their net can do. */
+  hail(crew: Crew): void {
+    const c = crew === 'canoe' ? this.canoe() : this.fishers();
     if (!c) return;
-    this.restUntil = this.time + 2.6;
-    if (!this.still) { this.rock.v += 2.4; this.ripple(c.x - c.hull * .3, c.line, .45); this.ripple(c.x + c.hull * .35, c.line, .4); }
+    this.hailed = crew;
+    if (crew === 'canoe') this.restUntil = this.time + 2.6; else this.net.steps = sooner(this.time - this.net.from, this.net.steps);
+    if (!this.still) { (crew === 'canoe' ? this.rock : this.net).v += crew === 'canoe' ? 2.4 : 1.7; this.ripple(c.x - c.hull * .3, c.line, .45); this.ripple(c.x + c.hull * .35, c.line, .4); }
     this.hear('canoe', c.x, .6);
   }
 
-  /** Where somebody on board would be heard from: over their heads. */
+  /** Where the one who was called would be heard from: over their heads. */
   crew(): { x: number; y: number } | null {
-    const c = this.canoe();
-    return c && { x: c.x, y: c.line - c.hull * .3 };
+    const c = this.hailed === 'canoe' ? this.canoe() : this.fishers();
+    return c && { x: c.x, y: c.line - c.hull * (this.hailed === 'canoe' ? .3 : .44) };
   }
 
   honk(): void { this.raft.hopV = -150; this.ripple(this.raft.x, this.raftBase, 1.6); }
@@ -563,6 +575,7 @@ export class Stage {
       raft.hopV += (-260 * raft.hop - 9 * raft.hopV) * dt; raft.hop += raft.hopV * dt;
       this.rock.v += (-16 * this.rock.a - 1.7 * this.rock.v) * dt; this.rock.a = Math.max(-1.4, Math.min(1.4, this.rock.a + this.rock.v * dt)); // however often it is tapped, it does not capsize
       if (this.setOut >= 0 && this.time > this.setOut) this.stroke += dt * (this.time > this.restUntil ? 1 : Math.max(0, 1 - (this.time - this.restUntil + 2.6) / .5));
+      if (L.slot) this.fish(L, dt);
       for (const k of this.knock) { k.v += (-22 * k.a - 1.5 * k.v) * dt; k.a += k.v * dt; }
       if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
       if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); this.soar(L); this.road += trafficAt(this.clockHour).pace * dt; }
@@ -602,8 +615,9 @@ export class Stage {
     const near = this.raftBase - 2, depth = near - this.horizon, [x0, , k] = this.frameOf(L, show.a);
     const at = { w: L.w, horizon: this.horizon, near, buoy: this.beside ? Math.min(230, Math.max(120, L.w * .125)) : Math.min(170, Math.max(104, L.w * .29)),
       behind: [...this.buoys().map(b => b.line), ...(this.bare ? [] : [this.base - 2])], bridge: x0 + show.a.w * k * .86 };
-    // Standing still, it rests in the open water beside the words.
-    const c = this.still ? canoeAt((L.w * (this.beside ? .6 : .72) + canoeLength(at.buoy) * .75) / canoePace(L.w), at) : canoeAt(this.time - this.setOut, at);
+    // Standing still, it rests in the open water beside the words, clear of the teenagers.
+    const young = this.still && this.fishers(), rest = young ? besideThem(young, canoeLength(at.buoy), L.w) : L.w * (this.beside ? .6 : .72);
+    const c = this.still ? canoeAt((rest + canoeLength(at.buoy) * .75) / canoePace(L.w), at) : canoeAt(this.time - this.setOut, at);
     return c && { ...c, x: c.x - this.ptr.cam * 22 * (c.line - this.horizon) / Math.max(1, depth) };
   }
 
@@ -620,6 +634,76 @@ export class Stage {
     p.v4('uLamp', [lamp[0], lamp[1], w / h, night * flicker]);
     this.quad(p, [left, -tall, left + w * unit, 0], [u / pic.w, v / pic.h, (u + w) / pic.w, (v + h) / pic.h]);
     p.f('uSink', 0).v4('uLamp', [0, 0, 0, 0]);
+  }
+
+  // ─── The teenagers with the net ───
+
+  /** Where they fish: the middle of the hull, its waterline and its length. */
+  private fishers(): FishingSpot | null {
+    const L = this.L, { net } = this;
+    if (!L?.slot || !this.art.has('fishers')) return null;
+    if (this.still ? !atWork(this.clockHour) : net.seen <= 0) return null;
+    const spot = this.fishingPlace(L);
+    if (!spot) return null;
+    const drift = this.still ? 0 : net.off + Math.sin(this.time * .13) * spot.hull * .03, x = spot.x + drift - this.ptr.cam * 22 * (spot.line - this.horizon) / Math.max(1, this.raftBase - this.horizon);
+    return { ...spot, x };
+  }
+
+  /** Found once for a layout, so that they do not hop about when a bus comes by. */
+  private fishingPlace(L: StageLayout): FishingSpot | null {
+    const { cam } = this.ptr, buoys = this.buoys(), key = [L.w, this.horizon, this.raftBase, this.mood.piece, this.mood.danfo, buoys.length].join();
+    if (this.place.key !== key) {
+      const dock = this.dock(L), x = dock.x + cam * 14, taken: [number, number][] = buoys.map(b => {
+        const at = b.x + cam * 22 * (b.line - this.horizon) / Math.max(1, this.raftBase - this.horizon), half = b.h * BUOY_SHAPE / 2;
+        return [at - half, at + half];
+      });
+      if (dock.w) taken.push([x - dock.w / 2, x + dock.w / 2]);
+      if (this.beside && L.text) taken.push([0, L.text.right + 6]);
+      if (this.mood.danfo !== 'none') taken.push([this.berth(L) - this.raftW / 2, this.berth(L) + this.raftW / 2]);
+      this.place = { key, spot: fishingSpot({ w: L.w, horizon: this.horizon, near: this.raftBase - 2, metre: this.metre(this.raftBase), taken }) };
+    }
+    return this.place.spot;
+  }
+
+  /** Their day: out in the morning, one cast after another, and home before dark. */
+  private fish(L: StageLayout, dt: number): void {
+    const { net } = this, spot = this.art.has('fishers') ? this.fishingPlace(L) : null, out = atWork(this.clockHour);
+    net.v += (-16 * net.a - 1.7 * net.v) * dt; net.a = Math.max(-1.2, Math.min(1.2, net.a + net.v * dt));
+    if (!spot) return;
+    const turn = () => { net.from = this.time; net.steps = patience(Math.random); };
+    if (this.hurry > 6 && this.time - this.hourSet < .25) { // a whole day is running past: nobody could row that fast
+      net.seen = Math.max(0, Math.min(1, net.seen + (out ? dt : -dt) * 1.6)); net.off = 0;
+    } else if (net.from < 0) { // they were here before the visitor
+      if (out) net.seen = 1e-3;
+    } else if (net.seen > 0 && net.seen < 1) net.seen = out || net.off ? Math.min(1, net.seen + dt * .8) : 0;
+    if (net.from < 0) { if (net.seen > 0) turn(); return; }
+    const pace = canoePace(L.w) * dt, t = this.time - net.from, done = castAt(t, net.steps) === null;
+    if (net.seen <= 0) { if (out) { net.off = -spot.x - spot.hull; net.seen = 1; turn(); } return; }
+    if (net.off < 0) { net.off = Math.min(0, net.off + pace); if (!net.off) turn(); return; }
+    if (net.off > 0) { net.off += pace; if (spot.x + net.off > L.w + spot.hull) { net.seen = 0; net.off = 0; } return; }
+    if (done) { if (!out) net.off = pace || 1; turn(); return; }
+    const s = t - throwsAt(net.steps), now = this.fishers();
+    if (!now) return;
+    const metre = now.hull / FISHERS.metres, at = { line: now.line + 1.5, metre, way: 1, along: 0 } as Leap;
+    if (s >= NET_IN && s - dt < NET_IN) { // the weights along its edge break the surface all round
+      for (let i = 0; i < 26; i++) this.drop(now.x + now.hull * (.22 + .46 * (Math.random() * 2 - 1)), at.line, at, (Math.random() - .5) * .6, .7 + 1.1 * Math.random());
+      this.ripple(now.x + now.hull * .22, at.line, .62); setTimeout(() => this.ripple(now.x + now.hull * .22, at.line, .42), 240);
+      this.hear('splash', now.x, .22);
+    }
+    if (s > NET_OUT - 1.1 && s < NET_OUT + 1.4 && Math.random() < dt * 16) this.drop(now.x + now.hull * (.29 + .03 * Math.random()), at.line - metre * .25 * Math.random(), at, 0, 0); // water running out of it
+    if (s >= NET_OUT && s - dt < NET_OUT) this.ripple(now.x + now.hull * .3, at.line, .3);
+  }
+
+  private drawFishers(L: StageLayout, mirror: boolean, night: number): void {
+    const c = this.fishers(), pic = this.art.get('fishers'), { tint } = this.hour, { net } = this;
+    if (!c || !pic) return;
+    const { w, h, gap, columns, middle, draught } = FISHERS, unit = c.hull / FISHERS.hull, t = this.time - net.from, n = this.still ? 0 : net.off ? paddling(t) : castAt(t, net.steps) ?? 0;
+    const u = (n % columns) * (w + gap * 2) + gap, v = Math.floor(n / columns) * (h + gap * 2) + gap, tall = h * unit, left = -middle * unit;
+    const wave = this.still ? { lift: 0, tilt: 0 } : swell(c.x - 70, this.time), tilt = wave.tilt * .7 + net.a * .07;
+    const p = this.sprite(L, mirror ? 1 : 0, c.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', tint.map(k => k * mix(1, .74, night)) as [number, number, number]).f('uSink', draught)
+      .f('uAlpha', this.still ? 1 : net.seen).v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', c.x, c.line + tall * draught + wave.lift * unit * .8);
+    this.quad(p, [left, -tall, left + w * unit, 0], [u / pic.w, v / pic.h, (u + w) / pic.w, (v + h) / pic.h]);
+    p.f('uSink', 0).f('uAlpha', 1);
   }
 
   // ─── Fish ───
@@ -702,6 +786,8 @@ export class Stage {
     if (d.w) taken.push({ x: d.x - d.w / 2, y: s.y, w: d.w, h: d.line + 6 - s.y, behind: this.raftBase });
     if (bus) taken.push({ x: bus.x - bus.w / 2, y: bus.y, w: bus.w, h: this.raftBase + 8 - bus.y, behind: this.raftBase + 4 });
     for (const b of this.buoys()) taken.push({ x: b.x - b.h * BUOY_SHAPE / 2, y: b.line - b.h, w: b.h * BUOY_SHAPE, h: b.h + 6 });
+    const young = this.fishers();
+    if (young) taken.push({ x: young.x - young.hull * .52, y: young.line - young.hull * .56, w: young.net.right - young.net.left + young.hull * .62, h: young.hull * .56 + 6, behind: young.line + 8 });
     return { w: L.w, horizon: this.horizon, near: this.raftBase, bottom: L.h - 70, metre: this.metre(this.raftBase), taken };
   }
 
@@ -1015,6 +1101,8 @@ export class Stage {
     const buoys = this.buoys();
     const canoe = this.canoe();
     this.p.lagoon.v3('uFloat[4]', canoe ? [canoe.x, canoe.line, canoe.hull * .46] : [0, 0, 0]);
+    const young = this.fishers();
+    this.p.lagoon.v3('uFloat[5]', young ? [young.x, young.line, young.hull * .46 * (this.still ? 1 : this.net.seen)] : [0, 0, 0]);
     for (let i = 0; i < 2; i++) this.p.lagoon.v3(`uFloat[${i + 2}]`, buoys[i] ? [buoys[i].x, buoys[i].line, buoys[i].h * BUOY_SHAPE * .5] : [0, 0, 0]);
     const deep = this.rings.filter(r => r.size > DEEP_RING).slice(-8);
     for (let i = 0; i < 8; i++) {
@@ -1046,6 +1134,7 @@ export class Stage {
     if (!mirror) this.drawCraft(L, px, night);
     this.drawBirds(L, mirror, night);
     this.drawCanoe(L, mirror, night);
+    this.drawFishers(L, mirror, night);
     const buoys = this.buoys();
     this.drawBuoys(L, mirror, night, buoys, b => b.line < this.raftBase);
     this.drawFish(L, mirror, night, false);
