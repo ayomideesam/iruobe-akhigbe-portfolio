@@ -357,7 +357,7 @@ h2 {
 }
 .scene-day, .scene-night { color: var(--tx); }
 .scene-on .status-pill { color: var(--tx); }
-.scene-on .btn-link { color: var(--tx); text-shadow: 0 0 12px var(--bg), 0 0 5px var(--bg); } /* it stands on moving water, with no panel of its own */
+.scene-on .btn-link { padding-inline: 14px; border-radius: 12px; color: var(--tx); background: color-mix(in srgb, var(--bg) 34%, transparent); } /* it stands on moving water */
 .scene-on .orbit-wrap { opacity: 0; visibility: hidden; }
 .season-caption { display: none; }
 :host-context(.festive-season) .season-caption { width: min(360px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }
