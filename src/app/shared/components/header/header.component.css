@@ -254,6 +254,30 @@
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15) inset, 0 8px 22px -4px rgba(var(--prr), 0.65);
     transform: scale(1.06);
 }
+/* A thumb gets 44px, though the switch is drawn smaller. */
+.theme-switch::after { content: ''; position: absolute; inset: -7px 0; }
+.sky-note {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    max-width: min(300px, 100%);
+    margin: 0;
+    padding: 11px 15px;
+    border-radius: 14px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--tx);
+    background: var(--bg);
+    border: 1px solid var(--gbrd2);
+    box-shadow: var(--shdw);
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+}
+.sky-note.on { opacity: 1; transform: none; }
+.sky-note:empty { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .sky-note { transition: none; } }
 .theme-switch:active .ts-knob { transform: scale(0.92) !important; }
 .ts-sun {
     position: absolute;
@@ -323,6 +347,7 @@
     gap: 8px;
 }
 .burger {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -335,6 +360,7 @@
     background: var(--glass);
     cursor: pointer;
 }
+.burger::after { content: ''; position: absolute; inset: -4px; }
 .burger span {
     width: 16px;
     height: 2px;

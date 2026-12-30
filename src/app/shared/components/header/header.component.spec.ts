@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, RouterModule } from '@angular/router';
+import { SeasonHero, SeasonService } from '../../../core/services/season.service';
 import { SharedModule } from '../../shared.module';
 import { HeaderComponent } from './header.component';
 
@@ -18,6 +19,35 @@ describe('HeaderComponent', () => {
       await vi.waitFor(() => expect(marked()).toEqual([name]));
     }
   }, 15_000); // the first test here compiles the whole shared module, which a busy machine cannot do in 5 seconds
+
+  describe('the light and dark switch on the lagoon', () => {
+    const page = (bottom: number | null) => {
+      TestBed.configureTestingModule({ imports: [SharedModule, RouterModule.forRoot([])] });
+      const season = TestBed.inject(SeasonService), section = document.createElement('section');
+      section.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+      season.hero.set(bottom === null ? null : { section } as unknown as SeasonHero);
+      season.sceneReady.set(bottom !== null);
+      const f = TestBed.createComponent(HeaderComponent);
+      f.detectChanges();
+      const flip = () => { f.componentInstance.toggleTheme(); f.detectChanges(); };
+      return { flip, note: () => (f.nativeElement as HTMLElement).querySelector('.sky-note')!.textContent!.trim(), done: () => f.destroy() };
+    };
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); localStorage.removeItem('iru-v2-theme'); });
+
+    it('should say once why the view above does not change', () => {
+      const { flip, note, done } = page(700);
+      expect(note()).toBe('');
+      flip();
+      expect(note()).toContain('your own time of day');
+      vi.advanceTimersByTime(8000); flip();
+      expect(note()).toBe('');
+      done();
+    });
+    it('should keep quiet where the switch changes everything in sight', () => {
+      for (const bottom of [null, 40]) { const { flip, note, done } = page(bottom); flip(); expect(note()).toBe(''); done(); TestBed.resetTestingModule(); }
+    });
+  });
 
   describe('phone menu on the keyboard', () => {
     const open = () => {

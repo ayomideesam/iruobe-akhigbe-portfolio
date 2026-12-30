@@ -7,6 +7,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { interval } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SeasonService } from 'src/app/core/services/season.service';
 import { ThemeService } from 'src/app/core/services/theme.service';
 
 interface HdrTier {
@@ -81,6 +82,8 @@ interface HdrTier {
         </div>
       }
       <app-season part="lights" />
+      <!-- Always there, so that a screen reader hears it fill. -->
+      <p class="sky-note" role="status" [class.on]="skyNote()">{{ skyNote() }}</p>
     </nav>
 
     <!-- Full-screen mobile menu -->
@@ -175,6 +178,7 @@ interface HdrTier {
 export class HeaderComponent implements OnInit, AfterViewInit {
   private router = inject(Router);
   private themeService = inject(ThemeService);
+  private season = inject(SeasonService);
   private destroyRef = inject(DestroyRef);
   private el = inject(ElementRef);
   private zone = inject(NgZone);
@@ -227,6 +231,7 @@ export class HeaderComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => clearTimeout(this.skyTimer));
     this.tick();
     // tick() writes to the DOM itself, so it must not re-check every view once a second.
     this.zone.runOutsideAngular(() => interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.tick()));
@@ -261,6 +266,19 @@ export class HeaderComponent implements OnInit, AfterViewInit {
   toggleTheme(): void {
     this.themeService.toggleTheme();
     this.spinFlip.update(v => !v);
+    this.explainSky();
+  }
+
+  /** On the lagoon the switch seems to do nothing: the view keeps the visitor's own hour and only the pages below change. Said once a visit. */
+  readonly skyNote = signal('');
+  private skyTold = false;
+  private skyTimer?: ReturnType<typeof setTimeout>;
+  private explainSky(): void {
+    const bottom = this.season.sceneReady() ? this.season.hero()?.section.getBoundingClientRect().bottom ?? 0 : 0;
+    if (this.skyTold || bottom < window.innerHeight * .5) return;
+    this.skyTold = true;
+    this.skyNote.set('The lagoon keeps your own time of day. The switch changes the pages below.');
+    this.skyTimer = setTimeout(() => this.skyNote.set(''), 7000);
   }
 
   toggleMenu(): void {
