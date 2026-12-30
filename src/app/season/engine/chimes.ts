@@ -30,6 +30,9 @@ export class Chimes {
   private out: GainNode | null = null;
   muted = false;
 
+  /** What a press has unlocked, for anything else that sounds here: phones allow a page only a few of these. */
+  get audio(): AudioContext | null { return this.ctx; }
+
   /** Call from a click or key press. */
   unlock(): void {
     if (!this.ctx) {
@@ -50,9 +53,17 @@ export class Chimes {
     void this.ctx.resume();
   }
 
+  /** A phone only lets a page sound once the finger is lifted, and needs a moment more. The first tap is still answered. */
+  private soon(run: () => void): void {
+    const { ctx } = this, at = performance.now();
+    if (!ctx || ctx.state === 'closed') return;
+    void ctx.resume().then(() => { if (ctx.state === 'running' && performance.now() - at < 400) run(); }).catch(() => undefined);
+  }
+
   ring(bell: number, velocity: number): void {
     const { ctx, out } = this;
-    if (!ctx || !out || this.muted || ctx.state !== 'running') return;
+    if (!ctx || !out || this.muted) return;
+    if (ctx.state !== 'running') { this.soon(() => this.ring(bell, velocity)); return; }
     const base = SCALE[bell] ?? 440;
     const level = Math.min(1, Math.max(.08, velocity)) * .3;
     const t = ctx.currentTime;
@@ -72,7 +83,8 @@ export class Chimes {
   /** Two-tone danfo horn. */
   horn(): void {
     const { ctx, out } = this;
-    if (!ctx || !out || this.muted || ctx.state !== 'running') return;
+    if (!ctx || !out || this.muted) return;
+    if (ctx.state !== 'running') { this.soon(() => this.horn()); return; }
     for (const f of [349, 440]) for (const at of [0, .2]) {
       const osc = ctx.createOscillator();
       const env = ctx.createGain();

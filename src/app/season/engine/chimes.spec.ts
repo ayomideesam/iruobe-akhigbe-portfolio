@@ -1,0 +1,36 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Chimes } from './chimes';
+
+describe('Chimes on a phone', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A browser that only starts the audio a moment after the finger is lifted. */
+  const phone = () => {
+    const made: unknown[] = [], param = { value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
+    const node = () => ({ gain: param, frequency: param, connect: (next: unknown) => next, start: vi.fn(), stop: vi.fn() });
+    const ctx = {
+      state: 'suspended', currentTime: 0, sampleRate: 100, destination: {}, createGain: node, createConvolver: node,
+      createBuffer: () => ({ getChannelData: () => new Float32Array(180) }), createOscillator: () => { const o = node(); made.push(o); return o; },
+      resume: () => Promise.resolve().then(() => { ctx.state = 'running'; }), close: () => Promise.resolve()
+    };
+    vi.stubGlobal('AudioContext', class { constructor() { return ctx; } });
+    return made;
+  };
+
+  it('should let the very first tap on a bell be heard', async () => {
+    const made = phone(), chimes = new Chimes();
+    chimes.unlock();
+    chimes.ring(0, 1);
+    await new Promise(r => setTimeout(r));
+    expect(made.length).toBeGreaterThan(0);
+  });
+
+  it('should stay silent when it is muted', async () => {
+    const made = phone(), chimes = new Chimes();
+    chimes.muted = true;
+    chimes.unlock();
+    chimes.ring(0, 1); chimes.horn();
+    await new Promise(r => setTimeout(r));
+    expect(made.length).toBe(0);
+  });
+});
