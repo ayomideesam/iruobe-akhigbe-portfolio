@@ -4,7 +4,7 @@ import { Hour, LIT, Plate, hourAt, swell } from './hours';
 import * as S from './shaders';
 
 export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug';
-type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'bells' | 'garland';
+type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'flag' | 'bells' | 'garland';
 type RGB = readonly [number, number, number];
 
 /** All lengths are CSS pixels inside the canvas. */
@@ -19,7 +19,7 @@ export interface StageLayout {
   /** Where the centrepiece stands, or null on pages that only have bells. */
   slot: { x: number; y: number; w: number; h: number } | null;
   /** The text the scene must stay quiet behind. */
-  text: { right: number; top: number; bottom: number } | null;
+  text: { left: number; right: number; top: number; bottom: number } | null;
   page: RGB;
 }
 
@@ -31,14 +31,16 @@ export interface StageMood {
   office: boolean;
   /** The danfo on its raft: crossing (29 Dec), parked and calling for passengers (30 Dec), or absent. */
   danfo: 'crossing' | 'parked' | 'none';
-  /** The channel buoys with the campaign poster are out. */
-  buoys: boolean;
+  /** The campaign is on: posters on the channel buoys, flags on the bridge. */
+  campaign: boolean;
   /** Seconds between fireworks when nobody asks for any. 0 means none. */
   fireworksEvery: number;
 }
 
 export const LETTERS = 'AKHIGBEIRUOBE';
 const FIRST_NAME = 7;
+/** Feet of the flagpoles on the bridge deck, the tower banner (left, bottom, width) and the height of a pole, in a painting 1920 wide. */
+const FLAGS = [[1528, 588], [1602, 577], [1806, 546], [1870, 538]] as const, TOWER = [1697, 482, 64] as const, FLAG_HEIGHT = 78;
 
 /**
  * Where each bell hangs, measured from the left of the nav. In one row a gap parts AKHIGBE from IRUOBE,
@@ -105,7 +107,7 @@ export class Stage {
   private readonly hdr: boolean;
 
   private L: StageLayout | null = null;
-  private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', buoys: false, fireworksEvery: 0 };
+  private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', campaign: false, fireworksEvery: 0 };
   private hour: Hour = hourAt(12);
   /** The shade behind the words: 0 is dark, for light words, and 1 is light haze, for dark ones. Below 0 before the first frame. */
   private haze = -1;
@@ -339,7 +341,7 @@ export class Stage {
       if (moon !== null) list.push('moon');
       if (piece === 'tree') dressed('tree'); else list.push(piece === 'mug' ? 'mug' : 'digits');
       if (danfo !== 'none') dressed('raft');
-      if (this.mood.buoys) list.push('buoy');
+      if (this.mood.campaign) list.push('buoy', 'flag');
     }
     return list;
   }
@@ -401,10 +403,10 @@ export class Stage {
 
   private buoys(): Buoy[] {
     const L = this.L;
-    if (!L?.slot || !this.mood.buoys || !this.art.has('buoy')) return [];
+    if (!L?.slot || !this.mood.campaign || !this.art.has('buoy')) return [];
     const dock = this.dock(L), still = dock.x + this.ptr.cam * 14, bus = this.mood.danfo === 'none' ? 0 : this.berth(L) + this.raftW / 2;
     return buoyPlaces({
-      w: L.w, horizon: this.horizon, near: this.raftBase - 2, words: this.beside && L.text ? L.text.right : null,
+      w: L.w, horizon: this.horizon, near: this.raftBase - 2, words: this.beside && L.text ? L.text.right : null, margin: L.text ? L.text.left - 20 : 0,
       left: still - dock.w / 2, right: Math.max(still + dock.w / 2, bus)
     }).map(b => ({ ...b, x: b.x - this.ptr.cam * 22 * (b.line - this.horizon) / Math.max(1, this.raftBase - this.horizon) }));
   }
@@ -540,6 +542,10 @@ export class Stage {
     [t.main, t.b1[0], t.b2[0]].forEach((b, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, b.texture); });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.drawBuoys(L, false, night, this.buoys(), b => this.ahead(b), this.still ? 1 : ease((this.time - this.inAt) / 1.1));
+    gl.disable(gl.BLEND);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   /** The paintings to draw: the later one, or the one with its lamps on, comes second. Falls back to whichever has arrived. */
@@ -584,6 +590,8 @@ export class Stage {
   private actors(L: StageLayout, mirror: boolean, px: number, night: number): void {
     const { gl } = this;
     gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.drawFlags(L, mirror, night);
     gl.blendFunc(gl.ONE, gl.ONE);
     const wide = L.w >= 900;
     for (const b of this.bursts) {
@@ -596,11 +604,11 @@ export class Stage {
     gl.bindVertexArray(this.empty);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const buoys = this.buoys();
-    this.drawBuoys(L, mirror, night, buoys, b => b.line < this.base);
+    this.drawBuoys(L, mirror, night, buoys, b => b.line < this.raftBase);
     this.centrepiece(L, mirror, night);
     if (!mirror) this.drawRings(L, night);
     this.drawRaft(L, mirror);
-    this.drawBuoys(L, mirror, night, buoys, b => b.line >= this.base);
+    this.drawBuoys(L, mirror, night, buoys, b => b.line >= this.raftBase && (mirror || !this.ahead(b)));
     this.drawBeads(L, mirror, px);
   }
 
@@ -687,16 +695,35 @@ export class Stage {
     this.quad(p, [-w / 2, -tall, w / 2, h * .1], [0, 0, 1, 1]);
   }
 
-  private drawBuoys(L: StageLayout, mirror: boolean, night: number, buoys: Buoy[], here: (b: Buoy) => boolean): void {
+  /** Party flags on the deck of the bridge and one banner across its tower. Places are pixels of the painting. */
+  private drawFlags(L: StageLayout, mirror: boolean, night: number): void {
+    const pic = this.art.get('flag'), show = this.painting(), { tint } = this.hour;
+    if (!pic || !show || !this.mood.campaign) return;
+    const [x0, y0, k] = this.frameOf(L, show.a), unit = show.a.w / 1920 * k;
+    const p = this.sprite(L, mirror ? 1 : 0, this.horizon, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v4('uA', [1, 0, 0, 1])
+      .v3('uGrade', tint.map(c => mix(c, Math.max(c, .5), night)) as [number, number, number]);
+    const hang = (x: number, y: number, w: number, h: number, uv: readonly number[], wind: number, phase: number) => {
+      p.f('uCloth', wind).f('uSheen', phase).v2('uT', x0 + x * unit, y0 + y * unit);
+      this.quad(p, [0, -h * unit, w * unit, 0], uv);
+    };
+    hang(TOWER[0], TOWER[1], TOWER[2], TOWER[2] * 413 / 300, [20 / 360, 30 / 620, 320 / 360, 443 / 620], .12, 0);
+    FLAGS.forEach(([x, y], i) => hang(x, y, FLAG_HEIGHT * pic.w / pic.h, FLAG_HEIGHT, [0, 0, 1, 1], 1, i * 1.9));
+    p.f('uCloth', 0).f('uSheen', 0);
+  }
+
+  /** The buoy in the strip before the words. It is drawn last, in front of the mist that keeps the words readable. */
+  private ahead(b: Buoy): boolean { return this.beside && b.x < (this.L?.text?.left ?? 0); }
+
+  private drawBuoys(L: StageLayout, mirror: boolean, night: number, buoys: Buoy[], here: (b: Buoy) => boolean, shown = 1): void {
     const pic = this.art.get('buoy'), { tint } = this.hour;
     if (!pic) return;
     buoys.forEach((b, i) => {
       if (!here(b)) return;
       const near = b.h / 180, wave = this.still ? { lift: 0, tilt: 0 } : swell(b.x + 90, this.time), tilt = wave.tilt * 2.6 + this.knock[i].a * .16, w = b.h * BUOY_SHAPE, sink = .11;
-      const p = this.sprite(L, mirror ? 1 : 0, b.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', tint.map(c => mix(c, Math.max(c, .5), night)) as [number, number, number]).f('uSink', sink)
+      const p = this.sprite(L, mirror ? 1 : 0, b.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', tint.map(c => mix(c, Math.max(c, .5), night)) as [number, number, number]).f('uSink', sink).f('uAlpha', shown)
         .v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', b.x, b.line + b.h * sink + wave.lift * near);
       this.quad(p, [-w / 2, -b.h, w / 2, 0], [0, 0, 1, 1]);
-      p.f('uSink', 0);
+      p.f('uSink', 0).f('uAlpha', shown);
       // The lantern: a red mark flashes red, once every four seconds, each buoy in its own time.
       const beat = (this.time + i * 1.7) % 4, on = this.still ? 1 : Math.max(0, 1 - Math.abs(beat - .45) / .45) ** .5;
       if (night > .4 && on > 0) {
@@ -750,7 +777,7 @@ export class Stage {
 
   private sprite(L: StageLayout, mirror: number, line: number, pic: Picture): Program {
     this.gl.bindTexture(this.gl.TEXTURE_2D, pic.texture);
-    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0).f('uSink', 0);
+    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0).f('uSink', 0).f('uCloth', 0);
   }
 
   private quad(p: Program, box: readonly number[], uv: readonly number[]): void {

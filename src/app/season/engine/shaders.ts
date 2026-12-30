@@ -110,12 +110,17 @@ void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vQ=q; vUv=mix(uUv.xy,uUv
   vec2 l=mix(uBox.xy,uBox.zw,q); l.x+=uLean*l.y*l.y; gl_Position=place(uT+mat2(uA.xy,uA.zw)*l); }`;
 
 export const SPRITE_FS = NOISE + `
-in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink; uniform vec3 uGrade;
+in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uCloth; uniform vec3 uGrade;
 void main(){
-  vec4 t=texture(uTex,vUv);
+  vec2 uv=vUv; float fold=0.;
+  if(uCloth>0.){ // a flag: held at the pole, freer the further from it (uSheen: where in the wind it hangs)
+    float loose=clamp((uv.x-.07)/.82,0.,1.), at=uv.x*17.-uTime*4.4+uv.y*2.6+uSheen; fold=cos(at)*loose*uCloth;
+    uv+=vec2(cos(at*.5)*.012,sin(at)*.021+loose*.012)*loose*uCloth;
+  }
+  vec4 t=texture(uTex,uv);
   float line=1.-uSink+(sin(vQ.x*19.+uTime*1.9)+.6*sin(vQ.x*41.-uTime*2.7))*.011*step(.001,uSink), wet=smoothstep(line+.016,line-.008,vQ.y); // the part under water
   t*=wet; if(t.a<.004) discard;
-  vec3 c=t.rgb/t.a;
+  vec3 c=t.rgb/t.a*(1.+.34*fold);
   if(uKind>.5){ // bells
     if(uBlue>0.){ float red=smoothstep(.12,.3,c.r-max(c.g,c.b)*1.45); c=mix(c,vec3(c.g*.7+c.r*.05,c.r*.34+c.g*.4,c.r*1.02+.02),red*uBlue); }
     float gold=smoothstep(.1,.35,c.r-c.b)*smoothstep(.1,.35,c.g-c.b*.8);

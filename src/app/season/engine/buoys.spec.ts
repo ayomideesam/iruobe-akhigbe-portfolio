@@ -1,6 +1,6 @@
 import { BUOY_SHAPE, buoyPlaces, Water } from './buoys';
 
-const laptop: Water = { w: 1440, horizon: 690, near: 780, words: 720, left: 910, right: 1230 };
+const laptop: Water = { w: 1440, horizon: 690, near: 780, words: 720, margin: 0, left: 910, right: 1230 };
 
 describe('buoyPlaces', () => {
   it('should float a near and a far buoy clear of the words, the tree and the bus', () => {
@@ -24,13 +24,22 @@ describe('buoyPlaces', () => {
     expect(list[0].line).toBeGreaterThan(laptop.near);
   });
 
+  it('should put a buoy in the open water left of the words when it fits there', () => {
+    for (const margin of [62, 99, 340]) {
+      const [out] = buoyPlaces({ ...laptop, margin, right: 1393 }), half = out.h * BUOY_SHAPE / 2;
+      expect(out.x - half).toBeGreaterThan(0);
+      expect(out.x + half).toBeLessThan(margin);
+      expect(out.line).toBeGreaterThan(laptop.near);
+    }
+  });
+
   it('should leave a buoy out where there is no free water for it', () => {
     expect(buoyPlaces({ ...laptop, words: 890, right: 1400 })).toEqual([]);
   });
 
   it('should keep the one buoy of a phone whole on the screen', () => {
     for (const w of [320, 344, 390, 430, 673]) {
-      const list = buoyPlaces({ w, horizon: 700, near: 740, words: null, left: w * .1, right: w });
+      const list = buoyPlaces({ w, horizon: 700, near: 740, words: null, margin: 0, left: w * .1, right: w });
       expect(list.length).toBe(1);
       expect(list[0].x - list[0].h * BUOY_SHAPE / 2).toBeGreaterThanOrEqual(4);
     }

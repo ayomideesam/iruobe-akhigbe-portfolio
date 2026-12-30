@@ -10,7 +10,7 @@ import { everyMinute, hourOf } from './home-night';
 import { LAST_CAMPAIGN_DAY } from './engine/buoys';
 import { Stage, StageLayout, StageMood } from './engine/stage';
 
-const MOODS: Record<string, Omit<StageMood, 'dark' | 'buoys'>> = {
+const MOODS: Record<string, Omit<StageMood, 'dark' | 'campaign'>> = {
   '2026-12-29': { piece: 'tree', office: false, danfo: 'crossing', fireworksEvery: 0 },
   '2026-12-30': { piece: 'tree', office: false, danfo: 'parked', fireworksEvery: 0 },
   '2026-12-31': { piece: 'clock', office: false, danfo: 'none', fireworksEvery: 0 },
@@ -140,7 +140,7 @@ export class SeasonStageComponent implements AfterViewInit {
     if (!stage || !mood) return;
     const midnight = this.lastDay === '2026-12-31' && day === '2027-01-01';
     this.lastDay = day;
-    stage.setMood({ ...mood, dark, buoys: day <= LAST_CAMPAIGN_DAY });
+    stage.setMood({ ...mood, dark, campaign: day <= LAST_CAMPAIGN_DAY });
     this.measure();
     if (!home) this.season.sceneReady.set(false);
     this.draw();
@@ -183,7 +183,7 @@ export class SeasonStageComponent implements AfterViewInit {
       const slot = local(hero.slot), text = local(poster ? hero.head : hero.text), end = local(poster ? hero.foot : hero.section);
       layout.h = Math.ceil(end.y + end.h + (poster ? 44 : 60));
       layout.slot = slot;
-      layout.text = { right: text.x + text.w, top: text.y, bottom: text.y + text.h };
+      layout.text = { left: text.x, right: text.x + text.w, top: text.y, bottom: text.y + text.h };
     }
     this.box = { w: layout.w, h: layout.h };
     this.canvas().nativeElement.style.height = `${layout.h}px`;
