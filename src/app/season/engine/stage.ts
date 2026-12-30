@@ -5,7 +5,7 @@ import { Hatch, TARPON, flyAt, lull, openHatch } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture } from './gl';
-import { Hour, LIT, hourAt, swell } from './hours';
+import { Hour, LIT, besideWords, hourAt, swell } from './hours';
 import * as S from './shaders';
 
 /** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
@@ -132,6 +132,9 @@ export class Stage {
   private clockHour = 12;
   /** The shade behind the words: 0 is dark, for light words, and 1 is light haze, for dark ones. Below 0 before the first frame. */
   private haze = -1;
+  /** Where the sun stands across the window, and the part of the shade it opens on its way down: x, y, size, how much. */
+  private sunX = 0;
+  private sunset = [0, 0, 1, 0];
   private horizon = 0;
   private base = 0;
 
@@ -842,7 +845,7 @@ export class Stage {
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     const x = L.text, wide = this.beside;
     p.comp.use().i('uTex', 0).i('uB1', 1).i('uB2', 2).v3('uVeil', this.hour.veil.map((v, i) => mix(L.page[0] < .5 ? L.page[i] : [.035, .055, .11][i], v, this.haze))).f('uTime', this.still ? 0 : this.time).f('uFlash', this.flash).v2('uRes', L.w, L.h)
-      .f('uBloom', mix(.12, .5 + .25 * Math.min(1, this.beat), night)).f('uIn', this.still ? 1 : ease((this.time - this.inAt) / 1.1)).f('uFade', Math.min(150, L.h * .14))
+      .f('uBloom', mix(.12, .5 + .25 * Math.min(1, this.beat), night)).f('uIn', this.still ? 1 : ease((this.time - this.inAt) / 1.1)).f('uFade', Math.min(150, L.h * .14)).f('uLine', L.slot ? this.horizon / L.h : 0).v4('uSun', this.sunset)
       .v2('uShore', wide && x ? Math.max(.001, (x.left - 20) * .5 / L.w) : -2, wide && x ? Math.max(.002, (x.left + 4) / L.w) : -1)
       .v4('uScrim', x ? [wide ? x.right / L.w * 1.1 : 3, x.top / L.h, x.bottom / L.h, mix(.68, .62, this.haze)] : [0, 0, 0, 0]);
     [t.main, t.b1[0], t.b2[0]].forEach((b, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, b.texture); });
@@ -872,10 +875,13 @@ export class Stage {
     // The moon keeps to the gap between the words and the centrepiece, or above its shoulder on a phone.
     const moonX = this.beside && L.text ? Math.max(L.text.right + size, (L.text.right + slot.x + slot.w / 2 - slot.h * .24) / 2) : Math.min(L.w - size * 1.3, slot.x + slot.w / 2 + slot.h * .42);
     const high = this.beside ? this.top + L.bell * 1.7 + size : slot.y + size * .8, raft = this.danfo(), dock = this.dock(L);
+    const across = map[0] + sun.x * a.w * map[2], sets = this.beside && L.text && sun.x < .5, disc = size * .8;
+    this.sunX = sets && L.text ? besideWords(across, sun.low, L.text.left, disc) : across;
+    this.sunset = sets ? [this.sunX, map[1] + sun.y * a.h * map[2], disc, sun.power * sun.low ** 4] : [0, 0, 1, 0];
     this.p.lagoon.use().i('uTex', 0).i('uTex2', 1).i('uRefl', 2).i('uMask', 3).i('uMoon', 4).v2('uRes', L.w, L.h).v2('uPic', a.w, a.h)
       .v4('uMap', map).f('uTime', this.still ? 4 : this.time).f('uMix', k).f('uNight', night).f('uLamps', lamps ? 1 : 0).f('uDrift', this.still ? 0 : 1).f('uStir', 2.3)
       .f('uFine', Math.max(0, Math.min(.9, -Math.log2(map[2] * 2 * mirror.w / L.w / a.light) - .15))) // thin cables on a small picture: a softer copy instead of a broken line
-      .v4('uSun', [map[0] + sun.x * a.w * map[2], map[1] + sun.y * a.h * map[2], size * .8, sun.power]).v3('uSunCol', [1, .86 - .3 * sun.low, .66 - .46 * sun.low])
+      .v4('uSun', [this.sunX, map[1] + sun.y * a.h * map[2], size * .8, sun.power]).v3('uSunCol', [1, .86 - .3 * sun.low, .66 - .46 * sun.low])
       .v4('uMoonAt', [moonX - this.ptr.cam * 4, mix(this.horizon - size * .4, high, climb), size, face && moon !== null ? Math.min(1, climb * 5) : 0])
       .v3('uFloat[0]', [dock.x, dock.line, dock.w / 2]).v3('uFloat[1]', raft ? [raft.x, this.raftBase - 3, raft.w / 2] : [0, 0, 0]);
     const buoys = this.buoys();

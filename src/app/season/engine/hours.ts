@@ -53,6 +53,9 @@ export function hourAt(clock: number): Hour {
   };
 }
 
+/** Where a setting sun stands, in px: it slides clear of the words on its way down, because the shade behind them would turn it into a dull disc. */
+export const besideWords = (x: number, low: number, words: number, size: number): number => x + (Math.min(x, words - size * 2.4) - x) * smooth(.35, .8, low);
+
 /** How long "Run the day" takes, in seconds. */
 export const DAY_RUN = 12;
 

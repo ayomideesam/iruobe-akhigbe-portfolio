@@ -30,11 +30,13 @@ uniform vec3 uFloat[5]; uniform vec4 uRing[8]; // things afloat: x, waterline, h
 const float FAR=7., SHORE=.6268;
 /** The rocks under the palms reach further down than the far shore does. */
 float rocks(float x){ return x>0.?max(min(.0172-.07*x,(.150-x)*.35),0.):0.; }
+/** Where a lamp can be. Sky is never one, however bright it is, and neither is the sky between the leaves of the palms. The cables of the bridge hang in the sky, so there anything goes. */
+float street(vec2 uv){ if(uv.x>.7) return 1.; return (1.-step(.5,textureLod(uMask,uv,0.).r))*(uv.x<.125?smoothstep(.582,.596,uv.y):1.); }
 /** One spot of the painting. uTex2 is the later one, or the one with its lamps on. */
 vec3 art(vec2 uv,float lod){
   vec3 a=textureLod(uTex,uv,lod).rgb; if(uMix<=0.) return a;
   vec3 b=textureLod(uTex2,uv,lod).rgb; if(uLamps<.5) return mix(a,b,uMix);
-  vec3 near=textureLod(uTex2,uv,lod+4.).rgb; float lamp=smoothstep(.035,.17,max(b.r,b.g)-max(near.r,near.g));
+  vec3 near=textureLod(uTex2,uv,lod+4.).rgb; float lamp=smoothstep(.035,.17,max(b.r,b.g)-max(near.r,near.g))*street(uv);
   // Windows first, floor by floor. The bridge and its cables follow from the tower outwards.
   vec2 cell=floor(uv*uPic/vec2(15.,11.)); float turn=uv.x>.795?.62+.38*min(abs(uv.x-.9)*8.,1.):h1(cell)*.75;
   float on=smoothstep(turn-.03,turn+.03,(uMix-.12)/.8);
@@ -42,11 +44,12 @@ vec3 art(vec2 uv,float lod){
 }
 vec3 view(vec2 px,float lod){ vec2 uv=(px-uMap.xy)/uMap.z/uPic; float disc=1.-step(1.,lod); // moving water, which looks through a softer copy, breaks the moon up: its path is drawn there
   float up=max(-uv.y,0.); // above the painting its top edge goes on, without its stars
-  if(uv.x<.115&&uv.y>.36) uv.x+=sin(uTime*1.15+uv.x*70.)*.0011*smoothstep(.6,.4,uv.y); // wind in the palms
+  uv.x+=sin(uTime*1.15+uv.x*70.)*.0011*(1.-smoothstep(.095,.125,uv.x))*smoothstep(.33,.40,uv.y)*(1.-smoothstep(.4,.6,uv.y)); // wind in the palms
   uv=vec2(uv.x,clamp(uv.y,.002,SHORE+rocks(uv.x))); lod=max(lod,up>0.?min(up*60.,6.):0.);
   vec3 c=art(uv,lod); float open=textureLod(uMask,uv,min(lod,3.)).r;
   // The clouds move, the city does not. They also keep away from the bridge: a cable is one pixel wide, and moving sky would cut it up.
   float drift=uDrift*(1.-smoothstep(.70,.75,uv.x)*smoothstep(.08,.14,uv.y));
+  drift*=smoothstep(.86,1.,textureLod(uMask,uv,5.).r); // and they come to rest softly before the city and the palms
   if(drift>0.&&lod<1.&&open>.9){
     float k=fract(uTime*.011), j=fract(k+.5); vec2 p=uv-vec2((k-.5)*.02,0.), q=uv-vec2((j-.5)*.02,0.);
     float free=step(.9,textureLod(uMask,p,2.).r)*step(.9,textureLod(uMask,q,2.).r);
@@ -71,8 +74,9 @@ void main(){
   vec2 px=vec2(vUv.x*uRes.x,(1.-vUv.y)*uRes.y); float below=px.y-uMap.w, bank=rocks((px.x-uMap.x)/uMap.z/uPic.x)*uMap.z*uPic.y; vec3 c;
   if(below<=bank){
     c=view(px,uFine);
-    vec2 uv=(px-uMap.xy)/uMap.z/uPic; vec3 around=textureLod(uTex2,clamp(uv,.002,.998),5.).rgb;
-    float warm=smoothstep(.16,.5,max(c.r,c.g)-max(around.r,around.g))*step(c.b,c.r+.05); // only small lamps flicker
+    vec2 uv=(px-uMap.xy)/uMap.z/uPic; vec3 lit=textureLod(uTex2,uv,uFine).rgb, around=textureLod(uTex2,clamp(uv,.002,.998),5.).rgb;
+    // Only small lamps flicker. What is a lamp is read from the painting that has them lit: a sunset sky is brighter than that whole painting.
+    float warm=smoothstep(.16,.5,min(max(c.r,c.g),max(lit.r,lit.g))-max(around.r,around.g))*step(c.b,c.r+.05)*street(uv);
     c*=1.+warm*uNight*(.45+.5*sin(uTime*1.9+vn((px-uMap.xy)/uMap.z/24.)*15.));
   } else {
     float deep=max(uRes.y-uMap.w,1.), f=FAR*deep, z=f/(below+1.5); vec2 p=vec2((px.x-uRes.x*.5)/f*z,z);
@@ -223,14 +227,15 @@ void main(){ vec3 c=texture(uTex,vUv).rgb*.227; c+=(texture(uTex,vUv+uStep*1.385
   c+=(texture(uTex,vUv+uStep*3.231).rgb+texture(uTex,vUv-uStep*3.231).rgb)*.0703; o=vec4(c,1.); }`;
 
 export const COMPOSITE_FS = NOISE + `
-in vec2 vUv; out vec4 o; uniform sampler2D uTex,uB1,uB2; uniform vec3 uVeil; uniform vec4 uScrim; uniform vec2 uShore; uniform float uBloom,uTime,uFlash,uIn,uFade; uniform vec2 uRes;
+in vec2 vUv; out vec4 o; uniform sampler2D uTex,uB1,uB2; uniform vec3 uVeil; uniform vec4 uScrim,uSun; uniform vec2 uShore; uniform float uBloom,uTime,uFlash,uIn,uFade,uLine; uniform vec2 uRes;
 void main(){
   vec3 c=texture(uTex,vUv).rgb+uBloom*(texture(uB1,vUv).rgb*.55+texture(uB2,vUv).rgb*.95)+uFlash;
   c=mix(c,1.-.08*exp((.92-c)/.08),step(.92,c)); // roll highlights off instead of clipping them
   float y=1.-vUv.y;
   // Calm the picture behind the text. uScrim: right edge, top, bottom (0..1), strength.
   float s=(1.-smoothstep(uScrim.x*.55,uScrim.x,vUv.x))*smoothstep(uScrim.y-.14,uScrim.y,y)*(1.-smoothstep(uScrim.z,uScrim.z+(uScrim.x>1.5?.055:.10),y));
-  s*=smoothstep(uShore.x,uShore.y,vUv.x); // the water before the words stays clear of it
+  s*=smoothstep(mix(-.3*uShore.y,uShore.x,smoothstep(uLine-.16,uLine,y)),uShore.y,vUv.x); // the water before the words stays clear of it; across the sky it comes in too slowly to have an edge
+  if(uSun.w>0.) s*=1.-uSun.w*(1.-smoothstep(1.,2.9,distance(vec2(vUv.x,y)*uRes,uSun.xy)/uSun.z)); // the shade opens for the setting sun
   float lum=max(c.r,max(c.g,c.b));
   c=mix(c,uVeil,s*uScrim.w);
   if(uVeil.r<.5) c*=mix(1.,min(1.,.2/max(lum*(1.-uScrim.w),.2)),s); // light ink: lights behind it are dimmed most, dark water hardly at all

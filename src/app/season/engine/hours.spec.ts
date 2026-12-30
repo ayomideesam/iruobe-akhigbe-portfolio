@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIT, hourAt, swell, clockOf, dayFrom } from './hours';
+import { besideWords, LIT, hourAt, swell, clockOf, dayFrom } from './hours';
 
 describe('the hours of the lagoon', () => {
   it('should show the light of the visitor\'s own hour', () => {
@@ -24,6 +24,13 @@ describe('the hours of the lagoon', () => {
   it('should have dark words only while the picture behind them is light', () => {
     for (const hour of [6.5, 9, 13, 17, 18]) expect(hourAt(hour).bright, `at ${hour}`).toBe(true);
     for (const hour of [5, 18.5, 19, 0]) expect(hourAt(hour).bright, `at ${hour}`).toBe(false);
+  });
+
+  it('should let the sun go down beside the words, never behind them', () => {
+    const words = 352, size = 37;
+    for (let hour = 18.1; hour < 18.6; hour += .02) { const { sun } = hourAt(hour); expect(besideWords(sun.x * 1905, sun.low, words, size) + size * 2, `at ${hour}`).toBeLessThan(words); }
+    expect(besideWords(600, 0, words, size)).toBe(600); // high up it keeps its own way
+    expect(besideWords(100, 1, words, size)).toBe(100); // and where there is room already it is left alone
   });
 
   it('should raise the sun on the right, set it on the left, and never show it with the moon', () => {
