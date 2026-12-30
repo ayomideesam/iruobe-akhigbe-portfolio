@@ -77,6 +77,12 @@ void main(){
   } else {
     float deep=max(uRes.y-uMap.w,1.), f=FAR*deep, z=f/(below+1.5); vec2 p=vec2((px.x-uRes.x*.5)/f*z,z);
     vec3 w=slope(p,z*z/f); vec2 s=w.xy*uStir; float shade=0.;
+    // Far out a wave is smaller than a pixel and slope() leaves it out, but the water by the bridge is not glass:
+    // what is left of those waves is a shimmer in thin lines, closer together the further away they are.
+    float far=smoothstep(.07,.22,w.z);
+    if(far>0.){ float row=sqrt(below+1.)*2.6, wide=15.+below*.7;
+      float n=vn(vec2(px.x/wide+uTime*.32,row-uTime*.55))+vn(vec2(px.x/wide*1.7-uTime*.41+9.,row*1.45+uTime*.38))-1.;
+      s+=vec2(.42,.085)*n*far*uStir; }
     for(int i=0;i<5;i++) if(uFloat[i].z>0.){ // rings and a shadow round whatever floats
       vec2 q=(px-uFloat[i].xy)*vec2(1.,3.4)/uFloat[i].z; float d=length(q);
       s+=q/max(d,.01)*sin(d*21.-uTime*3.1)*(i==4?.012:.05)*exp(-max(d-.9,0.)*2.6)*smoothstep(.5,.95,d); shade=max(shade,exp(-max(d-.72,0.)*5.));

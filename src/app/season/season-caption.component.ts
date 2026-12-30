@@ -22,21 +22,23 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
         <p class="title" [attr.lang]="greeting()?.lang">{{ greeting()?.text ?? copy.title }}</p>
         <p class="note">{{ copy.note }}</p>
       </div>
+      <button type="button" class="mute" [class.live]="season.sceneReady()" (click)="season.toggleMute()" [attr.aria-pressed]="season.muted()" aria-label="Mute the bells">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4z" />
+          @if (season.muted()) { <path d="m16 9 6 6M22 9l-6 6" /> } @else { <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> }
+        </svg>
+      </button>
       <div class="controls" [class.live]="season.sceneReady()">
         <button type="button" class="act" (click)="act()">{{ copy.action }}</button>
         <button type="button" (click)="tune()">{{ season.tunePlaying() ? 'Stop the bells' : 'Play the bells' }}</button>
-        <button type="button" class="mute" (click)="season.toggleMute()" [attr.aria-pressed]="season.muted()" aria-label="Mute the bells">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M11 5 6 9H3v6h3l5 4z" />
-            @if (season.muted()) { <path d="m16 9 6 6M22 9l-6 6" /> } @else { <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> }
-          </svg>
-        </button>
+        <button type="button" class="day" (click)="day()" [attr.aria-label]="season.dayRunning() ? 'Stop the day' : null">{{ season.dayLabel() }}</button>
       </div>
     } @else if (season.lagoon()) {
       <div class="words">
         <p class="title">The Lagos lagoon, on your time</p>
         <p class="note">Morning, noon or night, it follows your own clock. Tap the water.</p>
       </div>
+      <button type="button" class="act day" (click)="day()" [attr.aria-label]="season.dayRunning() ? 'Stop the day' : null">{{ season.dayLabel() }}</button>
     }
   `,
   styles: `
@@ -47,19 +49,23 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
     p { margin: 0; }
     .title { font: 700 20px/1.2 Outfit, sans-serif; color: var(--tx); }
     .note { margin-top: 3px; font: 400 13.5px/1.45 Sora, sans-serif; color: var(--tx2); text-wrap: balance; }
-    .words { flex: 1 1 190px; }
+    .words { flex: 1 1 150px; }
     /* Without a scene (no WebGL, Data Saver) there is nothing to play with. The space stays reserved. */
-    .controls { display: flex; gap: 8px; visibility: hidden; }
-    .controls.live { visibility: visible; }
-    button { min-height: 44px; padding: 0 15px; border-radius: 12px; border: 1px solid var(--gbrd2, var(--gbrd)); background: transparent; color: var(--tx);
-      font: 600 13.5px Sora, sans-serif; white-space: nowrap; cursor: pointer; transition: transform .2s; }
+    .controls { display: flex; gap: 6px; width: 100%; }
+    .controls, .mute { visibility: hidden; }
+    .controls.live, .mute.live { visibility: visible; }
+    button { min-height: 44px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--gbrd2, var(--gbrd)); background: transparent; color: var(--tx);
+      font: 600 12.5px/1.2 Sora, sans-serif; cursor: pointer; transition: transform .2s; }
     button:hover { transform: translateY(-2px); }
     button:active { transform: translateY(0) scale(.97); }
     button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
     .act { border-color: transparent; background: #ffc94d; color: #241600; }
     .mute { display: grid; place-items: center; flex: none; width: 44px; padding: 0; }
-    @media (max-width: 420px), (min-width: 600px) and (max-width: 799px) { :host { padding: 14px; } .controls { width: 100%; } .controls button:not(.mute) { flex: 1; padding: 0 6px; } }
-    @media (max-width: 359px), (min-width: 600px) and (max-width: 799px) { .controls { gap: 6px; } .controls button { font-size: 12.5px; line-height: 1.2; white-space: normal; } }
+    .controls button { flex: 1 1 auto; }
+    /* The hour runs through it, so its width must not follow the digits. */
+    .day, .controls .day { flex: none; width: 92px; padding: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    @media (max-width: 420px) { :host { padding: 14px; } }
+    @media (max-width: 359px), (min-width: 600px) and (max-width: 799px) { :host { padding: 14px; } .controls button, .controls .day { flex: 1 1 0; width: auto; padding: 0 3px; font-size: 12px; white-space: normal; } }
   `
 })
 export class SeasonCaptionComponent {
@@ -70,6 +76,10 @@ export class SeasonCaptionComponent {
   protected act(): void {
     this.turn.update(n => n + 1);
     this.season.plays.update(n => n + 1);
+  }
+
+  protected day(): void {
+    this.season.days.update(n => n + 1);
   }
 
   protected tune(): void {

@@ -23,6 +23,8 @@ export interface SeasonHero {
   foot: HTMLElement;
 }
 
+export const RUN_THE_DAY = 'Run the day';
+
 const MUTE_KEY = 'iru-season-muted';
 
 /** First and last festive day in Lagos. From 5 January only the lagoon is left: no tree, no bells, nothing on the other pages. */
@@ -99,6 +101,11 @@ export class SeasonService {
   readonly tunes = signal(0);
   readonly horns = signal(0);
   readonly tunePlaying = signal(false);
+  /** Asks for a whole day on the lagoon, or for the end of the one that is running. */
+  readonly days = signal(0);
+  /** What the button for it says: the hour, while a day runs. */
+  readonly dayLabel = signal(RUN_THE_DAY);
+  readonly dayRunning = signal(false);
   /** Asks for a full burst at this point of the window. */
   readonly bursts = signal<{ x: number; y: number } | null>(null);
 

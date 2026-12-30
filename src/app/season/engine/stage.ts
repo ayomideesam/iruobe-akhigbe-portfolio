@@ -207,6 +207,14 @@ export class Stage {
     await Promise.all([this.compiled, ...this.needs().map(a => this.fetchArt(a))]);
   }
 
+  /** Every light of the day, so that it can be run through without a gap. */
+  async everyHour(): Promise<void> {
+    const { piece, danfo } = this.mood, list: Art[] = ['late', 'morning', 'noon', 'gold', 'night', 'moon'];
+    if (piece === 'tree') list.push('tree', 'tree-day');
+    if (danfo !== 'none') list.push('raft', 'raft-day');
+    await Promise.all(list.map(a => this.fetchArt(a)));
+  }
+
   /** What can come later: the scene is whole without it. */
   async extras(): Promise<void> {
     if (this.L?.slot) await this.fetchArt('canoe');
@@ -465,7 +473,7 @@ export class Stage {
     if (!L?.slot || !this.mood.campaign || !this.art.has('buoy')) return [];
     const dock = this.dock(L), still = dock.x + this.ptr.cam * 14, bus = this.mood.danfo === 'none' ? 0 : this.berth(L) + this.raftW / 2;
     return buoyPlaces({
-      w: L.w, horizon: this.horizon, near: this.raftBase - 2, words: this.beside && L.text ? L.text.right : null, margin: L.text ? L.text.left - 20 : 0,
+      w: L.w, horizon: this.horizon, near: this.raftBase - 2, tree: dock.line, words: this.beside && L.text ? L.text.right : null, margin: L.text ? L.text.left - 20 : 0,
       left: still - dock.w / 2, right: Math.max(still + dock.w / 2, bus)
     }).map(b => ({ ...b, x: b.x - this.ptr.cam * 22 * (b.line - this.horizon) / Math.max(1, this.raftBase - this.horizon) }));
   }

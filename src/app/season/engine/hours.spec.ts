@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIT, hourAt, swell } from './hours';
+import { LIT, hourAt, swell, clockOf, dayFrom } from './hours';
 
 describe('the hours of the lagoon', () => {
   it('should show the light of the visitor\'s own hour', () => {
@@ -40,5 +40,26 @@ describe('the hours of the lagoon', () => {
       expect(Math.abs(lift)).toBeLessThan(6.5);
       expect(Math.abs(tilt)).toBeLessThan(.027);
     }
+  });
+
+  it('should run a whole day forward and end at the hour it began', () => {
+    for (const start of [0, 6.4, 14.8, 23.9]) {
+      const at = dayFrom(start);
+      let gone = 0, last = at(0);
+      expect(last).toBeCloseTo(start, 5);
+      for (let i = 1; i <= 720; i++) { const hour = at(i / 720), step = (hour - last + 24) % 24; expect(step).toBeLessThan(.2); gone += step; last = hour; }
+      expect(gone).toBeCloseTo(24, 3);
+    }
+  });
+
+  it('should give dawn and dusk most of the run, because that is when the light changes', () => {
+    const at = dayFrom(13);
+    let turning = 0;
+    for (let i = 0; i < 1000; i++) { const h = at(i / 1000); if (h > 5 && h < 9 || h > 16.5 && h < 20.5) turning++; }
+    expect(turning).toBeGreaterThan(500);
+  });
+
+  it('should tell the hour in quarters', () => {
+    expect([0, 6.99, 12, 18.25, 23.99].map(clockOf)).toEqual(['12:00 AM', '6:45 AM', '12:00 PM', '6:15 PM', '11:45 PM']);
   });
 });

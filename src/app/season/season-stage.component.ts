@@ -1,13 +1,14 @@
 import {
   AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, signal, untracked, viewChild
 } from '@angular/core';
-import { NEW_YEAR, SeasonService } from '../core/services/season.service';
+import { NEW_YEAR, RUN_THE_DAY, SeasonService } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
 import { uiScale } from '../core/utils/ui-scale';
 import { AULD_LANG_SYNE, Chimes, JINGLE_BELLS, Note } from './engine/chimes';
 import { FestiveMood, fieldMoodFor } from './field-moods';
 import { everyMinute, hourOf } from './home-night';
 import { LAST_CAMPAIGN_DAY } from './engine/buoys';
+import { DAY_RUN, LIGHTS, clockOf, dayFrom } from './engine/hours';
 import { Box, Stage, StageLayout, StageMood } from './engine/stage';
 import { Anchor, ElectionCardComponent } from './election-card.component';
 
@@ -96,6 +97,11 @@ export class SeasonStageComponent implements AfterViewInit {
   private lastDay = '';
   private field: FestiveMood | null = null;
   private fieldDay = '';
+  /** The day that is running: how far it has come, 0 to 1, and when it last moved. */
+  private day: { hourAt: (t: number) => number; t: number; last: number } | null = null;
+  /** The next of the four lights, for someone who asked for less motion. -1 is the real hour. */
+  private light = -1;
+  private lightsLeft = 0;
 
   constructor() {
     const destroy = inject(DestroyRef);
@@ -107,6 +113,7 @@ export class SeasonStageComponent implements AfterViewInit {
       this.stage?.destroy();
       this.season.sceneReady.set(false);
       this.season.fieldMood.set(null);
+      this.endDay();
     });
 
     effect(() => {
@@ -123,6 +130,7 @@ export class SeasonStageComponent implements AfterViewInit {
     effect(() => { this.chimes.muted = this.season.muted(); });
     this.onRequest(this.season.horns, () => this.chimes.horn());
     this.onRequest(this.season.plays, () => this.play());
+    this.onRequest(this.season.days, () => void this.runDay());
     this.onRequest(this.season.tunes, () => this.tuneTimers.length ? this.stopTune() : this.playTune());
   }
 
@@ -160,7 +168,7 @@ export class SeasonStageComponent implements AfterViewInit {
     this.lastDay = day;
     stage.setMood({ ...mood, dark, campaign: day <= LAST_CAMPAIGN_DAY });
     this.measure();
-    if (!home) this.season.sceneReady.set(false);
+    if (!home) { this.season.sceneReady.set(false); this.endDay(); }
     this.draw();
     // The hero fades up on load. Measure again once it has settled.
     const hero = this.season.hero();
@@ -177,8 +185,13 @@ export class SeasonStageComponent implements AfterViewInit {
   /** The lagoon keeps the visitor's own hour. */
   private tellTime(): void {
     const { stage } = this;
-    if (!stage) return;
-    stage.setHour(hourOf(this.season.wallClock()));
+    if (!stage || this.day || this.lightsLeft) return;
+    this.setHour(hourOf(this.season.wallClock()));
+  }
+
+  private setHour(hour: number): void {
+    const stage = this.stage as Stage;
+    stage.setHour(hour);
     if (stage.bright !== this.season.sceneBright()) this.season.sceneBright.set(stage.bright);
   }
 
@@ -216,6 +229,7 @@ export class SeasonStageComponent implements AfterViewInit {
     this.raf = 0;
     const { stage } = this;
     if (!stage) return;
+    this.moveDay(now);
     if (this.season.day() === '2026-12-31') stage.setClock(countdown(this.season.nowMs()));
     const complete = stage.frame(now);
     if (complete && this.season.hero() && !this.season.sceneReady()) this.season.sceneReady.set(true);
@@ -309,6 +323,63 @@ export class SeasonStageComponent implements AfterViewInit {
     const { stage } = this;
     if (stage) this.zone.runOutsideAngular(() => [0, 4, 7, 12].forEach((bell, i) => setTimeout(() => stage.ringBell(bell, .5), 120 + i * 90)));
     this.draw();
+  }
+
+  // ─── A day in twelve seconds ───
+
+  private async runDay(): Promise<void> {
+    const { stage, season } = this;
+    if (!stage || !season.sceneReady()) return;
+    if (season.dayRunning()) { this.endDay(); return; }
+    const hero = season.hero();
+    // On a phone the button lies below the water. Bring back as much of the scene as fits above it.
+    if (hero && hero.slot.getBoundingClientRect().top < 0) hero.foot.scrollIntoView({ block: 'end', behavior: this.still ? 'auto' : 'smooth' });
+    season.dayRunning.set(true);
+    season.dayLabel.set('Loading…');
+    try { await stage.everyHour(); } catch {
+      if (stage === this.stage && season.dayRunning()) { season.dayRunning.set(false); season.dayLabel.set('Try again'); }
+      return;
+    }
+    if (stage !== this.stage || !season.dayRunning()) return; // left, or stopped while loading
+    if (this.still) { this.nextLight(); return; }
+    this.day = { hourAt: dayFrom(hourOf(season.wallClock())), t: 0, last: 0 };
+    this.draw();
+  }
+
+  private moveDay(now: number): void {
+    const { day, season } = this;
+    if (!day) return;
+    // Counted in frames that were drawn, so it waits while the scene is out of sight.
+    day.t += day.last ? Math.min(.1, (now - day.last) / 1000) / DAY_RUN : 0;
+    day.last = now;
+    if (day.t >= 1) { this.endDay(); return; }
+    const hour = day.hourAt(day.t), label = clockOf(hour);
+    this.setHour(hour);
+    if (label !== season.dayLabel()) season.dayLabel.set(label);
+  }
+
+  /** One light for each press, and after the fourth the real hour again. */
+  private nextLight(): void {
+    const { season } = this;
+    season.dayRunning.set(false);
+    if (this.lightsLeft === 1) { this.endDay(); this.draw(); return; }
+    if (!this.lightsLeft) {
+      const now = hourOf(season.wallClock());
+      this.light = Math.max(0, LIGHTS.findIndex(([h]) => h > now + .75));
+      this.lightsLeft = LIGHTS.length + 1;
+    } else this.light = (this.light + 1) % LIGHTS.length;
+    this.lightsLeft--;
+    this.setHour(LIGHTS[this.light][0]);
+    season.dayLabel.set(this.lightsLeft === 1 ? 'Back to now' : `See ${LIGHTS[(this.light + 1) % LIGHTS.length][1]}`);
+    this.draw();
+  }
+
+  private endDay(): void {
+    this.day = null;
+    this.lightsLeft = 0;
+    this.season.dayRunning.set(false);
+    this.season.dayLabel.set(RUN_THE_DAY);
+    this.tellTime();
   }
 
   // ─── Play ───

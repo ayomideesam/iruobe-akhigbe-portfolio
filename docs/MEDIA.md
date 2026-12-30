@@ -84,6 +84,8 @@ off, on the same canvas; `float.webp` is the raft under the centrepiece. The wat
 
 `canoe.webp` (244 kB) is one stroke of a generated film (Seedance v2.5 from a generated still, nobody's likeness), cut from its green background: 60 pictures in rows of nine. Its measurements, its route and its pace are in `season/engine/canoe.ts`. It is fetched after the hero is on screen, so nothing waits for it.
 
+In `raft.webp` and `raft-day.webp` the wheel chocks and lashing straps were generated onto a copy of the day picture, and only those parts were laid over both originals. The driver is the owner's own 3D character in the Santa hat from the logo (`hat-santa.webp`), fitted by hand.
+
 `mullet.webp` (44 kB) is one leap of a flathead grey mullet in eight poses, a generated picture cut from its green background. `season/engine/mullet.ts` throws the fish: gravity, open water, how often. Loaded like the canoe, and not at all with reduced motion.
 
 ## Footer objects (`src/assets/icons/`)

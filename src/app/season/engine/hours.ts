@@ -53,6 +53,36 @@ export function hourAt(clock: number): Hour {
   };
 }
 
+/** How long "Run the day" takes, in seconds. */
+export const DAY_RUN = 12;
+
+/**
+ * A whole day from an hour back to the same hour, for a progress of 0 to 1. The light does all its changing around dawn and
+ * dusk, so those hours get most of the time and the long middle of the day and the night pass quickly.
+ */
+export function dayFrom(start: number): (t: number) => number {
+  const step = .1, sum = [0];
+  for (let i = 0; i < 240; i++) {
+    const h = (start + (i + .5) * step) % 24, turning = h > 5 && h < 9 || h > 16.5 && h < 20.5;
+    sum.push(sum[i] + (turning ? 1 : .32));
+  }
+  return t => {
+    const k = clamp(t), at = (k - Math.sin(2 * Math.PI * k) / (4 * Math.PI)) * sum[240]; // sets off and arrives gently
+    let i = 0;
+    while (i < 239 && sum[i + 1] <= at) i++;
+    return (start + (i + (at - sum[i]) / (sum[i + 1] - sum[i])) * step) % 24;
+  };
+}
+
+/** The four lights of a day, for someone who asked for less motion: one press each instead of a run. */
+export const LIGHTS: readonly (readonly [hour: number, name: string])[] = [[7.25, 'the morning'], [12.5, 'midday'], [17.5, 'the evening'], [21.5, 'the night']];
+
+/** 18.25 is 6:15 PM. */
+export function clockOf(hour: number): string {
+  const m = Math.floor(hour * 4 + 1e-6) % 96 * 15, h = Math.floor(m / 60);
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 /** The slow swell everything afloat rides on: height in pixels (up is negative) and tilt in radians, at a place across the screen. */
 export function swell(x: number, time: number): { lift: number; tilt: number } {
   const a = x * .0062 - time * 1.05, b = x * .0101 + time * .73 + 1.3, c = x * .019 - time * 1.71 + .4;
