@@ -7,9 +7,10 @@ import { uiScale } from '../core/utils/ui-scale';
 import { AULD_LANG_SYNE, Chimes, JINGLE_BELLS, Note } from './engine/chimes';
 import { FestiveMood, fieldMoodFor } from './field-moods';
 import { everyMinute, hourOf } from './home-night';
+import { LAST_CAMPAIGN_DAY } from './engine/buoys';
 import { Stage, StageLayout, StageMood } from './engine/stage';
 
-const MOODS: Record<string, Omit<StageMood, 'dark'>> = {
+const MOODS: Record<string, Omit<StageMood, 'dark' | 'buoys'>> = {
   '2026-12-29': { piece: 'tree', office: false, danfo: 'crossing', fireworksEvery: 0 },
   '2026-12-30': { piece: 'tree', office: false, danfo: 'parked', fireworksEvery: 0 },
   '2026-12-31': { piece: 'clock', office: false, danfo: 'none', fireworksEvery: 0 },
@@ -139,7 +140,7 @@ export class SeasonStageComponent implements AfterViewInit {
     if (!stage || !mood) return;
     const midnight = this.lastDay === '2026-12-31' && day === '2027-01-01';
     this.lastDay = day;
-    stage.setMood({ ...mood, dark });
+    stage.setMood({ ...mood, dark, buoys: day <= LAST_CAMPAIGN_DAY });
     this.measure();
     if (!home) this.season.sceneReady.set(false);
     this.draw();
@@ -220,7 +221,7 @@ export class SeasonStageComponent implements AfterViewInit {
     addEventListener('pointermove', e => {
       const { x, y } = at(e), stage = this.stage as Stage;
       stage.pointer(x, y, y < this.box.h);
-      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || stage.overPiece(x, y)));
+      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || stage.buoyAt(x, y) >= 0 || stage.overPiece(x, y)));
       this.setCursor(hot ? 'pointer' : '');
     }, on);
     document.addEventListener('pointerleave', () => this.stage?.pointer(-1e4, -1e4, false), on);
@@ -233,6 +234,7 @@ export class SeasonStageComponent implements AfterViewInit {
       if (bell >= 0) stage.ringBell(bell);
       else if (!this.season.hero()) return;
       else if (stage.overDanfo(x, y)) { stage.honk(); this.chimes.horn(); }
+      else if (stage.buoyAt(x, y) >= 0) stage.knockBuoy(stage.buoyAt(x, y));
       else if (stage.overPiece(x, y)) this.play();
       this.draw();
     }, on);

@@ -26,7 +26,7 @@ export const LAGOON_FS = NOISE + `
 in vec2 vUv; out vec4 o;
 uniform sampler2D uTex,uTex2,uRefl,uMask,uMoon; uniform vec2 uRes,uPic; uniform vec4 uMap; // offset x, offset y, scale, horizon (px)
 uniform float uTime,uMix,uNight,uLamps,uDrift,uStir,uFine; uniform vec4 uSun,uMoonAt; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
-uniform vec3 uFloat[2]; // things afloat: x, waterline, half width (px)
+uniform vec3 uFloat[4]; // things afloat: x, waterline, half width (px)
 const float FAR=7., SHORE=.6268;
 /** The rocks under the palms reach further down than the far shore does. */
 float rocks(float x){ return x<.134&&x>0.?.0172-.07*x:0.; }
@@ -77,7 +77,7 @@ void main(){
   } else {
     float deep=max(uRes.y-uMap.w,1.), f=FAR*deep, z=f/(below+1.5); vec2 p=vec2((px.x-uRes.x*.5)/f*z,z);
     vec3 w=slope(p,z*z/f); vec2 s=w.xy*uStir; float shade=0.;
-    for(int i=0;i<2;i++) if(uFloat[i].z>0.){ // rings and a shadow round whatever floats
+    for(int i=0;i<4;i++) if(uFloat[i].z>0.){ // rings and a shadow round whatever floats
       vec2 q=(px-uFloat[i].xy)*vec2(1.,3.4)/uFloat[i].z; float d=length(q);
       s+=q/max(d,.01)*sin(d*21.-uTime*3.1)*.05*exp(-max(d-.9,0.)*2.6)*smoothstep(.5,.95,d); shade=max(shade,exp(-max(d-.72,0.)*5.));
     }
