@@ -20,6 +20,13 @@ export type Luck = 'fish' | 'none';
 export const CATCH = { frames: 107, full: FISHERS.frames, pour: FISHERS.frames + 11, empty: FISHERS.frames + 59 } as const;
 const REACTION = 48;
 
+/**
+ * home.webp, cut to the same size again: both stand up, fold the net into the basket and sit down to their paddles, then two strokes of
+ * both rowing. The same pictures backwards are how they begin.
+ */
+export const HOME = { frames: 132, first: CATCH.full + CATCH.frames, row: CATCH.full + CATCH.frames + 84 } as const;
+const HOMEWARD = 12, PACKED = HOME.row - HOME.first, STROKES = HOME.first + HOME.frames - HOME.row;
+
 const CAST = 60, STROKE = 12;
 /** The first picture in which the net is under water, and the one in which it hangs clear of it again. */
 const UNDER = 22, CLEAR = 49;
@@ -105,8 +112,24 @@ export function placeOf(cast: number, { hull, room }: FishingSpot, { start }: Ou
   return first + [0, on, -back, on, 0][cast % 5];
 }
 
+/** The picture `t` seconds after they begin to pack up, or to unpack. Null when they are done. */
+export function packing(t: number, backwards = false): number | null {
+  const n = Math.floor(t * HOMEWARD);
+  return n >= PACKED ? null : backwards ? HOME.row - 1 - n : HOME.first + n;
+}
+/** The picture of both rowing, and the seconds that two strokes take. */
+export const rowing = (t: number): number => HOME.row + ((Math.floor(t * HOMEWARD) % STROKES) + STROKES) % STROKES;
+export const STROKE_PAIR = STROKES / HOMEWARD;
+
 /** Rowing in or home goes this much faster than the canoe passes. */
 export const ROW = 1.5;
+/** Pixels a second on the way in, `left` before the place: they let the boat run out. */
+export const inward = (left: number, pace: number): number => Math.min(pace, 1.5 + left * .7);
+/** Seconds until they are there, so that they come to rest at the end of a stroke. */
+export function arrival(left: number, pace: number): number {
+  const slows = Math.min(left, Math.max(0, (pace - 1.5) / .7));
+  return (left - slows) / pace + Math.log((1.5 + slows * .7) / 1.5) / .7;
+}
 /** How far into its round the paddle is, in seconds: it goes on from there when they arrive. */
 export const inStroke = (t: number): number => t * PADDLE % ROUND / PADDLE;
 

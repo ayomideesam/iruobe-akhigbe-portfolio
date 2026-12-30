@@ -4,7 +4,7 @@ import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, go
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
 import { Hatch, TARPON, flyAt, lull, openHatch, shoo } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
-import { FISHERS, FishingSpot, Luck, NET_IN, NET_OUT, ROW, atWork, besideThem, castAt, fishingSpot, inStroke, luckOf, outing, paddling, patience, placeOf, sooner, throwsAt } from './fishers';
+import { CATCH, FISHERS, FishingSpot, HOME, Luck, NET_IN, NET_OUT, ROW, STROKE_PAIR, arrival, atWork, besideThem, castAt, fishingSpot, inStroke, inward, luckOf, outing, packing, paddling, patience, placeOf, rowing, sooner, throwsAt } from './fishers';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture, pictureOf } from './gl';
 import { Hour, LIT, besideWords, hourAt, swell } from './hours';
@@ -103,7 +103,7 @@ const FAR_FISH = 40;
 /** Size of each lighter copy. */
 const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
   late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, raft: .72, 'raft-day': .72, float: .7,
-  buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, fishers: .6, catch: .6, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
+  buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, fishers: .6, catch: .6, home: .6, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
 };
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
 const DEEP_RING = .5;
@@ -179,8 +179,8 @@ export class Stage {
   private readonly rock = { a: 0, v: 0 };
   /** The teenagers with the net: since when their turn runs, how long they paddle before the throw, how far off their place they are and how much of them is there. */
   private readonly net = { from: -1, steps: 0, off: 0, seen: 0, a: 0, v: 0 };
-  /** This time out: which cast they are at, how far they lie from the middle of their place, and how fast they are going. */
-  private readonly trip = { ...outing(Math.random), cast: 0, at: 0, pace: 0 };
+  /** This time out: which cast they are at, how far they lie from the middle of their place, how fast they are going, what they are doing and since when, and when they come back. */
+  private readonly trip = { ...outing(Math.random), cast: 0, at: 0, pace: 0, doing: 'fish' as 'fish' | 'pack' | 'unpack', since: 0, back: 0 };
   /** What this cast brings up, and what the one before it did. Null until the pictures of it are here. */
   private luck: { now: Luck | null; last: Luck | null } = { now: null, last: null };
   /** Their place, and what it was found for. */
@@ -282,6 +282,7 @@ export class Stage {
   async extras(): Promise<void> {
     if (this.L?.slot) await this.fetchArt('canoe');
     if (this.setOut < 0) this.setOut = this.time + DELAY;
+    if (this.L?.slot && !this.still) await this.fetchArt('home').catch(() => undefined); // without it they stay as they are
     if (this.L?.slot) await this.fetchArt('fishers');
     if (this.L?.slot && !this.still) await this.fetchArt('catch');
     if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) { this.nextRun = this.time + 4; this.nextShoal = this.time + 1.5; } }
@@ -442,6 +443,7 @@ export class Stage {
     return c && { x: c.x, y: c.line - c.hull * (this.hailed === 'canoe' ? .3 : .44) };
   }
 
+  get homeward(): boolean { return this.net.off > 0 || this.trip.doing === 'pack'; }
   /** What the teenagers last had in their net, as far as a visitor has seen. */
   get haul(): Luck | null { return this.time - this.net.from > throwsAt(this.net.steps) + NET_OUT ? this.luck.now : this.luck.last; }
 
@@ -678,7 +680,7 @@ export class Stage {
     const { net } = this, spot = this.art.has('fishers') ? this.fishingPlace(L) : null, out = atWork(this.clockHour);
     net.v += (-16 * net.a - 1.7 * net.v) * dt; net.a = Math.max(-1.2, Math.min(1.2, net.a + net.v * dt));
     if (!spot) return;
-    const { trip } = this, speed = canoePace(L.w);
+    const { trip } = this, speed = canoePace(L.w), packs = this.art.has('home');
     const turn = (cast: number) => {
       if (cast >= trip.casts) { Object.assign(trip, outing(Math.random)); cast = 0; }
       trip.cast = cast;
@@ -686,25 +688,41 @@ export class Stage {
       this.luck = { now: this.art.has('catch') ? luckOf(cast, trip) : null, last: this.luck.now ?? this.luck.last };
     };
     if (this.hurry > 6 && this.time - this.hourSet < .25) { // a whole day is running past: nobody could row that fast
-      net.seen = Math.max(0, Math.min(1, net.seen + (out ? dt : -dt) * 1.6)); if (!net.seen) net.off = 0;
+      net.seen = Math.max(0, Math.min(1, net.seen + (out ? dt : -dt) * 1.6)); if (!net.seen) { net.off = 0; net.from = -1; trip.doing = 'fish'; }
       if (net.from < 0 && net.seen > 0) turn(0);
     } else if (net.seen > 0 && net.seen < 1) net.seen = out || net.off ? Math.min(1, net.seen + dt * .8) : 0;
     if (!this.luck.now && this.art.has('catch') && this.time - net.from < throwsAt(net.steps)) this.luck.now = luckOf(trip.cast, trip); // they came while the boat was already there
     const pace = speed * dt, t = this.time - net.from, done = castAt(t, net.steps, this.luck.now) === null;
     if (net.seen <= 0) { // they row in: out from behind the words where those lie on the water, else from beyond the edge
-      if (out) { turn(trip.casts); trip.at = placeOf(0, spot, trip); trip.pace = 0; net.off = (this.beside && L.text ? L.text.right : 0) - spot.hull * .6 - spot.x - trip.at; net.seen = this.beside ? 1e-3 : 1; }
+      if (!out || this.time < trip.back) return;
+      turn(trip.casts); trip.at = placeOf(0, spot, trip); trip.pace = 0;
+      net.off = (this.beside && L.text ? L.text.right : 0) - spot.hull * .6 - spot.x - trip.at; net.seen = this.beside ? 1e-3 : 1;
+      const takes = arrival(-net.off, speed * ROW); trip.since = this.time + takes - Math.ceil(takes / STROKE_PAIR) * STROKE_PAIR;
       return;
     }
     if (net.off < 0) { // slower as they get there, without a jump of the paddle
-      net.off = Math.min(0, net.off + Math.min(pace * ROW, (1.5 - net.off * .7) * dt));
-      if (!net.off) { turn(0); net.from -= inStroke(t); }
+      net.off = Math.min(0, net.off + inward(-net.off, speed * ROW) * dt); this.bladeRings(dt);
+      if (!net.off) { turn(0); if (packs) { trip.doing = 'unpack'; trip.since = this.time; } else net.from -= inStroke(t); }
       return;
     }
-    if (net.off > 0) { net.off += pace * ROW; if (spot.x + net.off > L.w + spot.hull) { net.seen = 0; net.off = 0; } return; }
+    if (net.off > 0) {
+      net.off += pace * ROW * Math.min(1, .15 + (this.time - trip.since) / 2.5); this.bladeRings(dt);
+      if (spot.x + trip.at + net.off > L.w + spot.hull) { net.seen = 0; net.off = 0; trip.back = this.time + 40 + 30 * Math.random(); }
+      return;
+    }
+    if (trip.doing !== 'fish') {
+      if (packing(this.time - trip.since) !== null) return;
+      if (trip.doing === 'pack') { net.off = .01; trip.since = this.time; }
+      trip.doing = 'fish'; turn(0); return;
+    }
     // They paddle over while the net waits, and lie still for the cast.
     const want = t < throwsAt(net.steps) ? Math.max(-speed, Math.min(speed, (placeOf(trip.cast, spot, trip) - trip.at) * .9)) : 0;
     trip.pace += (want - trip.pace) * Math.min(1, dt * 1.4); trip.at += trip.pace * dt;
-    if (done) { if (!out) net.off = pace || 1; turn(trip.cast + 1); return; }
+    if (done) {
+      if (packs && (!out || trip.cast + 1 >= trip.casts)) { trip.doing = 'pack'; trip.since = this.time; trip.pace = 0; return; }
+      if (!out) { net.off = .01; trip.since = this.time; }
+      turn(trip.cast + 1); return;
+    }
     const s = t - throwsAt(net.steps), now = this.fishers();
     if (!now) return;
     const metre = now.hull / FISHERS.metres, at = { line: now.line + 1.5, metre, way: 1, along: 0 } as Leap;
@@ -717,11 +735,25 @@ export class Stage {
     if (s >= NET_OUT && s - dt < NET_OUT) this.ripple(now.x + now.hull * .3, at.line, .3);
   }
 
+  /** Which picture of them it is now. */
+  private pose(t: number): number {
+    const { net, trip } = this, since = this.time - trip.since;
+    if (net.off) return this.art.has('home') ? rowing(since) : paddling(t);
+    if (trip.doing !== 'fish') return packing(since, trip.doing === 'unpack') ?? (trip.doing === 'pack' ? HOME.row : 0);
+    return castAt(t, net.steps, this.luck.now) ?? 0;
+  }
+
+  /** The blades leave a ring behind at every stroke. */
+  private bladeRings(dt: number): void {
+    const half = STROKE_PAIR / 2, now = this.time - this.trip.since - .8, c = this.fishers();
+    if (c && this.art.has('home') && Math.floor(now / half) !== Math.floor((now - dt) / half)) { this.ripple(c.x - c.hull * .32, c.line, .16); this.ripple(c.x + c.hull * .28, c.line, .16); }
+  }
+
   private drawFishers(L: StageLayout, mirror: boolean, night: number): void {
     const c = this.fishers(), { tint } = this.hour, { net } = this;
     if (!c) return;
-    const { w, h, gap, columns, middle, draught } = FISHERS, unit = c.hull / FISHERS.hull, t = this.time - net.from, shown = this.still ? 0 : net.off ? paddling(t) : castAt(t, net.steps, this.luck.now) ?? 0;
-    const caught = shown >= FISHERS.frames, n = caught ? shown - FISHERS.frames : shown, pic = this.art.get(caught ? 'catch' : 'fishers');
+    const { w, h, gap, columns, middle, draught } = FISHERS, unit = c.hull / FISHERS.hull, t = this.time - net.from, shown = this.still ? 0 : this.pose(t);
+    const [name, first] = shown >= HOME.first ? ['home', HOME.first] as const : shown >= CATCH.full ? ['catch', CATCH.full] as const : ['fishers', 0] as const, n = shown - first, pic = this.art.get(name);
     if (!pic) return;
     const u = (n % columns) * (w + gap * 2) + gap, v = Math.floor(n / columns) * (h + gap * 2) + gap, tall = h * unit, left = -middle * unit;
     const wave = this.still ? { lift: 0, tilt: 0 } : swell(c.x - 70, this.time), tilt = wave.tilt * .7 + net.a * .07;

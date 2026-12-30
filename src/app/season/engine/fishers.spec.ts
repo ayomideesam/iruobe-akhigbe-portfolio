@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { canoeAt } from './canoe';
-import { CATCH, FISHERS, FishingWater, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, inStroke, luckOf, outing, paddling, patience, placeOf, sooner, throwsAt } from './fishers';
+import {
+  CATCH, FISHERS, FishingWater, HOME, Luck, NET_IN, NET_OUT, STROKE_PAIR, arrival, atWork, besideThem, castAt, fishingSpot, inStroke, inward,
+  luckOf, outing, packing, paddling, patience, placeOf, rowing, sooner, throwsAt,
+} from './fishers';
 
 /** Real measurements of the page: with the tree, and from 5 January without it. */
 const WATERS: Record<string, FishingWater> = {
@@ -136,6 +139,34 @@ describe('an outing', () => {
 
   it('should have time to get there before the throw', () => {
     for (const r of [0, .4, .6, .99]) { const steps = patience(() => r, 17); expect(throwsAt(steps)).toBeGreaterThanOrEqual(17); expect(Math.abs(castAt(throwsAt(steps) - .02, steps)! - 65)).toBeLessThanOrEqual(1); }
+  });
+});
+
+describe('packing up and rowing home', () => {
+  it('should begin where a cast ends and end seated, one picture after the other', () => {
+    const seen = Array.from({ length: 84 }, (_, i) => packing((i + .5) / 12));
+    expect(seen).toEqual(Array.from({ length: 84 }, (_, i) => HOME.first + i));
+    expect(packing(7.01)).toBeNull();
+  });
+
+  it('should unpack with the same pictures backwards', () => {
+    expect(packing(0, true)).toBe(HOME.row - 1);
+    expect(packing(6.99, true)).toBe(HOME.first);
+    expect(packing(7.01, true)).toBeNull();
+  });
+
+  it('should row in a loop, also before the time it counts from', () => {
+    for (let t = -9; t < 9; t += .21) {
+      expect(rowing(t)).toBeGreaterThanOrEqual(HOME.row);
+      expect(rowing(t)).toBeLessThan(HOME.first + HOME.frames);
+      expect(rowing(t + STROKE_PAIR + 1e-6)).toBe(rowing(t + 1e-6));
+    }
+  });
+
+  it.each([[320, 9.75], [90, 9.75], [600, 17.3], [4, 9.75]])('should know when they arrive from %i px away', (left, pace) => {
+    let t = 0;
+    for (let l = left; l > 0; t += 1 / 60) l -= inward(l, pace) / 60;
+    expect(Math.abs(arrival(left, pace) - t)).toBeLessThan(.1);
   });
 });
 
