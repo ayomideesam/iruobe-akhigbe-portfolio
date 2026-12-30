@@ -17,6 +17,8 @@ import { Anchor, ElectionCardComponent } from './election-card.component';
 /** Anything the visitor may be trying to use. The scene never steals its clicks. */
 /** What is called back from each boat. */
 const GREETING: Record<Crew, string> = { canoe: 'How far!', fishers: 'Fish dey o!' };
+/** From the teenagers after an empty net. */
+const NO_FISH = 'Ah! No fish.';
 const CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [tabindex="0"], .nav-pill';
 
 /** Time left until midnight in Lagos, as HHMMSS. */
@@ -308,7 +310,7 @@ export class SeasonStageComponent implements AfterViewInit {
       else if (stage.overPiece(x, y)) this.play();
       else if (stage.boatAt(x, y, touch ? 14 : 6)) {
         const crew = stage.boatAt(x, y, touch ? 14 : 6) as Crew;
-        this.water.wake(); stage.hail(crew); this.called = GREETING[crew]; this.greetUntil = performance.now() + 2400; this.learnt();
+        this.water.wake(); stage.hail(crew); this.called = crew === 'fishers' && stage.haul === 'none' ? NO_FISH : GREETING[crew]; this.greetUntil = performance.now() + 2400; this.learnt();
       }
       else if (stage.splash(x, y)) { this.water.wake(); this.learnt(); }
       this.draw();

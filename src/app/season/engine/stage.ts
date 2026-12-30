@@ -4,7 +4,7 @@ import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, go
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
 import { Hatch, TARPON, flyAt, lull, openHatch, shoo } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
-import { FISHERS, FishingSpot, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, paddling, patience, sooner, throwsAt } from './fishers';
+import { FISHERS, FishingSpot, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, luckAfter, paddling, patience, sooner, throwsAt } from './fishers';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture, pictureOf } from './gl';
 import { Hour, LIT, besideWords, hourAt, swell } from './hours';
@@ -103,7 +103,7 @@ const FAR_FISH = 40;
 /** Size of each lighter copy. */
 const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
   late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, raft: .72, 'raft-day': .72, float: .7,
-  buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, fishers: .6, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
+  buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, fishers: .6, catch: .6, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
 };
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
 const DEEP_RING = .5;
@@ -179,6 +179,8 @@ export class Stage {
   private readonly rock = { a: 0, v: 0 };
   /** The teenagers with the net: since when their turn runs, how long they paddle before the throw, how far off their place they are and how much of them is there. */
   private readonly net = { from: -1, steps: 0, off: 0, seen: 0, a: 0, v: 0 };
+  /** What this cast brings up, and what the one before it did. Null until the pictures of it are here. */
+  private luck: { now: Luck | null; last: Luck | null } = { now: null, last: null };
   /** Their place, and what it was found for. */
   private place: { key: string; spot: FishingSpot | null } = { key: '', spot: null };
   private hailed: Crew = 'canoe';
@@ -279,6 +281,7 @@ export class Stage {
     if (this.L?.slot) await this.fetchArt('canoe');
     if (this.setOut < 0) this.setOut = this.time + DELAY;
     if (this.L?.slot) await this.fetchArt('fishers');
+    if (this.L?.slot && !this.still) await this.fetchArt('catch');
     if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) { this.nextRun = this.time + 4; this.nextShoal = this.time + 1.5; } }
     if (this.L?.slot && !this.still) { await this.fetchArt('tarpon'); if (this.nextHatch < 0) this.nextHatch = this.time + 1; }
     if (this.L?.slot && !this.still) { await this.fetchArt('birds'); if (this.nextFlight < 0) this.nextFlight = this.time + FIRST_FLIGHT; }
@@ -436,6 +439,9 @@ export class Stage {
     const c = this.hailed === 'canoe' ? this.canoe() : this.fishers();
     return c && { x: c.x, y: c.line - c.hull * (this.hailed === 'canoe' ? .3 : .44) };
   }
+
+  /** What the teenagers last had in their net, as far as a visitor has seen. */
+  get haul(): Luck | null { return this.time - this.net.from > throwsAt(this.net.steps) + NET_OUT ? this.luck.now : this.luck.last; }
 
   honk(): void { this.raft.hopV = -150; this.ripple(this.raft.x, this.raftBase, 1.6); }
 
@@ -670,14 +676,19 @@ export class Stage {
     const { net } = this, spot = this.art.has('fishers') ? this.fishingPlace(L) : null, out = atWork(this.clockHour);
     net.v += (-16 * net.a - 1.7 * net.v) * dt; net.a = Math.max(-1.2, Math.min(1.2, net.a + net.v * dt));
     if (!spot) return;
-    const turn = () => { net.from = this.time; net.steps = patience(Math.random); };
+    const turn = () => {
+      net.from = this.time; net.steps = patience(Math.random);
+      const last = this.luck.now ?? this.luck.last;
+      this.luck = { now: this.art.has('catch') ? luckAfter(last, Math.random) : null, last };
+    };
     if (this.hurry > 6 && this.time - this.hourSet < .25) { // a whole day is running past: nobody could row that fast
       net.seen = Math.max(0, Math.min(1, net.seen + (out ? dt : -dt) * 1.6)); net.off = 0;
     } else if (net.from < 0) { // they were here before the visitor
       if (out) net.seen = 1e-3;
     } else if (net.seen > 0 && net.seen < 1) net.seen = out || net.off ? Math.min(1, net.seen + dt * .8) : 0;
     if (net.from < 0) { if (net.seen > 0) turn(); return; }
-    const pace = canoePace(L.w) * dt, t = this.time - net.from, done = castAt(t, net.steps) === null;
+    if (!this.luck.now && this.art.has('catch') && this.time - net.from < throwsAt(net.steps)) this.luck.now = luckAfter(this.luck.last, Math.random); // they came while the boat was already there
+    const pace = canoePace(L.w) * dt, t = this.time - net.from, done = castAt(t, net.steps, this.luck.now) === null;
     if (net.seen <= 0) { if (out) { net.off = -spot.x - spot.hull; net.seen = 1; turn(); } return; }
     if (net.off < 0) { net.off = Math.min(0, net.off + pace); if (!net.off) turn(); return; }
     if (net.off > 0) { net.off += pace; if (spot.x + net.off > L.w + spot.hull) { net.seen = 0; net.off = 0; } return; }
@@ -695,9 +706,11 @@ export class Stage {
   }
 
   private drawFishers(L: StageLayout, mirror: boolean, night: number): void {
-    const c = this.fishers(), pic = this.art.get('fishers'), { tint } = this.hour, { net } = this;
-    if (!c || !pic) return;
-    const { w, h, gap, columns, middle, draught } = FISHERS, unit = c.hull / FISHERS.hull, t = this.time - net.from, n = this.still ? 0 : net.off ? paddling(t) : castAt(t, net.steps) ?? 0;
+    const c = this.fishers(), { tint } = this.hour, { net } = this;
+    if (!c) return;
+    const { w, h, gap, columns, middle, draught } = FISHERS, unit = c.hull / FISHERS.hull, t = this.time - net.from, shown = this.still ? 0 : net.off ? paddling(t) : castAt(t, net.steps, this.luck.now) ?? 0;
+    const caught = shown >= FISHERS.frames, n = caught ? shown - FISHERS.frames : shown, pic = this.art.get(caught ? 'catch' : 'fishers');
+    if (!pic) return;
     const u = (n % columns) * (w + gap * 2) + gap, v = Math.floor(n / columns) * (h + gap * 2) + gap, tall = h * unit, left = -middle * unit;
     const wave = this.still ? { lift: 0, tilt: 0 } : swell(c.x - 70, this.time), tilt = wave.tilt * .7 + net.a * .07;
     const p = this.sprite(L, mirror ? 1 : 0, c.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', tint.map(k => k * mix(1, .74, night)) as [number, number, number]).f('uSink', draught)

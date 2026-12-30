@@ -10,13 +10,23 @@ export const FISHERS = {
   draught: .036
 } as const;
 
+/** What came up in the net. */
+export type Luck = 'fish' | 'none';
+
+/**
+ * catch.webp, cut to the same size: the last of the haul with fish in the net, then the fish tipped into the bowl and a fist in the air,
+ * then the empty net and the long face. Its pictures are counted on from those of fishers.webp.
+ */
+export const CATCH = { frames: 107, full: FISHERS.frames, pour: FISHERS.frames + 11, empty: FISHERS.frames + 59 } as const;
+const REACTION = 48;
+
 const CAST = 60, STROKE = 12;
 /** The first picture in which the net is under water, and the one in which it hangs clear of it again. */
 const UNDER = 22, CLEAR = 49;
 /** Pictures of the line running into the water, for as long as the net is left to sink. */
 const SOAK = [24, 25, 26, 27, 28, 27, 26, 25] as const, SOAKS = 3;
-/** Pictures a second: paddling, throwing (as filmed), waiting for the net, hauling. */
-const PADDLE = 7, THROW = 12, WAIT = 5, HAUL = 9;
+/** Pictures a second: paddling, throwing (as filmed), waiting for the net, hauling, and what they make of it (as filmed). */
+const PADDLE = 7, THROW = 12, WAIT = 5, HAUL = 9, REACT = 12;
 /** Once round for the paddle, starting beside its owner: there it is where the cast begins and ends. It passes there on the way back too. */
 const ROUND = 2 * (STROKE - 1), BESIDE = 5, BACK = ROUND - 2 * BESIDE;
 
@@ -79,15 +89,22 @@ const thrown = UNDER / THROW, soaked = SOAKS * SOAK.length / WAIT;
 export const NET_IN = thrown, NET_OUT = thrown + 2 / THROW + soaked + (CLEAR - SOAK[0]) / HAUL;
 const WHOLE = thrown + 2 / THROW + soaked + (CAST - SOAK[0]) / HAUL;
 
-/** The picture `t` seconds into a turn of `steps` of paddling and one cast. Null when the turn is over. */
-export function castAt(t: number, steps: number): number | null {
+/** Eight casts in ten bring up fish: the first one does, and there are never two empty nets in a row. */
+export const luckAfter = (last: Luck | null, random: () => number): Luck => last === 'fish' && random() < .25 ? 'none' : 'fish';
+
+/** The picture `t` seconds into a turn of `steps` of paddling, one cast and what came of it. Null when the turn is over. */
+export function castAt(t: number, steps: number, luck: Luck | null = null): number | null {
   const wait = steps / PADDLE, s = t - wait;
   if (s < 0) return paddling(t);
-  if (s >= WHOLE) return null;
+  if (s >= WHOLE) {
+    const n = Math.floor((s - WHOLE) * REACT);
+    return luck && n < REACTION ? (luck === 'fish' ? CATCH.pour : CATCH.empty) + n : null;
+  }
   const flown = SOAK[0] / THROW;
   if (s < flown) return Math.floor(s * THROW);
   if (s < flown + soaked) return SOAK[Math.floor((s - flown) * WAIT) % SOAK.length];
-  return Math.min(CAST - 1, SOAK[0] + Math.floor((s - flown - soaked) * HAUL));
+  const n = Math.min(CAST - 1, SOAK[0] + Math.floor((s - flown - soaked) * HAUL));
+  return luck === 'fish' && n >= CLEAR ? CATCH.full + n - CLEAR : n;
 }
 
 /** Seconds into a turn at which the throw begins. */

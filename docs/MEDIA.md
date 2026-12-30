@@ -88,6 +88,8 @@ In `raft.webp` and `raft-day.webp` the wheel chocks and lashing straps were gene
 
 `fishers.webp` (251 kB) is one cast of a net by two teenagers, made the same way from its own film (480p): 60 pictures of the cast and twelve of the paddle, in rows of nine. In frames 32 to 39 the net ran off the top of the film; its rim was fitted to an ellipse and completed from the net below it. `season/engine/fishers.ts` finds them open water and gives them their day: out from 7:00 to 18:30, home before dark. Loaded after the canoe; with reduced motion they stand still.
 
+`catch.webp` (380 kB) is what comes of that cast, from two more films cut to the same size and place: 11 pictures of the haul with fish laid into the net, 48 of the fish tipped into the bowl, 48 of the empty net. `luckAfter()` in `season/engine/fishers.ts` brings up fish eight times in ten and never nothing twice running. It is loaded after `fishers.webp`; until it is there one cast simply follows the other, and with reduced motion it is not fetched.
+
 `mullet.webp` (44 kB) is one leap of a flathead grey mullet in eight poses, a generated picture cut from its green background. `season/engine/mullet.ts` throws the fish: gravity, open water, how often. Loaded like the canoe, and not at all with reduced motion.
 
 `tarpon.webp` (56 kB) is a young Atlantic tarpon in eight poses laid out like `mullet.webp`, with the mouth wide open in the fourth; a generated picture cut from its green background. After dark it takes the mullet's place and eats the lake flies: `season/engine/hatch.ts`. The flies are drawn in code and have no file.

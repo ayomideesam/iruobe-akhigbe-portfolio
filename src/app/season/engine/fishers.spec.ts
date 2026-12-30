@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canoeAt } from './canoe';
-import { FISHERS, FishingWater, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, paddling, patience, sooner, throwsAt } from './fishers';
+import { CATCH, FISHERS, FishingWater, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, luckAfter, paddling, patience, sooner, throwsAt } from './fishers';
 
 /** Real measurements of the page: with the tree, and from 5 January without it. */
 const WATERS: Record<string, FishingWater> = {
@@ -74,6 +74,37 @@ describe('castAt()', () => {
     expect(NET_IN).toBeLessThan(2.5);
     expect(NET_OUT - NET_IN).toBeGreaterThan(6);
     expect(castAt(start + NET_IN + .01, steps)).toBe(22);
+  });
+});
+
+describe('castAt() with a catch', () => {
+  const film = (luck: Luck | null) => { const all: number[] = []; for (let t = throwsAt(44), p = castAt(t, 44, luck); p !== null; t += 1 / 60, p = castAt(t, 44, luck)) if (p !== all.at(-1)) all.push(p); return all; };
+  const run = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
+
+  it('should bring the net up with fish in it and tip them out', () => {
+    expect(film('fish').slice(-60)).toEqual([48, ...run(CATCH.full, CATCH.pour), ...run(CATCH.pour, CATCH.empty)]);
+  });
+
+  it('should show the empty net to the end and then the long face', () => {
+    expect(film('none').slice(-59)).toEqual([...run(49, 60), ...run(CATCH.empty, FISHERS.frames + CATCH.frames)]);
+  });
+
+  it('should go straight on to the next turn while those pictures are not there yet', () => {
+    expect(film(null).at(-1)).toBe(59);
+  });
+});
+
+describe('luckAfter()', () => {
+  it('should bring up fish eight times in ten, and never nothing twice running', () => {
+    let seed = 7, last: Luck | null = null, fish = 0, twice = 0;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 20000; i++) { const luck = luckAfter(last, random); if (luck === 'fish') fish++; else if (last === 'none') twice++; last = luck; }
+    expect(fish / 20000).toBeCloseTo(.8, 1.5);
+    expect(twice).toBe(0);
+  });
+
+  it('should give the first cast a visitor sees a catch', () => {
+    expect(luckAfter(null, () => 0)).toBe('fish');
   });
 });
 
