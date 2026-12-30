@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canoeAt } from './canoe';
-import { CATCH, FISHERS, FishingWater, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, luckOf, outing, paddling, patience, placeOf, sooner, throwsAt } from './fishers';
+import { CATCH, FISHERS, FishingWater, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, inStroke, luckOf, outing, paddling, patience, placeOf, sooner, throwsAt } from './fishers';
 
 /** Real measurements of the page: with the tree, and from 5 January without it. */
 const WATERS: Record<string, FishingWater> = {
@@ -110,7 +110,7 @@ describe('an outing', () => {
   });
 
   it('should go forward after a catch, further back after the next, and return to where they were lucky', () => {
-    const spot = fishingSpot(WATERS['a desktop'])!, at = [0, 1, 2, 3].map(c => placeOf(c, spot));
+    const spot = fishingSpot(WATERS['a desktop'])!, at = [0, 1, 2, 3].map(c => placeOf(c, spot, outings[0]));
     expect(at[1]).toBeGreaterThan(at[0]);
     expect(at[2]).toBeLessThan(at[0]);
     expect(at[3]).toBe(at[1]);
@@ -118,11 +118,20 @@ describe('an outing', () => {
 
   it.each(Object.entries(WATERS))('should stay in open water wherever they go on %s', (_, water) => {
     const spot = fishingSpot(water)!;
-    for (let c = 0; c < 5; c++) {
-      const by = placeOf(c, spot), left = spot.net.left + by, right = spot.net.right + by;
+    for (const start of [0, .5, 1]) for (let c = 0; c < 5; c++) {
+      const by = placeOf(c, spot, { casts: 5, blank: 2, start }), left = spot.net.left + by, right = spot.net.right + by;
       expect(right).toBeLessThanOrEqual(water.w);
       for (const [from, to] of water.taken) expect(right <= from || left >= to).toBe(true);
     }
+  });
+
+  it('should not begin in the same place every time', () => {
+    const spot = fishingSpot(WATERS['a desktop'])!, first = outings.slice(0, 50).map(o => placeOf(0, spot, o));
+    expect(Math.max(...first) - Math.min(...first)).toBeGreaterThan(spot.hull);
+  });
+
+  it('should go on with the same stroke when they arrive', () => {
+    for (let t = 0; t < 40; t += .37) expect(paddling(inStroke(t) + 1e-6)).toBe(paddling(t + 1e-6));
   });
 
   it('should have time to get there before the throw', () => {

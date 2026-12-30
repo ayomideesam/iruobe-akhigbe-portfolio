@@ -4,7 +4,7 @@ import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, go
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
 import { Hatch, TARPON, flyAt, lull, openHatch, shoo } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
-import { FISHERS, FishingSpot, Luck, NET_IN, NET_OUT, atWork, besideThem, castAt, fishingSpot, luckOf, outing, paddling, patience, placeOf, sooner, throwsAt } from './fishers';
+import { FISHERS, FishingSpot, Luck, NET_IN, NET_OUT, ROW, atWork, besideThem, castAt, fishingSpot, inStroke, luckOf, outing, paddling, patience, placeOf, sooner, throwsAt } from './fishers';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture, pictureOf } from './gl';
 import { Hour, LIT, besideWords, hourAt, swell } from './hours';
@@ -682,22 +682,27 @@ export class Stage {
     const turn = (cast: number) => {
       if (cast >= trip.casts) { Object.assign(trip, outing(Math.random)); cast = 0; }
       trip.cast = cast;
-      net.from = this.time; net.steps = patience(Math.random, Math.abs(placeOf(cast, spot) - trip.at) / speed * 1.1 + 1.5);
+      net.from = this.time; net.steps = patience(Math.random, Math.abs(placeOf(cast, spot, trip) - trip.at) / speed * 1.1 + 1.5);
       this.luck = { now: this.art.has('catch') ? luckOf(cast, trip) : null, last: this.luck.now ?? this.luck.last };
     };
     if (this.hurry > 6 && this.time - this.hourSet < .25) { // a whole day is running past: nobody could row that fast
-      net.seen = Math.max(0, Math.min(1, net.seen + (out ? dt : -dt) * 1.6)); net.off = 0;
-    } else if (net.from < 0) { // they were here before the visitor
-      if (out) net.seen = 1e-3;
+      net.seen = Math.max(0, Math.min(1, net.seen + (out ? dt : -dt) * 1.6)); if (!net.seen) net.off = 0;
+      if (net.from < 0 && net.seen > 0) turn(0);
     } else if (net.seen > 0 && net.seen < 1) net.seen = out || net.off ? Math.min(1, net.seen + dt * .8) : 0;
-    if (net.from < 0) { if (net.seen > 0) turn(0); return; }
     if (!this.luck.now && this.art.has('catch') && this.time - net.from < throwsAt(net.steps)) this.luck.now = luckOf(trip.cast, trip); // they came while the boat was already there
     const pace = speed * dt, t = this.time - net.from, done = castAt(t, net.steps, this.luck.now) === null;
-    if (net.seen <= 0) { if (out) { trip.at = trip.pace = 0; net.off = -spot.x - spot.hull; net.seen = 1; turn(0); } return; }
-    if (net.off < 0) { net.off = Math.min(0, net.off + pace); if (!net.off) turn(0); return; }
-    if (net.off > 0) { net.off += pace; if (spot.x + net.off > L.w + spot.hull) { net.seen = 0; net.off = 0; } return; }
+    if (net.seen <= 0) { // they row in: out from behind the words where those lie on the water, else from beyond the edge
+      if (out) { turn(trip.casts); trip.at = placeOf(0, spot, trip); trip.pace = 0; net.off = (this.beside && L.text ? L.text.right : 0) - spot.hull * .6 - spot.x - trip.at; net.seen = this.beside ? 1e-3 : 1; }
+      return;
+    }
+    if (net.off < 0) { // slower as they get there, without a jump of the paddle
+      net.off = Math.min(0, net.off + Math.min(pace * ROW, (1.5 - net.off * .7) * dt));
+      if (!net.off) { turn(0); net.from -= inStroke(t); }
+      return;
+    }
+    if (net.off > 0) { net.off += pace * ROW; if (spot.x + net.off > L.w + spot.hull) { net.seen = 0; net.off = 0; } return; }
     // They paddle over while the net waits, and lie still for the cast.
-    const want = t < throwsAt(net.steps) ? Math.max(-speed, Math.min(speed, (placeOf(trip.cast, spot) - trip.at) * .9)) : 0;
+    const want = t < throwsAt(net.steps) ? Math.max(-speed, Math.min(speed, (placeOf(trip.cast, spot, trip) - trip.at) * .9)) : 0;
     trip.pace += (want - trip.pace) * Math.min(1, dt * 1.4); trip.at += trip.pace * dt;
     if (done) { if (!out) net.off = pace || 1; turn(trip.cast + 1); return; }
     const s = t - throwsAt(net.steps), now = this.fishers();

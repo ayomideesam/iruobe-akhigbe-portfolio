@@ -93,14 +93,22 @@ const thrown = UNDER / THROW, soaked = SOAKS * SOAK.length / WAIT;
 export const NET_IN = thrown, NET_OUT = thrown + 2 / THROW + soaked + (CLEAR - SOAK[0]) / HAUL;
 const WHOLE = thrown + 2 / THROW + soaked + (CAST - SOAK[0]) / HAUL;
 
-/** One time out on the water: four or five casts, and which of them comes up empty, if any. */
-export interface Outing { casts: number; blank: number }
+/** One time out on the water: four or five casts, which of them comes up empty, if any, and where between the ends of their water it begins. */
+export interface Outing { casts: number; blank: number; start: number }
 /** It is the third that does, nine times in ten: one cast in five over all. */
-export const outing = (random: () => number): Outing => ({ casts: random() < .5 ? 4 : 5, blank: random() < .9 ? 2 : -1 });
+export const outing = (random: () => number): Outing => ({ casts: random() < .5 ? 4 : 5, blank: random() < .9 ? 2 : -1, start: random() });
 export const luckOf = (cast: number, { blank }: Outing): Luck => cast === blank ? 'none' : 'fish';
 
 /** Where they lie for a cast, off their middle: forward after a catch, further back after the next, then again where they were lucky. */
-export const placeOf = (cast: number, { hull, room }: FishingSpot): number => [0, Math.min(.5 * hull, room), -Math.min(.35 * hull, room), Math.min(.5 * hull, room), 0][cast % 5];
+export function placeOf(cast: number, { hull, room }: FishingSpot, { start }: Outing): number {
+  const on = Math.min(.5 * hull, room), back = Math.min(.35 * hull, room), first = back - room + (2 * room - back - on) * start;
+  return first + [0, on, -back, on, 0][cast % 5];
+}
+
+/** Rowing in or home goes this much faster than the canoe passes. */
+export const ROW = 1.5;
+/** How far into its round the paddle is, in seconds: it goes on from there when they arrive. */
+export const inStroke = (t: number): number => t * PADDLE % ROUND / PADDLE;
 
 /** The picture `t` seconds into a turn of `steps` of paddling, one cast and what came of it. Null when the turn is over. */
 export function castAt(t: number, steps: number, luck: Luck | null = null): number | null {
