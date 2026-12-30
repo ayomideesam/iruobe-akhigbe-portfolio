@@ -79,7 +79,7 @@ export class SeasonSoonComponent {
     this.height.set(tall);
     this.shade.set((beside ? `linear-gradient(90deg, transparent ${(left - 20) / 2}px, #000 ${left + 4}px, #000 ${right * .6}px, transparent ${right}px), ` : '')
       + `linear-gradient(transparent ${top - tall * .14}px, #000 ${top}px, #000 ${under}px, transparent ${under + tall * (beside ? .1 : .055)}px)`);
-    const nav = document.querySelector('app-header .nav-pill')?.getBoundingClientRect(), { piece, office } = sceneryOf(this.season.day()) ?? { piece: 'none', office: true };
+    const nav = document.querySelector('app-header .nav-pill')?.getBoundingClientRect(), { piece, office } = sceneryOf(this.season.day());
     if (nav && piece !== 'none' && !office) { const h = garlandHeight(w); this.garland.set({ y: nav.bottom - h * .34, h }); }
     this.box.set({ x, y, w: 1920 * k, h: 1080 * k });
   }

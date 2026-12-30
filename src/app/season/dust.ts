@@ -9,17 +9,21 @@ const GLYPHS: Record<string, string> = {
   F: '400006 0333', G: '41301001051636454323', H: '0006 4046 0343', I: '2026', J: '3035261605', K: '0006 400346', L: '000646',
   M: '0600244046', N: '06004640', O: '103041453616050110', P: '0006 003041423303', R: '0006 003041423303 2346', S: '4130100112334445361605',
   T: '0040 2026', U: '000516364540', V: '002640', W: '0016233640', X: '0046 4006', Y: '0023 402326', Z: '00400646',
-  '0': '103041453616050110', '2': '01103041420646', '7': '004016', '9': '423313020110304146'
+  '0': '103041453616050110', '1': '112026', '2': '01103041420646', '3': '01103041423323 23334445361605', '4': '300444 3036', '5': '400003334445361605', '6': '413010010516364544331304', '7': '004016', '8': '334241301001021333444536160504 0413', '9': '423313020110304146'
 };
 
-export const DUST_LINES: Record<Trims['sparks'], readonly string[]> = {
+/** `YEAR` and `WEEKDAY` stand for those of the day. */
+const LINES: Record<Trims['sparks'], readonly string[]> = {
   stars: ['WIPE ME', 'MERRY\nXMAS', 'DETTY\nDECEMBER', 'HO HO HO', 'NO DEPLOYS\nTILL JAN', 'ALSO\nWIPE ME', 'HARMATTAN\nWAS HERE',
     'ME TOO', 'JOLLOF\nLOADING', 'KEEP\nWIPING', 'SMALL\nCHOPS', 'STILL\nDUSTY', 'JINGLE\nBELLS', 'NO LIGHT\nNO WAHALA'],
-  fireworks: ['WIPE ME', 'HAPPY\nNEW YEAR', 'WE MOVE', '2027', 'NEW YEAR\nCLEAN CODE', 'NO CARRY\nLAST', 'HARMATTAN\nWAS HERE',
+  fireworks: ['WIPE ME', 'HAPPY\nNEW YEAR', 'WE MOVE', 'YEAR', 'NEW YEAR\nCLEAN CODE', 'NO CARRY\nLAST', 'HARMATTAN\nWAS HERE',
     'ME TOO', 'CLEAN\nSLATE', 'NEW YEAR\nNEW BUGS', 'KEEP\nWIPING', 'BIG YEAR', 'STILL\nDUSTY', 'DAY ONE'],
   notes: ['WIPE ME', 'BACK TO\nWORK', 'COFFEE\nFIRST', 'WE MOVE', 'STANDUP\nAT NINE', 'CLEAN\nDESK', 'HARMATTAN\nWAS HERE',
-    'ME TOO', 'INBOX\nZERO', 'KEEP\nWIPING', 'MONDAY\nAGAIN', 'STILL\nDUSTY', 'GIT PULL', 'FIRST\nCOMMIT']
+    'ME TOO', 'INBOX\nZERO', 'KEEP\nWIPING', 'WEEKDAY\nAGAIN', 'STILL\nDUSTY', 'GIT PULL', 'FIRST\nCOMMIT']
 };
+
+export const dustLines = ({ sparks, year, weekday }: Pick<Trims, 'sparks' | 'year' | 'weekday'>): string[] =>
+  LINES[sparks].map(line => line === 'YEAR' ? year : line.replace('WEEKDAY', weekday.toUpperCase()));
 
 export type Point = readonly [x: number, y: number];
 

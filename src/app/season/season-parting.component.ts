@@ -102,13 +102,19 @@ export class SeasonRocketComponent implements AfterViewInit {
   }
 }
 
+/** Splits the turn of a year into what stays and what changes. */
+export function turnOf(year: number): { stem: string; years: [string, string] } {
+  const old = String(year - 1), now = String(year), same = [...now].findIndex((digit, i) => digit !== old[i]);
+  return { stem: now.slice(0, same), years: [old.slice(same), now.slice(same)] };
+}
+
 /** The year on the copyright line is a card that turns. It waits for midnight, then turns in front of the reader. */
 @Component({
   selector: 'app-season-year',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'aria-hidden': 'true', '[class.turned]': 'turned()', '[class.waiting]': '!due()' },
-  template: `202<span class="card"><b>6</b><b class="new">7</b></span>`,
+  template: `{{ stem() }}<span class="card"><b>{{ years()[0] }}</b><b class="new">{{ years()[1] }}</b></span>`,
   styles: `
     :host { position: absolute; left: 0; top: 0; color: var(--tx); white-space: nowrap; }
     .card { position: relative; display: inline-block; border-radius: 2px; background: var(--glass2); box-shadow: 0 0 0 1.5px var(--gbrd2); perspective: 60px; }
@@ -127,7 +133,11 @@ export class SeasonYearComponent implements AfterViewInit {
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly destroyRef = inject(DestroyRef);
   private readonly seen = signal(false);
-  protected readonly due = computed(() => this.season.day() >= '2027-01-01');
+  /** The digits that both years share, and the ones that change: 6 to 7, or 29 to 30. */
+  private readonly turning = computed(() => { const year = this.season.festive()?.year ?? Number(this.season.day().slice(0, 4)); return turnOf(year); });
+  protected readonly stem = computed(() => this.turning().stem);
+  protected readonly years = computed(() => this.turning().years);
+  protected readonly due = computed(() => this.season.day().slice(5, 7) === '01');
   protected readonly turned = computed(() => this.due() && this.seen());
 
   ngAfterViewInit(): void {

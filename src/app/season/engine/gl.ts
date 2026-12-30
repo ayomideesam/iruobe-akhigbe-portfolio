@@ -86,14 +86,27 @@ function smooth(gl: GL): void {
 /** `w` and `h` are always those of the full picture. `light` is how much smaller this copy is: 1 for the picture itself. */
 export interface Picture { texture: WebGLTexture; w: number; h: number; light: number }
 
-/** Downloads and uploads one image. Decoding happens off the main thread. */
-export async function loadPicture(gl: GL, url: string, signal: AbortSignal, light = 1): Promise<Picture> {
+export async function loadBitmap(url: string, signal: AbortSignal): Promise<ImageBitmap> {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
   signal.throwIfAborted();
+  return bitmap;
+}
+
+/** Downloads and uploads one image. Decoding happens off the main thread. */
+export async function loadPicture(gl: GL, url: string, signal: AbortSignal, light = 1): Promise<Picture> {
+  const bitmap = await loadBitmap(url, signal);
   const picture = pictureOf(gl, bitmap, light);
   bitmap.close();
+  return picture;
+}
+
+/** The same for something drawn here: the browser keeps a canvas unpremultiplied as far as WebGL can tell. */
+export function drawnPicture(gl: GL, source: HTMLCanvasElement, light = 1): Picture {
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  const picture = pictureOf(gl, source, light);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   return picture;
 }
 

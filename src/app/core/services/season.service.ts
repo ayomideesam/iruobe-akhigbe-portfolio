@@ -1,16 +1,7 @@
 import type { FieldMood } from '../ambient/letter-field';
 import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { hourAt, hourOf } from '../../season/engine/hours';
-
-/** What the festive scene shows. `off` means the site is its ordinary self. */
-export type SeasonPhase = 'off' | 'freeze' | 'countdown' | 'newYear' | 'weekend' | 'workResumes';
-
-export interface SeasonCopy {
-  title: string;
-  note: string;
-  /** Label of the button that plays with the sculpture. */
-  action: string;
-}
+import { festiveDay, lagosDay } from '../../season/season-days';
 
 /** The home page lends the scene its hero: the section, the centrepiece slot and the text to stay clear of. */
 export interface SeasonHero {
@@ -28,41 +19,7 @@ export const RUN_THE_DAY = 'Run the day';
 
 const MUTE_KEY = 'iru-season-muted';
 
-/** First and last festive day in Lagos. From 5 January only the lagoon is left: no tree, no bells, nothing on the other pages. */
-export const SEASON_START = '2026-12-29';
-export const SEASON_LAST = '2027-01-04';
-
-/** Midnight in Lagos. Nigeria is UTC+1 all year, with no daylight saving. */
-export const NEW_YEAR = Date.UTC(2026, 11, 31, 23, 0, 0);
-
-const lagosDate = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit'
-});
-
-/** The calendar day in Lagos, as YYYY-MM-DD. */
-export function lagosDay(ms: number): string {
-  return lagosDate.format(ms);
-}
-
-export function phaseOf(day: string): SeasonPhase {
-  if (day < SEASON_START || day > SEASON_LAST) return 'off';
-  if (day <= '2026-12-30') return 'freeze';
-  if (day === '2026-12-31') return 'countdown';
-  if (day === '2027-01-01') return 'newYear';
-  return day === SEASON_LAST ? 'workResumes' : 'weekend';
-}
-
-export const SEASON_COPY: Record<string, SeasonCopy> = {
-  '2026-12-29': { title: 'Change freeze till January.', note: 'Only good vibes are being deployed.', action: 'Shake the tree' },
-  '2026-12-30': { title: 'Last bus to 2027.', note: 'Hold your change. The conductor will not have any.', action: 'Shake the tree' },
-  '2026-12-31': { title: 'Releasing 2027 tonight.', note: 'No rollback plan. We go live at midnight, Lagos time.', action: 'Rush the clock' },
-  '2027-01-01': { title: 'Happy New Year.', note: '2027 is live in production.', action: 'More fireworks' },
-  '2027-01-02': { title: '2027 is stable.', note: 'No incidents so far. Nobody touch anything.', action: 'More fireworks' },
-  '2027-01-03': { title: 'Last free Sunday.', note: 'Iron the shirt. Charge the laptop.', action: 'More fireworks' },
-  '2027-01-04': { title: 'Work resumes today.', note: 'Change freeze lifted. So is the traffic.', action: 'Refill the mug' }
-};
-
-/** Reads `?season=2027-01-01` or `?season=2026-12-31T23:59:40` as Lagos time. */
+/** Reads `?season=2027-12-25` or `?season=2027-12-31T23:59:40` as Lagos time. */
 export function previewTime(search: string): number | null {
   const raw = new URLSearchParams(search).get('season');
   const match = raw?.match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::(\d{2}))?)?$/);
@@ -72,9 +29,9 @@ export function previewTime(search: string): number | null {
 }
 
 /**
- * The festive calendar. One clock signal; the day, the phase and the copy are all derived from it.
+ * The festive calendar. One clock signal; the day and what it is in the festive year (season-days.ts) are derived from it.
  * The scene itself lives in src/app/season and is loaded with @defer only while `active()` is true,
- * and after that for the lagoon on the Home page alone.
+ * and the rest of the year for the lagoon on the Home page alone.
  */
 @Injectable({ providedIn: 'root' })
 export class SeasonService {
@@ -87,11 +44,10 @@ export class SeasonService {
   private readonly clock = signal(this.nowMs());
 
   readonly day = computed(() => lagosDay(this.clock()));
-  readonly phase = computed(() => phaseOf(this.day()));
-  readonly active = computed(() => this.phase() !== 'off');
-  /** The season is over and the Home page keeps its view of the water. */
-  readonly lagoon = computed(() => this.day() > SEASON_LAST);
-  readonly copy = computed<SeasonCopy | null>(() => SEASON_COPY[this.day()] ?? null);
+  readonly festive = computed(() => festiveDay(this.day()));
+  readonly active = computed(() => !!this.festive());
+  /** Outside the season the Home page keeps its view of the water: no tree, no bells, nothing on the other pages. */
+  readonly lagoon = computed(() => !this.active());
 
   /** Set by the scene once it has drawn a frame. Until then the page keeps its normal hero. */
   readonly sceneReady = signal(false);
@@ -121,7 +77,6 @@ export class SeasonService {
   readonly muted = this.mute.asReadonly();
 
   constructor() {
-    if (!this.active() && !this.lagoon()) return;
     this.expectScene();
     // Outside the zone, so a tick never re-checks the page. The signal only moves when the day does.
     const id = inject(NgZone).runOutsideAngular(() => setInterval(() => {

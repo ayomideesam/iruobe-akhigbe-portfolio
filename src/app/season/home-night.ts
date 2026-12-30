@@ -98,14 +98,13 @@ export function leapBeats(leap: number, run: number): Beat[] {
 }
 
 export interface Sayings { midnight: string; morning: string }
-const SAYINGS: Record<'stars' | 'fireworks' | 'notes', Sayings> = {
+const SAYINGS: Record<'stars' | 'fireworks', Sayings> = {
   stars: { midnight: 'Merry Christmas!', morning: 'Kukurukuuu! Merry Christmas!' },
-  fireworks: { midnight: 'Happy New Year!', morning: 'Kukurukuuu! Happy New Year!' },
-  notes: { midnight: 'It’s Monday.', morning: 'Kukurukuuu! Work resumes today!' }
+  fireworks: { midnight: 'Happy New Year!', morning: 'Kukurukuuu! Happy New Year!' }
 };
 export function sayingsFor(day: string): Sayings | null {
   const trims = trimsFor(day);
-  return trims && SAYINGS[trims.sparks];
+  return trims && (trims.sparks === 'notes' ? { midnight: `It’s ${trims.weekday}.`, morning: 'Kukurukuuu! Work resumes today!' } : SAYINGS[trims.sparks]);
 }
 
 /** Plays one of the season's recordings, if the visitor has not switched the sound off. Call it from a press. */

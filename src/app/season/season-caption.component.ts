@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { SeasonService } from '../core/services/season.service';
+import { seasonCopy } from './season-copy';
 
 /** Each press of "More fireworks" on 1 January greets in the next language. */
 export const GREETINGS: readonly { text: string; lang: string }[] = [
@@ -19,7 +20,7 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.waiting]': 'season.lagoon() && !season.sceneReady()' },
   template: `
-    @if (season.copy(); as copy) {
+    @if (copy(); as copy) {
       <div class="words" aria-live="polite">
         <p class="title" [attr.lang]="greeting()?.lang">{{ greeting()?.text ?? copy.title }}</p>
         <p class="note">{{ copy.note }}</p>
@@ -79,8 +80,9 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
 })
 export class SeasonCaptionComponent {
   protected readonly season = inject(SeasonService);
+  protected readonly copy = computed(() => seasonCopy(this.season.day()));
   private readonly turn = signal(0);
-  protected readonly greeting = computed(() => this.season.day() === '2027-01-01' ? GREETINGS[this.turn() % GREETINGS.length] : null);
+  protected readonly greeting = computed(() => this.season.festive()?.chapter === 'newYear' ? GREETINGS[this.turn() % GREETINGS.length] : null);
 
   protected act(): void {
     this.turn.update(n => n + 1);

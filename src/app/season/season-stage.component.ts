@@ -1,10 +1,12 @@
 import {
   AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, signal, untracked, viewChild
 } from '@angular/core';
-import { NEW_YEAR, RUN_THE_DAY, SeasonService, savesData } from '../core/services/season.service';
+import { RUN_THE_DAY, SeasonService, savesData } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
 import { uiScale } from '../core/utils/ui-scale';
 import { AULD_LANG_SYNE, Chimes, JINGLE_BELLS, Note } from './engine/chimes';
+import { dayAfter, newYearAt } from './season-days';
+import { trimsFor } from './trims';
 import { FestiveMood, fieldMoodFor } from './field-moods';
 import { everyMinute } from './home-night';
 import { LAST_CAMPAIGN_DAY, sceneryOf } from './engine/art';
@@ -23,9 +25,12 @@ const NO_FISH = 'Ah! No fish.';
 const GOING_HOME = 'We dey go house!';
 const CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [tabindex="0"], .nav-pill';
 
-/** Time left until midnight in Lagos, as HHMMSS. */
-export function countdown(now: number): string {
-  const s = Math.max(0, Math.ceil((NEW_YEAR - now) / 1000));
+/** The year has just turned in front of the visitor. */
+const isMidnight = (before: string, day: string): boolean => before.endsWith('-12-31') && day === dayAfter(before);
+
+/** Milliseconds left as HHMMSS. */
+export function countdown(left: number): string {
+  const s = Math.max(0, Math.ceil(left / 1000));
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join('');
 }
 
@@ -47,7 +52,7 @@ export function boxed(el: Element): Element[] {
   template: `
     <canvas #canvas aria-hidden="true"></canvas>
     @if (hint(); as h) { <span class="hint" aria-hidden="true" [style.left.px]="h.x" [style.top.px]="h.y"><i></i><b>Tap the water</b></span> }
-    <span #bubble class="bubble" aria-hidden="true" [class.show]="calling()">2027! 2027! Enter with your change!</span>
+    <span #bubble class="bubble" aria-hidden="true" [class.show]="calling()">{{ year() }}! {{ year() }}! Enter with your change!</span>
     <span #hello class="bubble hello" aria-hidden="true" [class.show]="greeting()">{{ greeting() || called }}</span>
     @if (votes()) {
       <!-- The buoys and flags are paint. This is where a keyboard finds them. -->
@@ -98,6 +103,8 @@ export class SeasonStageComponent implements AfterViewInit {
   private greetUntil = 0;
   /** Where a phone is shown that the water answers to a touch. */
   protected readonly hint = signal<{ x: number; y: number } | null>(null);
+  /** The year the conductor calls. */
+  protected readonly year = computed(() => this.season.festive()?.year);
   /** Something in the scene speaks of the election. */
   protected readonly votes = computed(() => !!this.season.hero() && this.season.sceneReady() && this.season.day() <= LAST_CAMPAIGN_DAY);
   private readonly voteCard = viewChild(ElectionCardComponent);
@@ -141,8 +148,8 @@ export class SeasonStageComponent implements AfterViewInit {
     });
     effect(() => {
       const day = this.season.day();
-      this.field = fieldMoodFor(day, () => NEW_YEAR - this.season.nowMs());
-      if (this.fieldDay === '2026-12-31' && day === '2027-01-01') this.field?.celebrate();
+      this.field = fieldMoodFor(day, () => this.left());
+      if (isMidnight(this.fieldDay, day)) this.field?.celebrate();
       this.fieldDay = day;
       this.season.fieldMood.set(this.field);
     });
@@ -184,8 +191,8 @@ export class SeasonStageComponent implements AfterViewInit {
 
   private dress(day: string, dark: boolean, home: boolean): void {
     const { stage } = this, scenery = sceneryOf(day);
-    if (!stage || !scenery) return;
-    const midnight = this.lastDay === '2026-12-31' && day === '2027-01-01';
+    if (!stage) return;
+    const midnight = isMidnight(this.lastDay, day);
     this.lastDay = day;
     stage.setMood({ ...scenery, dark });
     this.measure();
@@ -198,7 +205,7 @@ export class SeasonStageComponent implements AfterViewInit {
       if (stage !== this.stage) return;
       this.draw();
       if (midnight) { stage.fireworks(18); this.playTune(); }
-      else if (home && day === '2027-01-01') stage.fireworks(5);
+      else if (home && this.season.festive()?.chapter === 'newYear') stage.fireworks(5);
       if (home) this.teach();
       return stage.extras().then(() => { if (stage === this.stage) this.draw(); });
     }).catch(() => { if (stage === this.stage && !this.season.sceneReady()) this.season.sceneComing.set(false); }); // a missing file leaves the everyday hero in place
@@ -247,12 +254,15 @@ export class SeasonStageComponent implements AfterViewInit {
     stage.setLayout(layout);
   }
 
+  /** Milliseconds to midnight in Lagos at the turn of the year. */
+  private left(): number { return newYearAt(this.season.festive()?.year ?? 0) - this.season.nowMs(); }
+
   private readonly loop = (now: number): void => {
     this.raf = 0;
     const { stage } = this;
     if (!stage) return;
     this.moveDay(now);
-    if (this.season.day() === '2026-12-31') stage.setClock(countdown(this.season.nowMs()));
+    if (this.season.festive()?.chapter === 'eve') stage.setClock(countdown(this.left()));
     const complete = stage.frame(now);
     if (complete && this.season.hero() && !this.season.sceneReady()) this.season.sceneReady.set(true);
     const d = stage.danfo();
@@ -441,7 +451,7 @@ export class SeasonStageComponent implements AfterViewInit {
     this.field?.celebrate();
     const { stage } = this;
     if (!stage) return;
-    if (sceneryOf(this.season.day())?.piece === 'year') stage.fireworks(5);
+    if (sceneryOf(this.season.day()).piece === 'year') stage.fireworks(5);
     else stage.shake();
     // A handful of bells answer.
     this.zone.runOutsideAngular(() => [0, 4, 7, 9, 12].forEach((bell, i) => setTimeout(() => stage.ringBell(bell, .55), i * 85)));
@@ -451,7 +461,7 @@ export class SeasonStageComponent implements AfterViewInit {
   private playTune(): void {
     const { stage } = this;
     if (!stage) return;
-    const newYear = this.season.day() >= '2026-12-31', notes: readonly Note[] = newYear ? AULD_LANG_SYNE : JINGLE_BELLS, beat = newYear ? 440 : 270;
+    const newYear = trimsFor(this.season.day())?.sparks !== 'stars', notes: readonly Note[] = newYear ? AULD_LANG_SYNE : JINGLE_BELLS, beat = newYear ? 440 : 270;
     this.season.tunePlaying.set(true);
     this.zone.runOutsideAngular(() => {
       let at = 60;

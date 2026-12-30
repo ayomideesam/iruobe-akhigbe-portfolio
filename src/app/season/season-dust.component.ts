@@ -1,6 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, inject, input } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
-import { DUST_LINES, Point, SPOTLESS, handwriting, wipeCells, wiped } from './dust';
+import { dustLines, Point, SPOTLESS, handwriting, wipeCells, wiped } from './dust';
 import { prefersStill, trimsFor } from './trims';
 
 /** One tile of dust, shared by every screen it settles on. */
@@ -107,9 +107,9 @@ export class SeasonDustComponent implements AfterViewInit {
 
   /** An unseen finger writes the words, stroke after stroke. */
   private write(): void {
-    const style = trimsFor(this.season.day())?.sparks;
-    if (!style || !this.ctx || this.done) return;
-    const lines = DUST_LINES[style], { strokes, size } = handwriting(lines[this.at() % lines.length], this.w, this.h);
+    const trims = trimsFor(this.season.day());
+    if (!trims || !this.ctx || this.done) return;
+    const lines = dustLines(trims), { strokes, size } = handwriting(lines[this.at() % lines.length], this.w, this.h);
     const steps = strokes.flatMap(s => s.slice(1).map((to, i) => [s[i], to] as const)), start = performance.now();
     let drawn = 0;
     const draw = (now: number) => {

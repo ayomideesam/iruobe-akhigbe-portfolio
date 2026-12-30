@@ -1,3 +1,4 @@
+import { festiveDay } from './season-days';
 import type { Trims } from './trims';
 
 /** The marks of the rubber stamp on the Resume page. */
@@ -9,7 +10,7 @@ export function marksFor(style: Trims['sparks'], day: string): readonly Mark[] {
   const [year, month, date] = day.split('-'), stamp = [`${month === '01' ? 'JAN' : 'DEC'} ${Number(date)}`, year] as const;
   const bar = (words: string, under: string): Mark => ({ shape: 'bar', words, under });
   if (style === 'stars') return [{ shape: 'round', words: 'MERRY CHRISTMAS', under: 'LAGOS NIGERIA', middle: stamp }, bar('NICE LIST', 'checked twice'), bar('TOP OF THE PILE', 'festive priority'), bar('CALL IN JANUARY', 'before the others do')];
-  if (style === 'fireworks') return [{ shape: 'round', words: 'HAPPY NEW YEAR', under: 'LAGOS NIGERIA', middle: stamp }, bar('APPROVED FOR 2027', 'no rollback plan'), bar('TOP OF THE PILE', 'first of the year'), bar('NEW YEAR, NEW HIRE', 'start as you mean to go on')];
+  if (style === 'fireworks') return [{ shape: 'round', words: 'HAPPY NEW YEAR', under: 'LAGOS NIGERIA', middle: stamp }, bar(`APPROVED FOR ${festiveDay(day)?.year ?? year}`, 'no rollback plan'), bar('TOP OF THE PILE', 'first of the year'), bar('NEW YEAR, NEW HIRE', 'start as you mean to go on')];
   return [{ shape: 'round', words: 'BACK TO BUSINESS', under: 'LAGOS NIGERIA', middle: stamp }, bar('CALL TODAY', 'the kettle is on'), bar('TOP OF THE PILE', 'ahead of the inbox'), bar('FREEZE LIFTED', 'cleared for release')];
 }
 

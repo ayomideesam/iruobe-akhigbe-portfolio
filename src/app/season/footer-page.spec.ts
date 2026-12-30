@@ -5,7 +5,7 @@ import { zeroIn } from '../pages/resume/live/chased-bug.component';
 import { FooterComponent, besideLagos } from '../shared/components/footer/footer.component';
 import { SharedModule } from '../shared/shared.module';
 import { BusRoute, STOPS, lampsOn, nextStop, stopAt } from './bus-route';
-import { SOCIALS, SeasonRocketComponent, SeasonYearComponent } from './season-parting.component';
+import { SOCIALS, SeasonRocketComponent, SeasonYearComponent, turnOf } from './season-parting.component';
 import { SeasonRouteComponent } from './season-route.component';
 import { trimsFor } from './trims';
 
@@ -93,6 +93,12 @@ describe('festive footer', () => {
     };
     expect(turned('2026-12-31')).toBe(true);
     expect(turned('2027-01-01')).toBe(false);
+    expect([turned('2027-12-01'), turned('2028-01-01')]).toEqual([true, false]);
+  });
+
+  it('should turn as many digits as the year needs', () => {
+    expect(turnOf(2027)).toEqual({ stem: '202', years: ['6', '7'] });
+    expect(turnOf(2030)).toEqual({ stem: '20', years: ['29', '30'] });
   });
 
   it('should leave by firework in the holiday and by paper aeroplane on the first working day', () => {

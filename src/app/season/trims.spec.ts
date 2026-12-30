@@ -14,7 +14,7 @@ describe('festive trims', () => {
 
   it('should dress every festive day and no other', () => {
     for (const day of ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']) expect(trimsFor(day)).not.toBeNull();
-    expect(trimsFor('2026-12-28')).toBeNull();
+    expect(trimsFor('2027-11-30')).toBeNull();
     expect(trimsFor('2027-01-05')).toBeNull();
   });
 
@@ -67,6 +67,17 @@ describe('festive trims', () => {
     bus.click();
     expect(season.horns()).toBe(1);
     fixture.destroy();
+  });
+
+  it('should put the coming year on the card in the window of the bus', () => {
+    for (const [day, card] of [['2026-12-30', undefined], ['2027-12-30', '2028'], ['2028-01-04', undefined]] as const) { // the picture says 2027, and the office bus has no card
+      on(day);
+      TestBed.resetTestingModule();
+      const fixture = TestBed.createComponent(SeasonRoadComponent);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.card')?.textContent, day).toBe(card);
+      fixture.destroy();
+    }
   });
 
   it('should send the office danfo on 4 January', () => {

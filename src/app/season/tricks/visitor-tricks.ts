@@ -58,7 +58,7 @@ export const VISITOR_TRICKS: readonly Trick[] = [
       await s.hold(620);
       asleep.style.opacity = '0';
       awake.style.opacity = '1';
-      s.label(s.trims.sparks === 'notes' ? 'Monday?' : 'Hmm?', s.at.x + w * .62, s.box.y - tall - 12, 'says');
+      s.label(s.trims.sparks === 'notes' ? `${s.trims.weekday}?` : 'Hmm?', s.at.x + w * .62, s.box.y - tall - 12, 'says');
       await s.go(awake, [{ transform: 'scale(1, 1.08)' }, REST], 300, 0, DROP);
       await s.hold(700);
       await s.go(awake, [REST, { transform: 'translateY(100%)' }], 260, 0, 'ease-in');

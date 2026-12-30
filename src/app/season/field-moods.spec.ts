@@ -5,7 +5,7 @@ const view = (t = 0): FieldView => ({ w: 1280, h: 800, t, dark: true, mouse: { x
 
 describe('fieldMoodFor', () => {
   it('should leave the everyday background alone outside the season', () => {
-    expect(fieldMoodFor('2026-12-28', () => 0)).toBeNull();
+    expect(fieldMoodFor('2027-11-30', () => 0)).toBeNull();
     expect(fieldMoodFor('2027-01-05', () => 0)).toBeNull();
   });
 

@@ -1,17 +1,34 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, signal } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
+import { dayAfter, festiveDay } from './season-days';
 import { prefersStill } from './trims';
 
-export const LEAVES: readonly { day: string; month: string; date: number; note: string }[] = [
-  { day: '2026-12-29', month: 'DEC', date: 29, note: 'Change freeze' },
-  { day: '2026-12-30', month: 'DEC', date: 30, note: 'Detty December' },
-  { day: '2026-12-31', month: 'DEC', date: 31, note: 'Crossover night' },
-  { day: '2027-01-01', month: 'JAN', date: 1, note: 'Happy New Year' },
-  { day: '2027-01-02', month: 'JAN', date: 2, note: 'Leftover rice' },
-  { day: '2027-01-03', month: 'JAN', date: 3, note: 'Iron the shirt' },
-  { day: '2027-01-04', month: 'JAN', date: 4, note: 'Work resumes' },
-  { day: '2027-01-05', month: 'JAN', date: 5, note: 'Let’s talk' }
-];
+export interface Leaf { day: string; month: string; date: number; note: string }
+
+/** One for each day of December, short enough for the foot of a leaf. */
+const DECEMBER = ['Tree goes up', 'Lip balm time', 'Tailor, hello?', 'Carol practice', 'Concert week', 'Owambe o’clock', 'Small chops', 'Jollof loading', 'Order the rice', 'Fry the meat',
+  'Office party', 'Halfway there', 'Wrap the gifts', 'Book the trip', 'Traffic season', 'Wear the lace', 'Ship it now', 'Last sprint', 'Last demo', 'Buy the fowl',
+  'Hide the fowl', 'Hamper day', 'Last ornament', 'Carols tonight', 'Christmas Day', 'Boxing Day', 'Give thanks', 'Bus is loading', 'Change freeze', 'Detty December', 'Crossover night'];
+
+const noteFor = (day: string): string => {
+  const festive = festiveDay(day);
+  switch (festive?.chapter) {
+    case undefined: return 'Let’s talk';
+    case 'newYear': return 'Happy New Year';
+    case 'holiday': return festive?.last ? 'Iron the shirt' : 'Leftover rice';
+    case 'workResumes': return 'Work resumes';
+    default: return DECEMBER[festive!.date - 1];
+  }
+};
+
+/** The leaves from a day to the day after the season, which is the one to talk on. */
+export function calendarFrom(from: string): Leaf[] {
+  const leaves: Leaf[] = [];
+  for (let day = from; ; day = dayAfter(day)) {
+    leaves.push({ day, month: day.slice(5, 7) === '12' ? 'DEC' : 'JAN', date: Number(day.slice(8)), note: noteFor(day) });
+    if (!festiveDay(day)) return leaves;
+  }
+}
 
 /** A tear-off calendar in place of the calendar icon. It opens on today; every visit tears a day away. */
 @Component({
@@ -41,8 +58,8 @@ export class SeasonCalendarComponent implements AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   private readonly torn = signal(0);
-  /** From today to 5 January, then round again. */
-  private readonly days = computed(() => { const from = LEAVES.findIndex(l => l.day === this.season.day()); return LEAVES.slice(Math.max(0, from)); });
+  /** From today to the day after the season, then round again. */
+  private readonly days = computed(() => calendarFrom(this.season.day()));
   protected readonly leaf = computed(() => this.days()[this.torn() % this.days().length]);
   protected readonly next = computed(() => this.days()[(this.torn() + 1) % this.days().length]);
 

@@ -69,6 +69,7 @@ describe('festive Home page', () => {
     }
     expect(sayingsFor('2027-01-04')!.midnight).not.toMatch(/christmas|new year/i);
     expect(sayingsFor('2027-01-05')).toBeNull();
+    expect([sayingsFor('2027-01-04')!.midnight, sayingsFor('2028-01-04')!.midnight]).toEqual(['It’s Monday.', 'It’s Tuesday.']);
     expect(CLOCK_IN).toBeGreaterThan(MIDNIGHT);
   });
 });

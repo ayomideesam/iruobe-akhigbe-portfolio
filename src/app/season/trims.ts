@@ -1,3 +1,5 @@
+import { Chapter, festiveDay, weekdayName } from './season-days';
+
 /** The small festive touches every page shares: what each one looks like on each day. */
 export interface Trims {
   hat: 'santa' | 'party' | null;
@@ -14,6 +16,9 @@ export interface Trims {
   knot: Bit;
   /** Ten small things to leave around a page, one for each service card. */
   bits: readonly Bit[];
+  /** The year being welcomed. It is on the card in the window of the bus. */
+  year: string;
+  weekday: string;
 }
 
 export interface Bit { name: string; width: number; height: number }
@@ -26,18 +31,26 @@ const DESK = [bit('mug', 115, 130), bit('note', 101, 130), BADGE, bit('flask', 8
 
 const CHRISTMAS = ['#ff4d4d', '#ffc94d', '#3ddc84', '#4da6ff'], GOLD = ['#ffc94d', '#fff1c9'], BRAND = ['#818cf8', '#22d3ee'];
 
-const TRIMS: Record<string, Trims> = {
-  '2026-12-29': { hat: 'santa', bulbs: CHRISTMAS, sparks: 'stars', bus: 'loaded', call: 'Last bus to 2027!', bunting: ['MERRY CHRISTMAS', 'JOYEUX NOËL'], cloths: [0, 4, 1, 2], knot: BELL, bits: SWEETS },
-  '2026-12-30': { hat: 'santa', bulbs: CHRISTMAS, sparks: 'stars', bus: 'loaded', call: 'Last bus to 2027!', bunting: ['MERRY CHRISTMAS', 'JOYEUX NOËL'], cloths: [0, 4, 1, 2], knot: BELL, bits: SWEETS },
-  '2026-12-31': { hat: 'party', bulbs: GOLD, sparks: 'fireworks', bus: 'loaded', call: 'Next stop, 2027!', bunting: ['HAPPY NEW YEAR', 'BONNE ANNÉE'], cloths: [2, 5, 4, 3], knot: STAR, bits: PARTY },
-  '2027-01-01': { hat: 'party', bulbs: GOLD, sparks: 'fireworks', bus: 'loaded', call: '2027! We don reach!', bunting: ['HAPPY NEW YEAR', 'BONNE ANNÉE'], cloths: [2, 5, 4, 3], knot: STAR, bits: PARTY },
-  '2027-01-02': { hat: 'party', bulbs: GOLD, sparks: 'fireworks', bus: 'loaded', call: '2027! We don reach!', bunting: ['HAPPY NEW YEAR', 'BONNE ANNÉE'], cloths: [2, 5, 4, 3], knot: STAR, bits: PARTY },
-  '2027-01-03': { hat: 'party', bulbs: GOLD, sparks: 'fireworks', bus: 'loaded', call: '2027! We don reach!', bunting: ['HAPPY NEW YEAR', 'BONNE ANNÉE'], cloths: [2, 5, 4, 3], knot: STAR, bits: PARTY },
-  '2027-01-04': { hat: null, bulbs: BRAND, sparks: 'notes', bus: 'office', call: 'Office! Office straight!', bunting: ['BACK TO BUSINESS', 'BONNE REPRISE'], cloths: [3, 2, 1, 4], knot: BADGE, bits: DESK }
+const FOR_CHRISTMAS = { hat: 'santa', bulbs: CHRISTMAS, sparks: 'stars', bus: 'loaded', bunting: ['MERRY CHRISTMAS', 'JOYEUX NOËL'], cloths: [0, 4, 1, 2], knot: BELL, bits: SWEETS } as const;
+const FOR_NEW_YEAR = { hat: 'party', bulbs: GOLD, sparks: 'fireworks', bus: 'loaded', bunting: ['HAPPY NEW YEAR', 'BONNE ANNÉE'], cloths: [2, 5, 4, 3], knot: STAR, bits: PARTY } as const;
+const FOR_WORK = { hat: null, bulbs: BRAND, sparks: 'notes', bus: 'office', bunting: ['BACK TO BUSINESS', 'BONNE REPRISE'], cloths: [3, 2, 1, 4], knot: BADGE, bits: DESK } as const;
+
+/** What the conductor shouts, chapter by chapter. */
+const CALLS: Record<Chapter, (year: number) => string> = {
+  trimming: () => 'Detty December! Enter!',
+  christmas: () => 'Merry Christmas! Owa o!',
+  lastBus: year => `Last bus to ${year}!`,
+  eve: year => `Next stop, ${year}!`,
+  newYear: year => `${year}! We don reach!`,
+  holiday: year => `${year}! We don reach!`,
+  workResumes: () => 'Office! Office straight!'
 };
 
 export function trimsFor(day: string): Trims | null {
-  return TRIMS[day] ?? null;
+  const festive = festiveDay(day);
+  if (!festive) return null;
+  const { chapter, year } = festive, look = chapter === 'workResumes' ? FOR_WORK : day.slice(5, 7) === '12' && chapter !== 'eve' ? FOR_CHRISTMAS : FOR_NEW_YEAR;
+  return { ...look, call: CALLS[chapter](year), year: String(year), weekday: weekdayName(day) };
 }
 
 export const prefersStill = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -2,27 +2,31 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectDataService } from '../core/services/project-data.service';
 import { SeasonService } from '../core/services/season.service';
-import { DUST_LINES, handwriting, missingLetters, wipeCells, wiped } from './dust';
+import { dustLines, handwriting, missingLetters, wipeCells, wiped } from './dust';
 import { SeasonBuntingComponent } from './season-bunting.component';
 import { SeasonDustComponent } from './season-dust.component';
 import { SeasonFrameComponent } from './season-frame.component';
 import { route } from './season-parcel.component';
 import { SeasonWrapComponent } from './season-wrap.component';
+import { trimsFor } from './trims';
+
+/** Every greeting, over years whose digits are all different. */
+const ALL_LINES = ['2026-12-30', '2027-01-04', '2029-01-02', ...[2027, 2028, 2031, 2034, 2035, 2036, 2039].map(year => `${year}-01-01`)].map(day => dustLines(trimsFor(day)!));
 
 describe('festive Projects page', () => {
   afterEach(() => { vi.restoreAllMocks(); document.body.querySelectorAll('.under-test').forEach(e => e.remove()); });
 
   it('should be able to write every message in the dust', () => {
-    for (const line of Object.values(DUST_LINES).flat()) expect(missingLetters(line), line).toEqual([]);
+    for (const line of ALL_LINES.flat()) expect(missingLetters(line), line).toEqual([]);
   });
 
   it('should have different words on both screens of every project, every day', () => {
     const count = TestBed.inject(ProjectDataService).getProjects().length * 2;
-    for (const lines of Object.values(DUST_LINES)) expect(new Set(Array.from({ length: count }, (_, i) => lines[i % lines.length])).size).toBe(count);
+    for (const lines of ALL_LINES) expect(new Set(Array.from({ length: count }, (_, i) => lines[i % lines.length])).size).toBe(count);
   });
 
   it('should keep the writing inside the picture at every size', () => {
-    for (const [w, h] of [[150, 96], [290, 170], [560, 302]]) for (const line of Object.values(DUST_LINES).flat()) {
+    for (const [w, h] of [[150, 96], [290, 170], [560, 302]]) for (const line of ALL_LINES.flat()) {
       for (const [x, y] of handwriting(line, w, h).strokes.flat()) {
         expect(x > 0 && x < w && y > 0 && y < h, `${line} at ${w}px`).toBe(true);
       }

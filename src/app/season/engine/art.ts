@@ -1,22 +1,9 @@
 import type { Hour, Plate } from './hours';
 import type { StageMood } from './stage';
+import { FestiveDay, festiveDay } from '../season-days';
 
-export type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'buoy-plain' | 'aircraft' | 'flag' | 'canoe' | 'fishers' | 'catch' | 'home' | 'mullet' | 'tarpon' | 'birds' | 'bells' | 'garland';
+export type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'tree-bare' | 'tree-bare-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'buoy-plain' | 'aircraft' | 'flag' | 'canoe' | 'fishers' | 'catch' | 'home' | 'mullet' | 'tarpon' | 'birds' | 'bells' | 'garland';
 export type Scenery = Omit<StageMood, 'dark'>;
-
-const tree = { piece: 'tree', office: false, fireworksEvery: 0 } as const;
-const year = { piece: 'year', office: false, danfo: 'none' } as const;
-const MOODS: Record<string, Omit<Scenery, 'campaign' | 'tag'>> = {
-  '2026-12-29': { ...tree, danfo: 'crossing' },
-  '2026-12-30': { ...tree, danfo: 'parked' },
-  '2026-12-31': { piece: 'clock', office: false, danfo: 'none', fireworksEvery: 0 },
-  '2027-01-01': { ...year, fireworksEvery: 1.7 },
-  '2027-01-02': { ...year, fireworksEvery: 5 },
-  '2027-01-03': { ...year, fireworksEvery: 9 },
-  '2027-01-04': { piece: 'mug', office: true, danfo: 'none', fireworksEvery: 0 }
-};
-/** From 5 January: the lagoon by itself. */
-const LAGOON: Omit<Scenery, 'campaign' | 'tag'> = { piece: 'none', office: false, danfo: 'none', fireworksEvery: 0 };
 
 /** Presidential campaigning ends 24 hours before the vote on 16 January 2027, so the posters come down with it. */
 export const LAST_CAMPAIGN_DAY = '2027-01-14';
@@ -27,10 +14,24 @@ export function dayTag(day: string): [string, string] {
   return [`DAY ${Math.round((Date.parse(day) - Date.parse(`${year}-01-01`)) / 86_400_000) + 1}`, `OF ${year}`];
 }
 
-/** What stands on the water on a day in Lagos, or null before the season. */
-export function sceneryOf(day: string): Scenery | null {
-  const mood = MOODS[day] ?? (day > '2027-01-04' ? LAGOON : null);
-  return mood && { ...mood, campaign: day <= LAST_CAMPAIGN_DAY, tag: mood.piece === 'mug' ? dayTag(day) : null };
+const LAGOON = { piece: 'none', office: false, danfo: 'none', fireworksEvery: 0 } as const;
+const TREE = { ...LAGOON, piece: 'tree' } as const;
+
+function moodOf({ chapter, date }: FestiveDay): Omit<Scenery, 'campaign' | 'tag' | 'year' | 'hung'> {
+  switch (chapter) {
+    case 'trimming': case 'christmas': return TREE;
+    case 'lastBus': return { ...TREE, danfo: date === 30 ? 'parked' : 'crossing' };
+    case 'eve': return { ...LAGOON, piece: 'clock' };
+    case 'newYear': return { ...LAGOON, piece: 'year', fireworksEvery: 1.7 };
+    case 'holiday': return { ...LAGOON, piece: 'year', fireworksEvery: date === 2 ? 5 : 9 };
+    case 'workResumes': return { ...LAGOON, piece: 'mug', office: true };
+  }
+}
+
+/** What stands on the water on a day in Lagos. Outside the season it is the lagoon by itself. */
+export function sceneryOf(day: string): Scenery {
+  const festive = festiveDay(day), mood = festive ? moodOf(festive) : LAGOON;
+  return { ...mood, campaign: day <= LAST_CAMPAIGN_DAY, tag: mood.piece === 'mug' ? dayTag(day) : null, year: String(festive?.year ?? ''), hung: festive?.chapter === 'trimming' ? festive.date : null };
 }
 
 /** The pictures a scene cannot do without. The other pages only hang up the bells. */

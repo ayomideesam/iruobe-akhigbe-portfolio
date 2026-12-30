@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NEW_YEAR, SeasonService } from '../core/services/season.service';
+import { SeasonService } from '../core/services/season.service';
 import { AULD_LANG_SYNE, JINGLE_BELLS } from './engine/chimes';
 import { LETTERS } from './engine/stage';
 import { SeasonStageComponent, boxed, countdown } from './season-stage.component';
@@ -9,9 +9,9 @@ describe('SeasonStageComponent', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('should count down to midnight in Lagos and stop at zero', () => {
-    expect(countdown(NEW_YEAR - 1000)).toBe('000001');
-    expect(countdown(NEW_YEAR - (3 * 3600 + 25 * 60 + 9) * 1000)).toBe('032509');
-    expect(countdown(NEW_YEAR + 5000)).toBe('000000');
+    expect(countdown(1000)).toBe('000001');
+    expect(countdown((3 * 3600 + 25 * 60 + 9) * 1000)).toBe('032509');
+    expect(countdown(-5000)).toBe('000000');
   });
 
   it('should leave the everyday hero in place when WebGL2 is missing', () => {

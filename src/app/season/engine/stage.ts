@@ -6,7 +6,8 @@ import { Hatch, TARPON, flyAt, lull, openHatch, shoo } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
 import { CATCH, FISHERS, FishingSpot, HOME, Luck, NET_IN, NET_OUT, ROW, STROKE_PAIR, arrival, atWork, besideThem, castAt, fishingSpot, inStroke, inward, luckOf, outing, packing, paddling, patience, placeOf, rowing, sooner, throwsAt } from './fishers';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
-import { GL, Picture, Program, Target, loadPicture, pictureOf } from './gl';
+import { GL, Picture, Program, Target, drawnPicture, loadBitmap, loadPicture } from './gl';
+import { Newest, trimTree } from './ornaments';
 import { Hour, LIT, besideWords, hourAt, swell } from './hours';
 import { turnUniform } from './moon';
 import * as S from './shaders';
@@ -47,6 +48,10 @@ export interface StageMood {
   campaign: boolean;
   /** The two lines on the tag of the mug, or null without a mug. */
   tag: readonly [string, string] | null;
+  /** The year being welcomed: the big numerals, and the card in the window of the bus. */
+  year: string;
+  /** How many ornaments are on the tree, or null when it is fully dressed. */
+  hung: number | null;
   /** Seconds between fireworks when nobody asks for any. 0 means none. */
   fireworksEvery: number;
 }
@@ -78,6 +83,9 @@ const BELL_CELLS = 'AKHIGBERUO';
 /** Where the words of the tag go in mug.webp, 760 by 666: left, top, right, bottom. And how far the tag leans, in radians. */
 const TAG = [576, 482, 740, 606] as const, TAG_LEAN = .122;
 
+/** The card in the window of the bus, in raft.webp and in raft-day.webp, 760 wide. The pictures say 2027. */
+const CARD = [539.5, 195.5, 588, 220.5] as const, PRINTED = '2027';
+
 /** How much of the drums of a raft is under water, as a fraction of its picture. */
 const DRAUGHT = .2;
 
@@ -102,7 +110,7 @@ const MAX_BEADS = 360, MAX_INSECTS = 24;
 const FAR_FISH = 40;
 /** Size of each lighter copy. */
 const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
-  late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, raft: .72, 'raft-day': .72, float: .7,
+  late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, 'tree-bare': .72, 'tree-bare-day': .72, raft: .72, 'raft-day': .72, float: .7,
   buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, fishers: .6, catch: .6, home: .6, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
 };
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
@@ -141,13 +149,17 @@ export class Stage {
   private readonly hdr: boolean;
 
   private L: StageLayout | null = null;
-  private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', campaign: false, tag: null, fireworksEvery: 0 };
+  private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', campaign: false, tag: null, fireworksEvery: 0, year: '', hung: null };
   private hour: Hour = hourAt(12);
   private clockHour = 12;
   /** Metres the traffic has driven. */
   private road = 0;
-  /** The tag of the mug with its words on, and what they are. */
-  private tag: { words: string; pic: Picture } | null = null;
+  /** Things written for the date: the tag of the mug and the cards of the bus, with what they say. */
+  private readonly written = new Map<string, { words: string; pic: Picture }>();
+  /** The ornament of the day, by the picture of the tree it belongs to, and when it goes up. */
+  private readonly newest = new Map<Art, { pic: Picture; box: Newest['box'] }>();
+  private hungAt = 0;
+  private hungFor: number | null = null;
   private craft: Flight | null = null;
   private nextCraft = -1; private lastCraft: Craft | null = null;
   /** The shade behind the words: 0 is dark, for light words, and 1 is light haze, for dark ones. Below 0 before the first frame. */
@@ -243,6 +255,7 @@ export class Stage {
   setMood(mood: StageMood): void {
     if (mood.piece !== this.mood.piece) { this.pieceAt = this.time; this.glyphs.clear(); }
     if (mood.danfo !== this.mood.danfo) this.raft.x = -1e3;
+    if (mood.hung !== this.mood.hung) { this.loading.delete('tree'); this.loading.delete('tree-day'); }
     this.mood = mood;
     if (this.L) this.hangBells(this.L);
     this.want();
@@ -536,10 +549,17 @@ export class Stage {
   private fetchArt(name: Art): Promise<void> {
     let job = this.loading.get(name);
     if (!job) {
-      const { small } = this;
-      job = loadPicture(this.gl, artUrl(name, small), this.abort.signal, small ? LIGHT[name] : 1).then(pic => {
+      const { small } = this, { hung } = this.mood, tree = name === 'tree' || name === 'tree-day', light = small ? LIGHT[name] : 1;
+      const coming = tree && hung ? this.trim(name, hung, light) : loadPicture(this.gl, artUrl(name, small), this.abort.signal, light).then(pic => ({ pic, today: null }));
+      job = coming.then(({ pic, today }) => {
         const old = this.art.get(name);
-        if (small && !this.small) { this.gl.deleteTexture(pic.texture); return; } // the screen has opened out since
+        if (small && !this.small || tree && hung !== this.mood.hung) { [pic, today?.pic].forEach(p => p && this.gl.deleteTexture(p.texture)); return; } // the screen has opened out since, or the day has turned
+        if (tree) {
+          const before = this.newest.get(name);
+          if (before) this.gl.deleteTexture(before.pic.texture);
+          if (this.hungFor !== hung) { this.hungFor = hung; this.hungAt = this.time; }
+          if (today) this.newest.set(name, today); else this.newest.delete(name);
+        }
         this.art.set(name, pic);
         if (old) this.gl.deleteTexture(old.texture);
       });
@@ -547,6 +567,15 @@ export class Stage {
       this.loading.set(name, job);
     }
     return job;
+  }
+
+  /** The tree as it stood yesterday, and the ornament of the day by itself. */
+  private async trim(name: 'tree' | 'tree-day', hung: number, light: number): Promise<{ pic: Picture; today: { pic: Picture; box: Newest['box'] } }> {
+    const url = (art: Art) => artUrl(art, light !== 1), bare = name === 'tree' ? 'tree-bare' : 'tree-bare-day';
+    const [full, plain] = await Promise.all([loadBitmap(url(name), this.abort.signal), loadBitmap(url(bare), this.abort.signal)]);
+    const { tree, newest } = trimTree(full, plain, hung);
+    full.close(); plain.close();
+    return { pic: drawnPicture(this.gl, tree, light), today: { pic: drawnPicture(this.gl, newest.source, light), box: newest.box } };
   }
 
   /** A phone gets the lighter copies. A foldable that opens, or a phone on its side, trades them for the full ones. */
@@ -1234,6 +1263,13 @@ export class Stage {
         const p = this.sprite(L, mirror ? 1 : 0, dock.line, art).f('uKind', 0).f('uGlow', (tree ? .9 * glow : .25 * lit)).f('uWave', glow * Math.min(1.4, this.beat)).f('uFlash', tree ? 0 : .04).f('uAlpha', alpha)
           .f('uLean', -this.lean * .035 / h * (tree ? 1 : .35)).v4('uA', stand).v2('uT', at[0] + (tree ? 0 : w * .07), at[1]).v3('uGrade', tint);
         this.quad(p, [-w / 2, -h, w / 2, h * .006], [0, 0, 1, 1]);
+        const today = tree ? this.newest.get(art === night_ ? 'tree' : 'tree-day') : undefined;
+        if (today) { // it goes up once the tree has risen, with a glint
+          const k = this.still ? 1 : Math.max(0, Math.min(1, (this.time - Math.max(this.pieceAt + 1.7, this.hungAt + .3)) / .7)), [x0, y0, x1, y1] = today.box, tall = h * 1.006;
+          this.gl.bindTexture(this.gl.TEXTURE_2D, today.pic.texture);
+          if (k > 0) this.quad(p.f('uAlpha', alpha * Math.min(1, k * 2.5)).f('uFlash', .75 * (1 - k)), [(x0 - .5) * w, y0 * tall - h, (x1 - .5) * w, y1 * tall - h], [0, 0, 1, 1]);
+          p.f('uFlash', 0);
+        }
         const words = tree ? null : this.writing();
         if (words) { // on the tag, which hangs where it hangs in the picture
           const [x0, y0, x1, y1] = TAG.map((v, i) => i % 2 ? (v / pic.h - 1) * h * 1.006 + h * .006 : (v / pic.w - .5) * w);
@@ -1264,19 +1300,39 @@ export class Stage {
 
   /** The day of the year on the tag of the mug, written for the date so that it is always right. */
   private writing(): Picture | null {
-    const { tag, piece } = this.mood, words = tag?.join(' ') ?? '';
+    const { tag, piece } = this.mood, [x0, y0, x1, y1] = TAG;
     if (piece !== 'mug' || !tag) return null;
-    if (this.tag?.words !== words) {
-      const { gl } = this, [x0, y0, x1, y1] = TAG, w = (x1 - x0) * 3, h = (y1 - y0) * 3, page = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = page.getContext('2d');
-      if (!pen) return null;
-      pen.translate(w / 2, h / 2); pen.rotate(TAG_LEAN); pen.fillStyle = '#0c1a30'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+    return this.write('tag', tag.join(' '), x1 - x0, y1 - y0, (pen, w, h) => {
+      pen.translate(w / 2, h / 2); pen.rotate(TAG_LEAN); pen.fillStyle = '#0c1a30';
       tag.forEach((line, i) => { pen.font = `800 ${h * .31}px Outfit, Arial, sans-serif`; const fit = Math.min(1, w * .84 / pen.measureText(line).width); pen.font = `800 ${h * .31 * fit}px Outfit, Arial, sans-serif`; pen.fillText(line, 0, (i - .5) * h * .37); });
-      if (this.tag) gl.deleteTexture(this.tag.pic.texture);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      this.tag = { words, pic: pictureOf(gl, page) };
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    }
-    return this.tag?.pic ?? null;
+    });
+  }
+
+  /** The card in the window of the bus for any year but the one in the picture, by daylight and by lamplight. */
+  private card(lit: boolean): Picture | null {
+    const { year } = this.mood, [x0, y0, x1, y1] = CARD;
+    if (!year || year === PRINTED) return null;
+    return this.write(lit ? 'card' : 'card-day', year, x1 - x0, y1 - y0, (pen, w, h) => {
+      const paper = pen.createLinearGradient(0, 0, w, h);
+      (lit ? ['#c6a675', '#bd9068', '#ad8a68'] : ['#e2e4e3', '#ebebea', '#dcdcdd']).forEach((colour, i) => paper.addColorStop(i / 2, colour));
+      pen.fillStyle = paper; pen.beginPath(); pen.roundRect(0, 0, w, h, h * .07); pen.fill();
+      pen.fillStyle = lit ? '#1a0f0a' : '#141416'; pen.font = `700 ${h * .86}px "Arial Narrow", "Roboto Condensed", Arial, sans-serif`;
+      const wide = pen.measureText(year).width; pen.translate(w / 2, h * .545); pen.scale(w * .76 / wide, 1); pen.fillText(year, 0, 0);
+    });
+  }
+
+  /** Something small written at three times its size, once for each thing it says. */
+  private write(name: string, words: string, wide: number, high: number, paint: (pen: CanvasRenderingContext2D, w: number, h: number) => void): Picture | null {
+    const had = this.written.get(name);
+    if (had?.words === words) return had.pic;
+    const w = Math.round(wide * 3), h = Math.round(high * 3), page = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = page.getContext('2d');
+    if (!pen) return null;
+    pen.textAlign = 'center'; pen.textBaseline = 'middle';
+    paint(pen, w, h);
+    if (had) this.gl.deleteTexture(had.pic.texture);
+    const pic = drawnPicture(this.gl, page);
+    this.written.set(name, { words, pic });
+    return pic;
   }
 
   /** Draws a thing in daylight, and over it the same thing with its lamps on as they come up. */
@@ -1290,7 +1346,7 @@ export class Stage {
     const row = (text: string, y: number, size: number, id: number): Cell[] =>
       [...text].map((ch, i) => ({ ch, x: (i - (text.length - 1) / 2) * size * .7, y, h: size, id: id + i }));
     const fit = (size: number, n = 2) => Math.min(size, w / (n * .72 + .06));
-    if (this.mood.piece === 'year') { const d = fit(h * .485); return [...row('27', 0, d, 0), ...row('20', d * 1.015, d, 2)]; }
+    if (this.mood.piece === 'year') { const d = fit(h * .485), { year } = this.mood; return [...row(year.slice(2), 0, d, 0), ...row(year.slice(0, 2), d * 1.015, d, 2)]; }
     const [hh, mm, ss] = [this.clock.slice(0, 2), this.clock.slice(2, 4), this.clock.slice(4, 6)];
     if (hh + mm === '0000' && Number(ss) <= 10) { const text = String(Number(ss)); return row(text, 0, fit(h * .86, text.length), 10 + text.length); }
     const a = fit(h * .425), b = a * .75, c = a * .54;
@@ -1365,6 +1421,12 @@ export class Stage {
       const p = this.sprite(L, mirror ? 1 : 0, line, pic).f('uKind', 0).f('uGlow', .8 * glow).f('uFlash', 0).f('uWave', glow * Math.min(1, this.beat)).v3('uGrade', tint).f('uSink', .035)
         .f('uAlpha', alpha).v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', d.x, this.raftBase + wave.lift + this.raft.hop * .4);
       this.quad(p, [-d.w / 2, -h, d.w / 2, 0], [0, 0, 1, 1]);
+      const card = this.card(glow > 0);
+      if (card) {
+        const [x0, y0, x1, y1] = CARD.map((v, i) => i % 2 ? (v / pic.h - 1) * h : (v / pic.w - .5) * d.w);
+        this.gl.bindTexture(this.gl.TEXTURE_2D, card.texture);
+        this.quad(p.f('uGlow', 0).f('uSink', 0), [x0, y0, x1, y1], [0, 0, 1, 1]);
+      }
       p.f('uAlpha', 1).f('uSink', 0);
     });
   }

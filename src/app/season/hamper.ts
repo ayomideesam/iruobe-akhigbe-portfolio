@@ -1,3 +1,5 @@
+import { festiveDay } from './season-days';
+
 /** The Services page as a Nigerian Christmas hamper: every service is packed as a provision. */
 export interface HamperItem {
   /** Matches `ServiceOffering.key`, where the title and the promise come from. */
@@ -30,8 +32,11 @@ export const HAMPER: readonly HamperItem[] = [
 export interface HamperCopy { title: string; note: string }
 
 export function hamperCopy(day: string): HamperCopy {
-  if (day === '2027-01-04') return { title: 'Back to work, with a hamper.', note: 'Ten services, packed as provisions. Take one out and let us get it moving.' };
-  if (day >= '2027-01-01') return { title: 'A New Year hamper for your business.', note: 'Ten services, packed as provisions. Untie the bow and take one out.' };
-  if (day === '2026-12-31') return { title: 'One last hamper for 2026.', note: 'Ten services, packed as provisions. Untie the bow and take one out.' };
-  return { title: 'Your Christmas hamper has arrived.', note: 'Ten services, packed as provisions. Untie the bow and take one out.' };
+  const festive = festiveDay(day), untie = 'Ten services, packed as provisions. Untie the bow and take one out.';
+  switch (festive?.chapter) {
+    case 'workResumes': return { title: 'Back to work, with a hamper.', note: 'Ten services, packed as provisions. Take one out and let us get it moving.' };
+    case 'newYear': case 'holiday': return { title: 'A New Year hamper for your business.', note: untie };
+    case 'eve': return { title: `One last hamper for ${festive.year - 1}.`, note: untie };
+    default: return { title: 'Your Christmas hamper has arrived.', note: untie };
+  }
 }

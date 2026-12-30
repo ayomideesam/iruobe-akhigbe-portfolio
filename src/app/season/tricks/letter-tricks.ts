@@ -1,14 +1,17 @@
 import type { Trick } from './deck';
 import type { Scene } from './scene';
+import type { Trims } from '../trims';
 
 const REST = { transform: 'none' };
 const SPRING = 'cubic-bezier(.3, 1.6, .5, 1)';
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Short greetings a word can turn into. The longest that fits is chosen. */
-const GREETINGS = { stars: ['Noël', 'Joyeux Noël', 'Merry Christmas'], fireworks: ['2027', 'Bonne année', 'Happy New Year'], notes: ['Ship', 'Bonjour', 'Good morning'] };
-export const greetingFor = (word: string, mood: keyof typeof GREETINGS): string =>
-  [...GREETINGS[mood]].reverse().find(text => text.length <= word.length + 2) ?? GREETINGS[mood][0];
+const GREETINGS = { stars: ['Noël', 'Joyeux Noël', 'Merry Christmas'], fireworks: ['', 'Bonne année', 'Happy New Year'], notes: ['Ship', 'Bonjour', 'Good morning'] };
+export const greetingFor = (word: string, { sparks, year }: Pick<Trims, 'sparks' | 'year'>): string => {
+  const all = GREETINGS[sparks].map(text => text || year); // the shortest over New Year is the year itself
+  return [...all].reverse().find(text => text.length <= word.length + 2) ?? all[0];
+};
 
 /** Neighbouring swaps that put a shuffled row back in order, as a bubble sort makes them. */
 export function sortSwaps(order: readonly number[]): number[] {
@@ -118,7 +121,7 @@ export const LETTER_TRICKS: readonly Trick[] = [
   } },
   { id: 'train', art: () => ['engine'], play: engineOff },
   { id: 'greeting', play: async s => {
-    const text = greetingFor(s.text, s.trims.sparks), first = s.letters[0], card = first.cloneNode() as HTMLElement;
+    const text = greetingFor(s.text, s.trims), first = s.letters[0], card = first.cloneNode() as HTMLElement;
     card.className = 'letter';
     card.textContent = text;
     card.style.textTransform = 'none';

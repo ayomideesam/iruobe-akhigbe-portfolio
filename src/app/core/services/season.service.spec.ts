@@ -1,39 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NEW_YEAR, SEASON_COPY, SeasonService, lagosDay, phaseOf, previewTime } from './season.service';
+import { newYearAt } from '../../season/season-days';
+import { SeasonService, previewTime } from './season.service';
+
+const NEW_YEAR = newYearAt(2027);
 
 describe('SeasonService', () => {
-  describe('lagosDay()', () => {
-    it('should turn over at midnight in Lagos, an hour before UTC', () => {
-      expect(lagosDay(NEW_YEAR - 1)).toBe('2026-12-31');
-      expect(lagosDay(NEW_YEAR)).toBe('2027-01-01');
-    });
-  });
-
-  describe('phaseOf()', () => {
-    it.each([
-      ['2026-12-28', 'off'],
-      ['2026-12-29', 'freeze'],
-      ['2026-12-30', 'freeze'],
-      ['2026-12-31', 'countdown'],
-      ['2027-01-01', 'newYear'],
-      ['2027-01-02', 'weekend'],
-      ['2027-01-03', 'weekend'],
-      ['2027-01-04', 'workResumes'],
-      ['2027-01-05', 'off'],
-      ['2027-12-31', 'off']
-    ])('should map %s to %s', (day, phase) => {
-      expect(phaseOf(day)).toBe(phase);
-    });
-
-    it('should have copy for every festive day and none outside the season', () => {
-      for (let d = Date.UTC(2026, 11, 20, 12); d < Date.UTC(2027, 0, 20); d += 864e5) {
-        const day = lagosDay(d);
-        expect(day in SEASON_COPY).toBe(phaseOf(day) !== 'off');
-      }
-    });
-  });
-
   describe('previewTime()', () => {
     it('should read a date as 09:00 in Lagos', () => {
       expect(previewTime('?season=2027-01-01')).toBe(Date.UTC(2027, 0, 1, 8));
@@ -53,18 +25,18 @@ describe('SeasonService', () => {
     it('should move from the countdown to the new year at midnight without a reload', () => {
       vi.setSystemTime(NEW_YEAR - 2_000);
       const season = TestBed.inject(SeasonService);
-      expect(season.phase()).toBe('countdown');
+      expect(season.festive()?.chapter).toBe('eve');
       vi.advanceTimersByTime(3_000);
-      expect(season.phase()).toBe('newYear');
-      expect(season.copy()?.title).toBe('Happy New Year.');
+      expect(season.festive()?.chapter).toBe('newYear');
     });
 
-    it('should be inactive, and start no timer, before the season', () => {
-      vi.setSystemTime(Date.UTC(2026, 11, 28, 9));
+    it('should come back by itself on 1 December, without a reload', () => {
+      vi.setSystemTime(newYearAt(2028) - 31 * 864e5 - 2_000);
       const season = TestBed.inject(SeasonService);
-      expect(season.active()).toBe(false);
-      expect(season.lagoon()).toBe(false);
-      expect(vi.getTimerCount()).toBe(0);
+      expect([season.day(), season.active(), season.lagoon()]).toEqual(['2027-11-30', false, true]);
+      vi.advanceTimersByTime(3_000);
+      expect([season.day(), season.active(), season.lagoon()]).toEqual(['2027-12-01', true, false]);
+      expect(season.festive()).toMatchObject({ chapter: 'trimming', year: 2028 });
     });
 
     it('should leave only the lagoon at midnight after the last festive day, without a reload', () => {
@@ -73,7 +45,6 @@ describe('SeasonService', () => {
       expect([season.active(), season.lagoon()]).toEqual([true, false]);
       vi.advanceTimersByTime(3_000);
       expect([season.active(), season.lagoon()]).toEqual([false, true]);
-      expect(season.copy()).toBeNull();
     });
 
     it('should still notice the end of the campaign after the season', () => {

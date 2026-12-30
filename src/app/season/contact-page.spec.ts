@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LEAVES, SeasonCalendarComponent } from './season-calendar.component';
+import { calendarFrom, SeasonCalendarComponent } from './season-calendar.component';
 import { CHANNELS, SeasonChannelComponent } from './season-channel.component';
 import { flourish } from './season-light.component';
 import { SeasonPostComponent } from './season-post.component';
@@ -55,8 +55,8 @@ describe('festive Contact page', () => {
   });
 
   it('should have a calendar leaf for every day of the season, and one for the day after', () => {
-    expect(LEAVES.filter(l => trimsFor(l.day)).map(l => l.day)).toHaveLength(7);
-    expect(LEAVES.at(-1)?.day).toBe('2027-01-05');
+    expect(calendarFrom('2026-12-29').filter(l => trimsFor(l.day))).toHaveLength(7);
+    expect(calendarFrom('2026-12-29').at(-1)?.day).toBe('2027-01-05');
   });
 
   it('should open the calendar on today in Lagos', () => {

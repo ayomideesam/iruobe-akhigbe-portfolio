@@ -41,6 +41,7 @@ export function parkingSpot(road: number, bus: number): number {
         <span class="body">
           <span class="beam"></span>
           <img [src]="picture()" alt="" width="480" [attr.height]="art().height">
+          @if (t.bus === 'loaded' && t.year !== '2027') { <svg class="card" viewBox="0 0 142 74"><rect width="142" height="74" rx="6" /><text x="71" y="59" textLength="108" lengthAdjust="spacingAndGlyphs">{{ t.year }}</text></svg> } <!-- the picture itself says 2027 -->
           @for (hub of hubs(); track $index) {
             <span class="hub" [style.left.%]="hub.left" [style.top.%]="hub.top" [style.width.%]="art().hub.w" [style.height.%]="art().hub.h"
               [style.background-image]="'url(' + picture() + ')'" [style.background-size]="hub.size" [style.background-position]="hub.at"></span>
@@ -59,6 +60,10 @@ export function parkingSpot(road: number, bus: number): number {
     .parked .body { animation: none; }
     .bus:hover .body { transform: translateY(-2px); }
     img { display: block; width: 100%; height: auto; }
+    /* The card in the window: 354 to 389.5 across and 140.5 to 159 down in a picture of 480 by 294. */
+    .card { position: absolute; left: 73.75%; top: 47.8%; width: 7.4%; height: auto; }
+    .card rect { fill: #efcba9; }
+    .card text { fill: #1c100a; font: 700 60px 'Arial Narrow', Arial, sans-serif; text-anchor: middle; }
     .hub { position: absolute; border-radius: 50%; }
     .beam { position: absolute; left: 97%; top: 56%; width: 46%; height: 34%; pointer-events: none; opacity: .55;
       background: linear-gradient(90deg, rgba(255, 224, 140, .85), transparent); clip-path: polygon(0 34%, 100% 0, 100% 100%, 0 56%); }

@@ -106,9 +106,10 @@ describe('tricks', () => {
   });
 
   it('should pick a greeting that fits the word', () => {
-    expect(greetingFor('regulators', 'fireworks')).toBe('Bonne année');
-    expect(greetingFor('web', 'stars')).toBe('Noël');
-    expect(greetingFor('responsibilities', 'notes')).toBe('Good morning');
+    expect(greetingFor('regulators', { sparks: 'fireworks', year: '2028' })).toBe('Bonne année');
+    expect(greetingFor('ship', { sparks: 'fireworks', year: '2028' })).toBe('2028');
+    expect(greetingFor('web', { sparks: 'stars', year: '2028' })).toBe('Noël');
+    expect(greetingFor('responsibilities', { sparks: 'notes', year: '2028' })).toBe('Good morning');
   });
 
   it('should greet in the same four languages every day', () => {

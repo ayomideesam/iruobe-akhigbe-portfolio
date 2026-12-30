@@ -1,4 +1,5 @@
 import { FieldMood, FieldView, nameStation } from '../core/ambient/letter-field';
+import { festiveDay } from './season-days';
 
 export interface FestiveMood extends FieldMood {
   /** Throws confetti from both lower corners. */
@@ -15,7 +16,7 @@ const wrap = (v: number, max: number, pad: number) => v < -pad ? max + pad : v >
 interface Mote { x: number; y: number; z: number; ph: number }
 interface Paper { x: number; y: number; vx: number; vy: number; w: number; h: number; spin: number; a: number; flip: number; c: number; thrown: boolean }
 
-/** 29 to 31 December: harmattan. Warm dust on a dry wind, a little of it close to the lens. */
+/** December: harmattan. Warm dust on a dry wind, a little of it close to the lens. */
 class Harmattan implements FestiveMood {
   private motes: Mote[] = [];
   private speck: HTMLCanvasElement | null = null;
@@ -62,7 +63,7 @@ class Harmattan implements FestiveMood {
   }
 }
 
-/** 1 to 3 January: confetti, and every so often the letters gather to sign the name. */
+/** The New Year holiday: confetti, and every so often the letters gather to sign the name. */
 class Confetti implements FestiveMood {
   readonly everywhere = true;
   private papers: Paper[] = [];
@@ -116,7 +117,7 @@ class Confetti implements FestiveMood {
   }
 }
 
-/** 4 January: back to work. The dots form a grid and the letters stand in line. Disturb them and they return. */
+/** Back to work. The dots form a grid and the letters stand in line. Disturb them and they return. */
 class Office implements FestiveMood {
   private dots: { x: number; y: number }[] = [];
 
@@ -143,12 +144,13 @@ class Office implements FestiveMood {
 
 /** The background for a festive day, or null outside the season. `left` is milliseconds to midnight on 31 December. */
 export function fieldMoodFor(day: string, left: () => number): FestiveMood | null {
-  switch (day) {
-    case '2026-12-29': case '2026-12-30': return new Harmattan(() => false);
-    case '2026-12-31': return new Harmattan(() => left() < 60_000); // everyone in place for the last minute
-    case '2027-01-01': return new Confetti(80);
-    case '2027-01-02': case '2027-01-03': return new Confetti(26);
-    case '2027-01-04': return new Office();
+  const festive = festiveDay(day);
+  switch (festive?.chapter) {
+    case 'trimming': case 'christmas': case 'lastBus': return new Harmattan(() => false);
+    case 'eve': return new Harmattan(() => left() < 60_000); // everyone in place for the last minute
+    case 'newYear': return new Confetti(80);
+    case 'holiday': return new Confetti(26);
+    case 'workResumes': return new Office();
     default: return null;
   }
 }
