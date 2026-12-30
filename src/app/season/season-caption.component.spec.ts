@@ -35,6 +35,16 @@ describe('SeasonCaptionComponent', () => {
     expect(TestBed.inject(SeasonService).plays()).toBe(1);
   });
 
+  it('should speak of the lagoon after the season, and only once there is water to tap', async () => {
+    const f = await at('2027-01-05T08:00:00+01:00'), host = f.nativeElement as HTMLElement;
+    expect(text(f, '.title')).toBe('The Lagos lagoon, on your time');
+    expect(host.querySelector('button')).toBeNull();
+    expect(host.classList).toContain('waiting');
+    TestBed.inject(SeasonService).sceneReady.set(true);
+    f.detectChanges();
+    expect(host.classList).not.toContain('waiting');
+  });
+
   it('should offer to stop the bells while a tune plays', async () => {
     const f = await at('2026-12-30T08:00:00+01:00');
     press(f, '.controls button:nth-child(2)');

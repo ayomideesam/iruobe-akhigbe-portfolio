@@ -297,18 +297,18 @@ h2 {
    before its own bindings run, and the hero would visibly jump. The slot has its
    final size from the first paint, so nothing moves when the scene takes over. */
 .orbit-slot { display: contents; }
-:host-context(.festive-season) .hero { padding-top: 232px; }
-:host-context(.festive-season) .hero-col-orbit { flex-direction: column; align-items: center; }
-:host-context(.festive-season) .orbit-slot {
+:host-context(.on-lagoon) .hero { padding-top: 232px; }
+:host-context(.on-lagoon) .hero-col-orbit { flex-direction: column; align-items: center; }
+:host-context(.on-lagoon) .orbit-slot {
   display: grid;
   place-items: center;
   width: min(360px, 100%);
   height: clamp(340px, calc(100svh / var(--z, 1) - 460px), 620px);
 }
-:host-context(.festive-season) .orbit-wrap { width: min(400px, 78vw, 100%); transition: opacity 0.5s; }
+:host-context(.on-lagoon) .orbit-wrap { width: min(400px, 78vw, 100%); transition: opacity 0.5s; }
 /* The danfo drives across behind this paragraph, so it gets brighter ink and a panel of its own. */
-:host-context(.festive-season) .hero-copy { position: relative; isolation: isolate; color: color-mix(in srgb, var(--tx) 92%, var(--bg)); }
-:host-context(.festive-season) .hero-copy::before { content: ''; position: absolute; inset: -14px -18px; z-index: -1; border-radius: 16px; background: color-mix(in srgb, var(--bg) 50%, transparent); pointer-events: none; }
+:host-context(.on-lagoon) .hero-copy { position: relative; isolation: isolate; color: color-mix(in srgb, var(--tx) 92%, var(--bg)); }
+:host-context(.on-lagoon) .hero-copy::before { content: ''; position: absolute; inset: -14px -18px; z-index: -1; border-radius: 16px; background: color-mix(in srgb, var(--bg) 50%, transparent); pointer-events: none; }
 /* The words stand on the lagoon, and the lagoon keeps the visitor's own hour: dark ink by day and light ink by night,
    whatever the theme. These are the theme tokens of src/styles.css, with deeper accents by day. */
 .scene-day {
@@ -360,80 +360,96 @@ h2 {
 .scene-on .btn-link { padding-inline: 14px; border-radius: 12px; color: var(--tx); background: color-mix(in srgb, var(--bg) 34%, transparent); } /* it stands on moving water */
 .scene-on .orbit-wrap { opacity: 0; visibility: hidden; }
 .season-caption { display: none; }
-:host-context(.festive-season) .season-caption { width: min(360px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 820px) { :host-context(.festive-season) .season-caption { min-height: 153px; } }
-@media (min-width: 1025px) and (max-height: 960px) { :host-context(.festive-season) .season-caption { margin-top: 28px; } }
-@media (min-width: 1025px) and (max-height: 880px) { :host-context(.festive-season) .season-caption { margin-top: 0; } }
+:host-context(.on-lagoon) .season-caption { width: min(360px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 820px) { :host-context(.on-lagoon) .season-caption { min-height: 153px; } }
+@media (min-width: 1025px) and (max-height: 960px) { :host-context(.on-lagoon) .season-caption { margin-top: 28px; } }
+@media (min-width: 1025px) and (max-height: 880px) { :host-context(.on-lagoon) .season-caption { margin-top: 0; } }
 .scene-on .scroll-indicator { visibility: hidden; }
 
 /* Festive portrait phones: a poster. The claim stands in the sky, the tree on the
    horizon and the two main buttons on the water, all within the first screen. The
    text column dissolves (display: contents) so its parts can sit around the scene. */
 @media (max-width: 599px) and (orientation: portrait) {
-  :host-context(.festive-season) .hero { padding-top: clamp(202px, calc(35vw + 92px), 284px); justify-content: flex-start; }
-  :host-context(.festive-season) .hero-grid { /* The third column is where the WhatsApp button floats. */
+  :host-context(.on-lagoon) .hero { padding-top: clamp(202px, calc(35vw + 92px), 284px); justify-content: flex-start; }
+  :host-context(.on-lagoon) .hero-grid { /* The third column is where the WhatsApp button floats. */
     grid-template-columns: repeat(2, minmax(0, 1fr)) 50px; gap: 0 10px; reading-flow: grid-order; }
-  :host-context(.festive-season) .hero-col,
-  :host-context(.festive-season) .hero-ctas { display: contents; }
-  :host-context(.festive-season) .hero-grid :is(.hero-head, .orbit-slot, .season-caption, .hero-copy, .btn-link, .hero-socials) { grid-column: 1 / -1; }
-  :host-context(.festive-season) .status-pill { margin-bottom: 12px; padding: 5px 12px; font-size: 10px; letter-spacing: 0.03em; }
-  :host-context(.festive-season) .hero-name { margin-bottom: 4px; }
-  :host-context(.festive-season) .hero-h1 { margin: 0; font-size: clamp(1.4rem, 7.2vw, 2.3rem); }
-  :host-context(.festive-season) .hero-line2 { text-wrap: balance; }
-  :host-context(.festive-season) .orbit-slot { --slot: clamp(170px, calc(100svh - 474px), 420px); order: 1; justify-self: center; height: var(--slot); margin-top: 10px; }
-  :host-context(.festive-season) .orbit-wrap { width: min(var(--slot), 78vw); }
-  :host-context(.festive-season) .hero .btn-primary,
-  :host-context(.festive-season) .hero .btn-cv { order: 2; margin-top: 30px; padding: 14px 8px; justify-content: center; font-size: clamp(12.5px, 3.6vw, 14px); white-space: nowrap; }
-  :host-context(.festive-season) .hero .btn-cv { background: color-mix(in srgb, var(--bg) 66%, transparent); }
-  :host-context(.festive-season) .season-caption { order: 3; justify-self: center; margin-top: 18px; }
-  :host-context(.festive-season) .hero-copy { order: 4; margin: 40px 0 10px; }
-  :host-context(.festive-season) .btn-link { order: 5; justify-self: start; }
-  :host-context(.festive-season) .hero-socials { order: 6; margin-top: 8px; }
+  :host-context(.on-lagoon) .hero-col,
+  :host-context(.on-lagoon) .hero-ctas { display: contents; }
+  :host-context(.on-lagoon) .hero-grid :is(.hero-head, .orbit-slot, .season-caption, .hero-copy, .btn-link, .hero-socials) { grid-column: 1 / -1; }
+  :host-context(.on-lagoon) .status-pill { margin-bottom: 12px; padding: 5px 12px; font-size: 10px; letter-spacing: 0.03em; }
+  :host-context(.on-lagoon) .hero-name { margin-bottom: 4px; }
+  :host-context(.on-lagoon) .hero-h1 { margin: 0; font-size: clamp(1.4rem, 7.2vw, 2.3rem); }
+  :host-context(.on-lagoon) .hero-line2 { text-wrap: balance; }
+  :host-context(.on-lagoon) .orbit-slot { --slot: clamp(170px, calc(100svh - 474px), 420px); order: 1; justify-self: center; height: var(--slot); margin-top: 10px; }
+  :host-context(.on-lagoon) .orbit-wrap { width: min(var(--slot), 78vw); }
+  :host-context(.on-lagoon) .hero .btn-primary,
+  :host-context(.on-lagoon) .hero .btn-cv { order: 2; margin-top: 30px; padding: 14px 8px; justify-content: center; font-size: clamp(12.5px, 3.6vw, 14px); white-space: nowrap; }
+  :host-context(.on-lagoon) .hero .btn-cv { background: color-mix(in srgb, var(--bg) 66%, transparent); }
+  :host-context(.on-lagoon) .season-caption { order: 3; justify-self: center; margin-top: 18px; }
+  :host-context(.on-lagoon) .hero-copy { order: 4; margin: 40px 0 10px; }
+  :host-context(.on-lagoon) .btn-link { order: 5; justify-self: start; }
+  :host-context(.on-lagoon) .hero-socials { order: 6; margin-top: 8px; }
 }
 
 /* The shortest phones (iPhone SE): the two buttons come before the scene, so they are on the first screen. */
 @media (max-width: 599px) and (max-height: 600px) and (orientation: portrait) {
-  :host-context(.festive-season) .hero .btn-primary,
-  :host-context(.festive-season) .hero .btn-cv { order: 0; margin-top: 16px; }
+  :host-context(.on-lagoon) .hero .btn-primary,
+  :host-context(.on-lagoon) .hero .btn-cv { order: 0; margin-top: 16px; }
 }
 /* Laptops and tablets on their side, whose screens are short: the claim, the paragraph and both main buttons on the first screen. */
 @media (min-width: 900px) and (max-height: 860px) {
-  :host-context(.festive-season) .hero { padding-top: 206px; }
-  :host-context(.festive-season) .status-pill { margin-bottom: 12px; }
-  :host-context(.festive-season) .hero-name { margin-bottom: 6px; }
-  :host-context(.festive-season) .hero-h1 { margin-bottom: 26px; font-size: clamp(2.1rem, 3.1vw, 3rem); }
-  :host-context(.festive-season) .hero-copy { margin-bottom: 28px; }
+  :host-context(.on-lagoon) .hero { padding-top: 206px; }
+  :host-context(.on-lagoon) .status-pill { margin-bottom: 12px; }
+  :host-context(.on-lagoon) .hero-name { margin-bottom: 6px; }
+  :host-context(.on-lagoon) .hero-h1 { margin-bottom: 26px; font-size: clamp(2.1rem, 3.1vw, 3rem); }
+  :host-context(.on-lagoon) .hero-copy { margin-bottom: 28px; }
 }
 /* Open foldables and small tablets: words left, tree right, both on the first screen. */
 @media (min-width: 600px) and (max-width: 767px) {
-  :host-context(.festive-season) .hero-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 22px; align-items: start; }
-  :host-context(.festive-season) .hero-h1 { margin-bottom: 20px; font-size: clamp(1.75rem, 4.7vw, 2.25rem); }
-  :host-context(.festive-season) .status-pill { margin-bottom: 14px; font-size: 10px; letter-spacing: 0.03em; }
-  :host-context(.festive-season) .hero-copy { margin-bottom: 26px; font-size: 14px; }
-  :host-context(.festive-season) .hero-line2 { text-wrap: balance; }
-  :host-context(.festive-season) .hero-ctas { gap: 12px; }
+  :host-context(.on-lagoon) .hero-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 22px; align-items: start; }
+  :host-context(.on-lagoon) .hero-h1 { margin-bottom: 20px; font-size: clamp(1.75rem, 4.7vw, 2.25rem); }
+  :host-context(.on-lagoon) .status-pill { margin-bottom: 14px; font-size: 10px; letter-spacing: 0.03em; }
+  :host-context(.on-lagoon) .hero-copy { margin-bottom: 26px; font-size: 14px; }
+  :host-context(.on-lagoon) .hero-line2 { text-wrap: balance; }
+  :host-context(.on-lagoon) .hero-ctas { gap: 12px; }
   /* Its buttons stop above the WhatsApp bubble. */
-  :host-context(.festive-season) .orbit-slot { height: clamp(290px, calc(100svh - 510px), 560px); }
-  :host-context(.festive-season) .season-caption { margin-top: 16px; }
+  :host-context(.on-lagoon) .orbit-slot { height: clamp(290px, calc(100svh - 510px), 560px); }
+  :host-context(.on-lagoon) .season-caption { margin-top: 16px; }
 }
 /* Just past a phone the bells still hang in two rows. */
-@media (min-width: 600px) and (max-width: 640px) { :host-context(.festive-season) .hero { padding-top: 284px; } }
+@media (min-width: 600px) and (max-width: 640px) { :host-context(.on-lagoon) .hero { padding-top: 284px; } }
 
-@media (max-width: 409px) and (orientation: portrait) { :host-context(.festive-season) .hero :is(.btn-primary, .btn-cv) svg { display: none; } }
+@media (max-width: 409px) and (orientation: portrait) { :host-context(.on-lagoon) .hero :is(.btn-primary, .btn-cv) svg { display: none; } }
 
 /* Festive landscape phones: words left, scene right, both within a very short screen. */
 @media (max-height: 500px) and (orientation: landscape) and (max-width: 1024px) {
-  :host-context(.festive-season) .hero { padding-top: 186px; justify-content: flex-start; }
-  :host-context(.festive-season) .hero-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 24px; align-items: start; }
-  :host-context(.festive-season) .status-pill { margin-bottom: 8px; padding: 4px 12px; font-size: 10px; letter-spacing: 0.05em; }
-  :host-context(.festive-season) .hero-name { margin-bottom: 2px; }
-  :host-context(.festive-season) .hero-h1 { margin-bottom: 14px; font-size: clamp(1.6rem, 3.9vw, 2.1rem); }
-  :host-context(.festive-season) .hero-col:not(.hero-col-orbit) { display: flex; flex-direction: column; align-items: flex-start; }
-  :host-context(.festive-season) .hero-ctas { order: 1; gap: 10px; margin-bottom: 18px; }
-  :host-context(.festive-season) :is(.hero-copy, .hero-socials) { order: 2; }
-  :host-context(.festive-season) .hero-ctas > * { padding: 11px 16px; font-size: 14px; }
-  :host-context(.festive-season) .orbit-slot { --slot: clamp(170px, calc(100svh - 190px), 300px); height: var(--slot); }
-  :host-context(.festive-season) .orbit-wrap { width: min(var(--slot), 100%); }
+  :host-context(.on-lagoon) .hero { padding-top: 186px; justify-content: flex-start; }
+  :host-context(.on-lagoon) .hero-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 24px; align-items: start; }
+  :host-context(.on-lagoon) .status-pill { margin-bottom: 8px; padding: 4px 12px; font-size: 10px; letter-spacing: 0.05em; }
+  :host-context(.on-lagoon) .hero-name { margin-bottom: 2px; }
+  :host-context(.on-lagoon) .hero-h1 { margin-bottom: 14px; font-size: clamp(1.6rem, 3.9vw, 2.1rem); }
+  :host-context(.on-lagoon) .hero-col:not(.hero-col-orbit) { display: flex; flex-direction: column; align-items: flex-start; }
+  :host-context(.on-lagoon) .hero-ctas { order: 1; gap: 10px; margin-bottom: 18px; }
+  :host-context(.on-lagoon) :is(.hero-copy, .hero-socials) { order: 2; }
+  :host-context(.on-lagoon) .hero-ctas > * { padding: 11px 16px; font-size: 14px; }
+  :host-context(.on-lagoon) .orbit-slot { --slot: clamp(170px, calc(100svh - 190px), 300px); height: var(--slot); }
+  :host-context(.on-lagoon) .orbit-wrap { width: min(var(--slot), 100%); }
+}
+
+/* After the season nothing hangs from the nav, so the words move up and the view gets the room. */
+:host-context(.after-season) .hero { padding-top: 128px; }
+:host-context(.after-season) .season-caption { min-height: 0; }
+@media (min-width: 600px) { :host-context(.after-season) .season-caption { margin-top: 62px; } } /* clear of the foot of the nearest buoy */
+@media (min-width: 600px) and (min-height: 1000px) { :host-context(.after-season) .season-caption { margin-top: 88px; } }
+@media (min-width: 900px) and (max-height: 860px) { :host-context(.after-season) .hero { padding-top: 112px; } }
+@media (min-width: 600px) and (max-width: 767px) { :host-context(.after-season) .hero { padding-top: 124px; } }
+@media (max-width: 599px) and (orientation: portrait) {
+  :host-context(.after-season) .hero { padding-top: 112px; }
+  :host-context(.after-season) .orbit-slot { --slot: clamp(190px, calc(100svh - 384px), 460px); }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 1024px) {
+  :host-context(.after-season) .hero { padding-top: 96px; }
+  :host-context(.after-season) .orbit-slot { --slot: clamp(170px, calc(100svh - 120px), 300px); }
 }
 
 /* ─── Orbit ─── */

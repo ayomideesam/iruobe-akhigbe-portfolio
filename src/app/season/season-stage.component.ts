@@ -21,6 +21,9 @@ const MOODS: Record<string, Omit<StageMood, 'dark' | 'campaign'>> = {
   '2027-01-04': { piece: 'mug', office: true, danfo: 'none', fireworksEvery: 0 }
 };
 
+/** From 5 January: the lagoon by itself. */
+const LAGOON: Omit<StageMood, 'dark' | 'campaign'> = { piece: 'none', office: false, danfo: 'none', fireworksEvery: 0 };
+
 /** Anything the visitor may be trying to use. The scene never steals its clicks. */
 const CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [tabindex="0"], .nav-pill';
 
@@ -39,7 +42,7 @@ export function countdown(now: number): string {
   standalone: true,
   imports: [ElectionCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.bells-only]': '!season.hero()' },
+  host: { '[class.bells-only]': '!season.hero()', '[class.away]': 'season.lagoon() && !season.hero()' },
   template: `
     <canvas #canvas aria-hidden="true"></canvas>
     <span #bubble class="bubble" aria-hidden="true" [class.show]="calling()">2027! 2027! Enter with your change!</span>
@@ -53,6 +56,8 @@ export function countdown(now: number): string {
     :host { position: absolute; inset: 0 0 auto; z-index: 0; display: block; pointer-events: none; }
     /* Inner pages may paint their own background, so there the bells hang in front of it. */
     :host(.bells-only) { z-index: 2; }
+    /* After the season the other pages have no bells, so there is nothing to draw. */
+    :host(.away) { display: none; }
     canvas { display: block; width: 100%; }
     @media print { :host { display: none; } }
     .bubble {
@@ -149,7 +154,7 @@ export class SeasonStageComponent implements AfterViewInit {
   // ─── Scene ───
 
   private dress(day: string, dark: boolean, home: boolean): void {
-    const { stage } = this, mood = MOODS[day];
+    const { stage } = this, mood = MOODS[day] ?? (this.season.lagoon() ? LAGOON : undefined);
     if (!stage || !mood) return;
     const midnight = this.lastDay === '2026-12-31' && day === '2027-01-01';
     this.lastDay = day;
@@ -258,6 +263,7 @@ export class SeasonStageComponent implements AfterViewInit {
         if (touch) this.voteCard()?.show(null, true);
       }
       else if (stage.overPiece(x, y)) this.play();
+      else stage.splash(x, y);
       this.draw();
     }, on);
     document.addEventListener('visibilitychange', () => this.draw(), on);

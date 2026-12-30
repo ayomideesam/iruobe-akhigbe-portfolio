@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, linkedSignal } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
 import { SeasonBuntingComponent } from './season-bunting.component';
 import { SeasonCalendarComponent } from './season-calendar.component';
@@ -116,6 +116,11 @@ import { SeasonWrapComponent } from './season-wrap.component';
         @case ('fall') { @defer (on immediate) { <app-season-fall /> } }
         @case ('road') { @defer (on idle) { <app-season-road /> } }
       }
+    } @else if (season.lagoon()) {
+      @switch (part()) {
+        @case ('stage') { @if (seen()) { @defer (on idle) { <app-season-stage /> } } }
+        @case ('caption') { @defer (on immediate) { <app-season-caption /> } }
+      }
     }
   `
 })
@@ -128,4 +133,6 @@ export class SeasonComponent {
   /** Words the part shows, such as the name a visitor types. */
   readonly text = input<string | null | undefined>('');
   protected readonly season = inject(SeasonService);
+  /** The visitor has been to the Home page. After the season nobody else downloads the scene, and going back finds it still there. */
+  protected readonly seen = linkedSignal<boolean, boolean>({ source: () => !!this.season.hero(), computation: (home, before) => home || !!before?.value });
 }

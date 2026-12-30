@@ -25,7 +25,7 @@ export interface SeasonHero {
 
 const MUTE_KEY = 'iru-season-muted';
 
-/** First and last festive day in Lagos. From 5 January the feature is never downloaded. */
+/** First and last festive day in Lagos. From 5 January only the lagoon is left: no tree, no bells, nothing on the other pages. */
 export const SEASON_START = '2026-12-29';
 export const SEASON_LAST = '2027-01-04';
 
@@ -70,7 +70,8 @@ export function previewTime(search: string): number | null {
 
 /**
  * The festive calendar. One clock signal; the day, the phase and the copy are all derived from it.
- * The scene itself lives in src/app/season and is loaded with @defer only while `active()` is true.
+ * The scene itself lives in src/app/season and is loaded with @defer only while `active()` is true,
+ * and after that for the lagoon on the Home page alone.
  */
 @Injectable({ providedIn: 'root' })
 export class SeasonService {
@@ -85,6 +86,8 @@ export class SeasonService {
   readonly day = computed(() => lagosDay(this.clock()));
   readonly phase = computed(() => phaseOf(this.day()));
   readonly active = computed(() => this.phase() !== 'off');
+  /** The season is over and the Home page keeps its view of the water. */
+  readonly lagoon = computed(() => this.day() > SEASON_LAST);
   readonly copy = computed<SeasonCopy | null>(() => SEASON_COPY[this.day()] ?? null);
 
   /** Set by the scene once it has drawn a frame. Until then the page keeps its normal hero. */
@@ -108,7 +111,7 @@ export class SeasonService {
   readonly muted = this.mute.asReadonly();
 
   constructor() {
-    if (!this.active()) return;
+    if (!this.active() && !this.lagoon()) return;
     // Outside the zone, so a tick never re-checks the page. The signal only moves when the day does.
     const id = inject(NgZone).runOutsideAngular(() => setInterval(() => {
       const now = this.nowMs();

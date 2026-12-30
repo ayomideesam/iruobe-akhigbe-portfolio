@@ -3,7 +3,8 @@ import { GL, Picture, Program, Target, loadPicture } from './gl';
 import { Hour, LIT, Plate, hourAt, swell } from './hours';
 import * as S from './shaders';
 
-export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug';
+/** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
+export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug' | 'none';
 type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'flag' | 'bells' | 'garland';
 type RGB = readonly [number, number, number];
 
@@ -200,7 +201,7 @@ export class Stage {
     p.on = on; p.px = x; p.x = x; p.y = y;
     if (!moved || this.still || !this.L) return;
     // Brushing past a bell sets it swinging in the direction of travel.
-    this.bells.forEach((b, i) => {
+    if (!this.bare) this.bells.forEach((b, i) => {
       const top = this.top + b.len;
       if (y < top || y > top + b.size * 1.34) return;
       if ((x - vx - b.x) * (x - b.x) <= 0 || Math.abs(x - b.x) < b.size * .3) {
@@ -218,12 +219,12 @@ export class Stage {
   }
 
   bellAt(x: number, y: number): number {
-    return this.bells.findIndex(b => Math.abs(x - b.x) < b.size * .5 && y > this.top + b.len - 4 && y < this.top + b.len + b.size * 1.36);
+    return this.bare ? -1 : this.bells.findIndex(b => Math.abs(x - b.x) < b.size * .5 && y > this.top + b.len - 4 && y < this.top + b.len + b.size * 1.36);
   }
 
   overPiece(x: number, y: number): boolean {
     const s = this.L?.slot;
-    if (!s || y < s.y || y > this.base) return false;
+    if (!s || this.bare || y < s.y || y > this.base) return false;
     return Math.abs(x - s.x - s.w / 2) < Math.min(s.w, s.h * .8) / 2;
   }
 
@@ -263,6 +264,14 @@ export class Stage {
     if (!s || this.overDanfo(x, y)) return !!s;
     const taper = this.mood.piece === 'tree' ? Math.max(.12, (y - s.y) / s.h) * .8 : .85;
     return this.overPiece(x, y) && Math.abs(x - s.x - s.w / 2) < Math.min(s.w, s.h * .8) / 2 * taper;
+  }
+
+  /** A hand in the water. */
+  splash(x: number, y: number): boolean {
+    if (!this.L?.slot || y < this.horizon + 10) return false;
+    const near = Math.min(1.5, .35 + (y - this.horizon) / 150);
+    this.ripple(x, y, near); setTimeout(() => this.ripple(x, y, near * .6), 190);
+    return true;
   }
 
   /** A push: the buoy rolls over, rights itself and sends out rings. */
@@ -356,15 +365,16 @@ export class Stage {
   // ─── Artwork ───
 
   private needs(): Art[] {
-    const list: Art[] = ['bells'];
-    if (!this.mood.office) list.push('garland');
+    const list: Art[] = this.bare ? [] : ['bells'];
+    if (!this.bare && !this.mood.office) list.push('garland');
     if (this.L?.slot) {
       const { piece, danfo } = this.mood;
       const { from, to, lamps, moon } = this.hour, dressed = (name: 'tree' | 'raft') => { if (lamps > 0) list.push(name); if (lamps < 1) list.push(`${name}-day`); };
-      list.push(from, 'skyline', 'float');
+      list.push(from, 'skyline');
+      if (!this.bare) list.push('float');
       if (to !== from) list.push(to);
       if (moon !== null) list.push('moon');
-      if (piece === 'tree') dressed('tree'); else list.push(piece === 'mug' ? 'mug' : 'digits');
+      if (piece === 'tree') dressed('tree'); else if (piece !== 'none') list.push(piece === 'mug' ? 'mug' : 'digits');
       if (danfo !== 'none') dressed('raft');
       if (this.mood.campaign) list.push('buoy', 'flag');
     }
@@ -468,7 +478,8 @@ export class Stage {
 
   // ─── Bells ───
 
-  private get top(): number { return (this.L?.nav.bottom ?? 0) + (this.mood.office ? -4 : this.garlandH * .42); }
+  private get bare(): boolean { return this.mood.piece === 'none'; }
+  private get top(): number { return (this.L?.nav.bottom ?? 0) + (this.mood.office || this.bare ? -4 : this.garlandH * .42); }
   private get garlandH(): number { return Math.min(58, Math.max(38, (this.L?.w ?? 0) * .042)); }
 
   private hangBells(L: StageLayout): void {
@@ -493,7 +504,7 @@ export class Stage {
 
   private renderBells(L: StageLayout): void {
     const pic = this.art.get('bells'), garland = this.art.get('garland');
-    if (!pic) return;
+    if (!pic || this.bare) return;
     const { gl } = this, y0 = this.top - 8, cw = 1 / BELL_CELLS.length;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const p = this.sprite(L, 0, 0, pic).f('uKind', 1).f('uBlue', this.mood.office ? 1 : 0).v3('uGrade', [1, 1, 1]);
@@ -637,12 +648,13 @@ export class Stage {
   /** The raft the centrepiece stands on: centre, waterline, width, height, and where the foot of the piece goes. */
   private dock(L: StageLayout): { x: number; line: number; w: number; h: number; foot: number; tall: number; lift: number; tilt: number } {
     const s = L.slot as NonNullable<StageLayout['slot']>, pic = this.art.get('float'), { piece } = this.mood, x = s.x + s.w / 2 - this.ptr.cam * 14;
-    const wide = piece === 'tree' ? s.h * .66 : piece === 'mug' ? Math.min(s.h, s.w) * .98 : Math.min(s.h * .95, s.w * 1.12), w = Math.min(wide, L.w * .94), h = pic ? w * pic.h / pic.w : 0;
+    const wide = piece === 'none' ? 0 : piece === 'tree' ? s.h * .66 : piece === 'mug' ? Math.min(s.h, s.w) * .98 : Math.min(s.h * .95, s.w * 1.12), w = Math.min(wide, L.w * .94), h = pic ? w * pic.h / pic.w : 0;
     const line = this.base - 2, foot = line - h * (.68 - DRAUGHT), { lift, tilt } = this.still ? { lift: 0, tilt: 0 } : swell(x, this.time);
     return { x, line, w, h, foot, tall: s.h - (this.base - foot), lift: lift + this.lean * .12, tilt: tilt + this.lean * .0012 };
   }
 
   private centrepiece(L: StageLayout, mirror: boolean, night: number): void {
+    if (this.bare) return;
     const s = L.slot as NonNullable<StageLayout['slot']>, { piece } = this.mood, { tint, lamps } = this.hour, dock = this.dock(L);
     const grow = this.still ? 1 : spring((this.time - this.pieceAt) / 1.3), lit = mix(.4, 1, night), float = this.art.get('float');
     const c = Math.cos(dock.tilt), n = Math.sin(dock.tilt), y = dock.line + dock.lift, turn = [c, n, -n, c], up = dock.foot - dock.line;

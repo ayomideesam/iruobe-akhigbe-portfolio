@@ -15,6 +15,7 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
   selector: 'app-season-caption',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.waiting]': 'season.lagoon() && !season.sceneReady()' },
   template: `
     @if (season.copy(); as copy) {
       <div class="words" aria-live="polite">
@@ -31,12 +32,18 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
           </svg>
         </button>
       </div>
+    } @else if (season.lagoon()) {
+      <div class="words">
+        <p class="title">The Lagos lagoon, on your time</p>
+        <p class="note">Morning, noon or night, it follows your own clock. Tap the water.</p>
+      </div>
     }
   `,
   styles: `
     :host { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 16px 14px 20px;
       border-radius: 18px; background: color-mix(in srgb, var(--bg) 72%, transparent); border: 1px solid var(--gbrd);
       -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+    :host(.waiting) { visibility: hidden; } /* it speaks of water, so it waits for the water */
     p { margin: 0; }
     .title { font: 700 20px/1.2 Outfit, sans-serif; color: var(--tx); }
     .note { margin-top: 3px; font: 400 13.5px/1.45 Sora, sans-serif; color: var(--tx2); text-wrap: balance; }

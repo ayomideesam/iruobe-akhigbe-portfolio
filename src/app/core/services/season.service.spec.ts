@@ -59,12 +59,29 @@ describe('SeasonService', () => {
       expect(season.copy()?.title).toBe('Happy New Year.');
     });
 
-    it('should be inactive, and start no timer, once the season is over', () => {
-      vi.setSystemTime(Date.UTC(2027, 0, 5, 9));
+    it('should be inactive, and start no timer, before the season', () => {
+      vi.setSystemTime(Date.UTC(2026, 11, 28, 9));
       const season = TestBed.inject(SeasonService);
       expect(season.active()).toBe(false);
-      expect(season.copy()).toBeNull();
+      expect(season.lagoon()).toBe(false);
       expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('should leave only the lagoon at midnight after the last festive day, without a reload', () => {
+      vi.setSystemTime(Date.UTC(2027, 0, 4, 22, 59, 58));
+      const season = TestBed.inject(SeasonService);
+      expect([season.active(), season.lagoon()]).toEqual([true, false]);
+      vi.advanceTimersByTime(3_000);
+      expect([season.active(), season.lagoon()]).toEqual([false, true]);
+      expect(season.copy()).toBeNull();
+    });
+
+    it('should still notice the end of the campaign after the season', () => {
+      vi.setSystemTime(Date.UTC(2027, 0, 14, 22, 59, 58));
+      const season = TestBed.inject(SeasonService);
+      expect(season.day()).toBe('2027-01-14');
+      vi.advanceTimersByTime(3_000);
+      expect(season.day()).toBe('2027-01-15');
     });
   });
 
