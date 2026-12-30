@@ -55,6 +55,35 @@ describe('LetterField', () => {
     field.destroy();
   });
 
+  describe('over the hero of Home', () => {
+    const wiped = (clearTo: number, over: Partial<FieldMood> = {}) => {
+      const mood: FieldMood = { rgb: () => '1,2,3', station: () => null, drawMotes: vi.fn(), ...over };
+      const { ctx } = fakeContext(), clear = vi.fn(), canvas = document.createElement('canvas');
+      (ctx as unknown as Record<string, unknown>)['clearRect'] = clear;
+      (ctx as unknown as Record<string, unknown>)['createLinearGradient'] = () => ({ addColorStop: () => undefined });
+      vi.spyOn(canvas, 'getContext').mockReturnValue(ctx as never);
+      const field = new LetterField(canvas, null, { dark: () => true, mood: () => mood, presence: () => 0, scale: () => 1, still: true, clearTo: () => clearTo });
+      field.start(); field.destroy();
+      return { drawn: (mood.drawMotes as ReturnType<typeof vi.fn>).mock.calls.length, heights: clear.mock.calls.map(c => c[3]) };
+    };
+
+    it('should leave out the dots while the hero fills the window', () => { expect(wiped(window.innerHeight + 40).drawn).toBe(0); });
+    it('should let them begin where the hero ends', () => { const { drawn, heights } = wiped(300); expect(drawn).toBe(1); expect(heights).toContain(300); });
+    it('should draw them everywhere once the hero is gone', () => { const { drawn, heights } = wiped(-20); expect(drawn).toBe(1); expect(heights).toEqual([window.innerHeight]); });
+    it('should bring them back as the hero scrolls away under reduced motion, where nothing else redraws', () => {
+      const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => { run(0); return 1; }), drawMotes = vi.fn();
+      let hero = window.innerHeight + 40;
+      const { field } = build({ mood: () => ({ rgb: () => '1,2,3', station: () => null, drawMotes }), clearTo: () => hero });
+      field.start();
+      expect(drawMotes).not.toHaveBeenCalled();
+      hero = -20;
+      window.dispatchEvent(new Event('scroll'));
+      expect(drawMotes).toHaveBeenCalledTimes(1);
+      field.destroy(); frame.mockRestore();
+    });
+    it('should still let confetti fall over the hero', () => { const { drawn, heights } = wiped(300, { everywhere: true }); expect(drawn).toBe(1); expect(heights).not.toContain(300); });
+  });
+
   it('should stop animating once destroyed', () => {
     vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
     const cancel = vi.spyOn(window, 'cancelAnimationFrame');

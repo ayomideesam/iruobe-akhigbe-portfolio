@@ -4,6 +4,8 @@ export interface FieldMood {
   rgb(dark: boolean): string;
   /** Draws whatever takes the place of the stars. `dt` is seconds, and 0 for a still picture. */
   drawMotes(ctx: CanvasRenderingContext2D, view: FieldView, dt: number): void;
+  /** Belongs in front of the hero too, such as the confetti of a new year. Dust and stars do not. */
+  readonly everywhere?: boolean;
   /** Where letter `i` should stand, or null to let it wander. */
   station(i: number, view: FieldView): { x: number; y: number; size: number } | null;
 }
@@ -22,6 +24,8 @@ export interface FieldInputs {
   mood: () => FieldMood | null;
   /** Letter visibility, 0 to 1. */
   presence: () => number;
+  /** How far down the window, in pixels, the dots stay away: the hero is a picture with a life of its own. */
+  clearTo?: () => number;
   /** Large-display zoom of the page, see ui-scale.ts. */
   scale: () => number;
   /** Draw a still picture instead of animating. */
@@ -66,7 +70,12 @@ export class LetterField {
     const on = { signal: this.abort.signal, passive: true } as const;
     window.addEventListener('resize', () => { this.resize(); this.redraw(); }, on);
     this.resize();
-    if (this.inputs.still) { this.redraw(); return; }
+    if (this.inputs.still) {
+      // The dots begin under the hero, and that line moves with the page.
+      window.addEventListener('scroll', () => { cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(() => this.redraw()); }, on);
+      this.redraw();
+      return;
+    }
     window.addEventListener('pointermove', e => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; }, on);
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -129,8 +138,12 @@ export class LetterField {
     const view: FieldView = { w: W, h: H, t, dark, mouse: this.mouse };
     const rgb = mood ? mood.rgb(dark) : dark ? '129,140,248' : '79,70,229';
     ctx.clearRect(0, 0, W, H);
-    if (mood) mood.drawMotes(ctx, view, dt);
-    else this.drawStars(ctx, t, rgb, dark);
+    const clear = mood?.everywhere ? 0 : Math.max(0, this.inputs.clearTo?.() ?? 0);
+    if (clear < H) {
+      if (mood) mood.drawMotes(ctx, view, dt);
+      else this.drawStars(ctx, t, rgb, dark);
+      if (clear > 0) this.wipe(ctx, clear);
+    }
 
     this.letters.forEach((L, i) => this.move(L, mood?.station(i, view) ?? null, dt));
     const presence = this.inputs.presence();
@@ -139,6 +152,17 @@ export class LetterField {
     this.drawLines(ctx, rgb);
     for (const L of this.letters) this.drawLetter(ctx, L, t, rgb);
     ctx.globalAlpha = 1;
+  }
+
+  /** Takes the dots away down to this line, and lets them come up softly under it. */
+  private wipe(ctx: CanvasRenderingContext2D, to: number): void {
+    ctx.clearRect(0, 0, this.W, to);
+    const edge = ctx.createLinearGradient(0, to, 0, to + 140);
+    edge.addColorStop(0, 'rgba(0,0,0,1)'); edge.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, to, this.W, 140);
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   private drawStars(ctx: CanvasRenderingContext2D, t: number, rgb: string, dark: boolean): void {

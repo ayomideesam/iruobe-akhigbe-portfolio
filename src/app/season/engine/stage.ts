@@ -1,6 +1,8 @@
 import { Art, HORIZON, SMALL_BELOW, artFor, artUrl, fitPainting, garlandHeight, horizonAt } from './art';
 import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, gone, kindAt, pause, strikes } from './birds';
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
+import { Firefly, YELLOW_GREEN, firefly, fireflyAt, outAt, shown } from './fireflies';
+import { Hatch, TARPON, flyAt, lull, openHatch } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture } from './gl';
@@ -84,13 +86,13 @@ interface Ring { x: number; y: number; at: number; size: number }
 interface Burst { x: number; y: number; at: number; size: number; c: RGB; shield: boolean; rise: number }
 interface Cell { ch: string; x: number; y: number; h: number; id: number }
 
-const MAX_BEADS = 360;
+const MAX_BEADS = 360, MAX_INSECTS = 180;
 /** Fish smaller than this many pixels a metre are far out: a flick and a dot of spray. */
 const FAR_FISH = 40;
 /** Size of each lighter copy. */
 const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
   late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, raft: .72, 'raft-day': .72, float: .7,
-  buoy: .55, flag: .5, canoe: .5, mullet: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
+  buoy: .55, flag: .5, canoe: .5, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
 };
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
 const DEEP_RING = .5;
@@ -108,7 +110,7 @@ export class Stage {
   onRing: (bell: number, velocity: number) => void = () => undefined;
 
   private readonly gl: GL;
-  private readonly p: Record<'lagoon' | 'sprite' | 'steam' | 'bead' | 'ring' | 'fire' | 'bright' | 'blur' | 'comp', Program>;
+  private readonly p: Record<'lagoon' | 'sprite' | 'steam' | 'bead' | 'insect' | 'ring' | 'fire' | 'bright' | 'blur' | 'comp', Program>;
   private readonly art = new Map<Art, Picture>();
   private readonly loading = new Map<Art, Promise<void>>();
   private readonly abort = new AbortController();
@@ -118,6 +120,8 @@ export class Stage {
   private readonly beadVao: WebGLVertexArrayObject;
   private readonly beadBuffer: WebGLBuffer;
   private readonly beadData = new Float32Array(MAX_BEADS * 8);
+  private readonly insects: { vao: WebGLVertexArrayObject; buffer: WebGLBuffer };
+  private readonly insectData = new Float32Array(MAX_INSECTS * 8);
   private readonly shell: { vao: WebGLVertexArrayObject; n: number };
   private readonly shield: { vao: WebGLVertexArrayObject; n: number };
   private targets: { main: Target; mirror: Target; b1: Target[]; b2: Target[] } | null = null;
@@ -153,6 +157,12 @@ export class Stage {
   /** Fish far out. They come and go whatever the near ones do. */
   private shoals: Leap[] = [];
   private nextShoal = -1;
+  /** After dark: flies over the water, and the fish that come up for them. */
+  private hatch: Hatch | null = null;
+  private nextHatch = -1;
+  private fireflies: Firefly[] = [];
+  /** The view the fireflies were given their places in, and what they keep off in it. */
+  private glade = ''; private words: Area[] = []; private lookedAt = -9;
   private flock: Flyer[] = [];
   private nextFlight = -1; private lastKind: Kind | null = null;
   /** When the hour last moved by itself, and how long it has been in a hurry: a whole day is running past. */
@@ -169,7 +179,7 @@ export class Stage {
     const make = (v: string, f: string) => new Program(gl, v, f);
     this.p = {
       lagoon: make(S.SCREEN_VS, S.LAGOON_FS), sprite: make(S.SPRITE_VS, S.SPRITE_FS), steam: make(S.SPRITE_VS, S.STEAM_FS),
-      bead: make(S.BEAD_VS, S.BEAD_FS), ring: make(S.SPRITE_VS, S.RING_FS), fire: make(S.FIRE_VS, S.GLOW_FS),
+      bead: make(S.BEAD_VS, S.BEAD_FS), insect: make(S.INSECT_VS, S.INSECT_FS), ring: make(S.SPRITE_VS, S.RING_FS), fire: make(S.FIRE_VS, S.GLOW_FS),
       bright: make(S.SCREEN_VS, S.BRIGHT_FS), blur: make(S.SCREEN_VS, S.BLUR_FS), comp: make(S.SCREEN_VS, S.COMPOSITE_FS)
     };
     this.compiled = this.compile();
@@ -177,6 +187,7 @@ export class Stage {
     const beads = this.buffer(this.beadData, [4, 4], gl.DYNAMIC_DRAW);
     this.beadVao = beads.vao;
     this.beadBuffer = beads.buffer;
+    this.insects = this.buffer(this.insectData, [4, 4], gl.DYNAMIC_DRAW);
     this.shell = this.points(shellPoints());
     this.shield = this.points(shieldPoints());
     this.bells = [...LETTERS].map(ch => ({ cell: BELL_CELLS.indexOf(ch), x: 0, len: 0, size: 0, a: 0, v: 0, twist: 0, tv: 0, flash: 0, rang: -9 }));
@@ -240,6 +251,7 @@ export class Stage {
     if (this.L?.slot) await this.fetchArt('canoe');
     if (this.setOut < 0) this.setOut = this.time + DELAY;
     if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) { this.nextRun = this.time + 4; this.nextShoal = this.time + 1.5; } }
+    if (this.L?.slot && !this.still) { await this.fetchArt('tarpon'); if (this.nextHatch < 0) this.nextHatch = this.time + 1; }
     if (this.L?.slot && !this.still) { await this.fetchArt('birds'); if (this.nextFlight < 0) this.nextFlight = this.time + FIRST_FLIGHT; }
   }
 
@@ -472,7 +484,7 @@ export class Stage {
       raft.hopV += (-260 * raft.hop - 9 * raft.hopV) * dt; raft.hop += raft.hopV * dt;
       for (const k of this.knock) { k.v += (-22 * k.a - 1.5 * k.v) * dt; k.a += k.v * dt; }
       if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
-      if (L.slot) { this.swim(L, dt); this.fly(L, dt); }
+      if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); }
       for (const b of this.beads) { b.vy += (b.g ?? 900) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.floor && b.vy > 0 && (!b.g || Math.random() < .12)) this.ripple(b.x, b.floor, .25 + b.r * .03); }
       this.beads = this.beads.filter(b => b.y <= b.floor || b.vy <= 0);
     } else if (this.mood.danfo !== 'none') raft.x = this.berth(L);
@@ -537,8 +549,8 @@ export class Stage {
 
   private swim(L: StageLayout, dt: number): void {
     if (this.nextRun > 0 && this.time > this.nextRun) {
-      this.nextRun = this.time + wait(this.hour.lamps, Math.random);
-      if (!this.leaps.length) {
+      this.nextRun = this.time + wait(Math.random);
+      if (!this.leaps.length && this.hour.lamps < .5) {
         this.leaps = openRun(this.time, this.water(L), Math.random) ?? [];
         if (!this.leaps.length) this.nextRun = this.time + 2; // the bus may have moved on by then
       }
@@ -547,7 +559,14 @@ export class Stage {
       this.nextShoal = this.time + shoalWait(this.hour.lamps, Math.random);
       if (this.shoals.length < 8) this.shoals.push(...shoal(this.time, this.water(L), Math.random));
     }
-    for (const leap of [...this.leaps, ...this.shoals]) {
+    this.leaping([...this.leaps, ...this.shoals], dt);
+    this.leaps = this.leaps.filter(l => this.time < l.at + 2);
+    this.shoals = this.shoals.filter(l => this.time < l.at + 2);
+  }
+
+  /** Spray and rings where fish leave the water and come back to it. */
+  private leaping(leaps: readonly Leap[], dt: number): void {
+    for (const leap of leaps) {
       const [out, back] = surface(leap), t = this.time - leap.at, now = mulletAt(t, leap), then = t - dt;
       if (!now) continue;
       const far = leap.metre < FAR_FISH;
@@ -555,8 +574,76 @@ export class Stage {
       if (then < back && t >= back) this.spray(now.x, leap, far ? 7 : 30, 2.3);
       if (!far && t > out && t < back * .6 && Math.random() < dt * 34) this.drop(now.x - leap.way * leap.metre * .2, now.y, leap, leap.way * leap.along * .5, 0); // water running off its tail
     }
-    this.leaps = this.leaps.filter(l => this.time < l.at + 2);
-    this.shoals = this.shoals.filter(l => this.time < l.at + 2);
+  }
+
+  // ─── After dark ───
+
+  /** Lake flies dance over the water, and tarpon take them as they come down to it. One dance at a time. */
+  private feed(L: StageLayout, dt: number): void {
+    const dark = this.hour.lamps > .6;
+    if (!this.hatch) {
+      if (!dark || this.nextHatch < 0 || this.time < this.nextHatch) return;
+      this.hatch = openHatch(this.time, this.water(L), CLOSEST, Math.random);
+      if (!this.hatch) this.nextHatch = this.time + 2; // the bus or the canoe may have moved on by then
+      return;
+    }
+    this.leaping(this.hatch.strikes.map(s => s.leap), dt);
+    if (!dark) { // the light is coming: whoever has not leapt yet stays down, and the flies go
+      this.hatch.strikes = this.hatch.strikes.filter(s => this.time > s.leap.at);
+      this.hatch.end = Math.min(this.hatch.end, this.time + 1.4);
+    }
+    if (this.time > this.hatch.end && this.hatch.strikes.every(s => this.time > s.leap.at + 2)) { this.hatch = null; this.nextHatch = this.time + lull(Math.random); }
+  }
+
+  /** Fireflies get their places when the view changes: low over the water and the near bank, clear of the words, and a few in the palms. */
+  private settle(L: StageLayout): void {
+    if (this.time - this.lookedAt > 2) { this.words = (L.covers?.() ?? []).filter(b => b.h < 1e4); this.lookedAt = this.time; }
+    const glade = `${Math.round(L.w)} ${Math.round(this.horizon)} ${Math.round(L.h)}`;
+    if (glade === this.glade) return;
+    this.glade = glade;
+    const depth = this.raftBase - this.horizon, count = L.w < SMALL_BELOW ? 46 : Math.min(110, Math.round(40 + L.w / 28)), last = L.h - Math.min(150, L.h * .14);
+    this.fireflies = [];
+    for (let i = 0, tries = 0; i < count && tries < count * 30; tries++) {
+      const line = Math.min(last, this.horizon + depth * (.45 + 3.2 * Math.random() ** 1.25)), f = firefly(L.w * Math.random(), line, Math.min(130, this.metre(line)), (i + .5) / count, false, Math.random);
+      if (this.clear(f.x, f.line - f.high * f.metre) < 1) continue;
+      this.fireflies.push(f); i++;
+    }
+    for (let i = 0; i < 5; i++) this.fireflies.push(firefly(.012 + .082 * Math.random(), .5 + .1 * Math.random(), 0, (i + .5) / 5, true, Math.random)); // these keep to the painting
+  }
+
+  /** 0 behind words and buttons, 1 well clear of them. */
+  private clear(x: number, y: number): number {
+    return Math.min(1, ...this.words.map(b => Math.max(b.x - x, x - b.x - b.w, b.y - y, y - b.y - b.h) / 26).map(k => Math.max(0, k)));
+  }
+
+  private drawInsects(L: StageLayout, mirror: boolean, px: number, front: boolean): void {
+    const out = this.still || this.hour.lamps > 0 ? outAt(this.clockHour) * this.hour.lamps : 0, { hatch, insectData: data, gl } = this, dim = mix(.55, 1, this.hour.lamps);
+    let n = 0;
+    const add = (x: number, y: number, line: number, size: number, turn: number, colour: RGB, power: number) => {
+      if (n < MAX_INSECTS) data.set([x, mirror ? 2 * line - y : y, size, turn, colour[0], colour[1], colour[2], power], n++ * 8);
+    };
+    if (out > 0) {
+      if (!front && !mirror) this.settle(L);
+      const show = this.painting(), frame = show && this.frameOf(L, show.a), now = this.still ? 2 : this.time;
+      for (const f of this.fireflies) {
+        if (f.sits ? front || mirror || !frame || !show : f.line >= this.raftBase !== front) continue;
+        const at = fireflyAt(f, now), x = f.sits ? frame![0] + f.x * show!.a.w * frame![2] : at.x - this.ptr.cam * 22 * (f.line - this.horizon) / Math.max(1, this.raftBase - this.horizon);
+        const y = f.sits ? frame![1] + f.line * show!.a.h * frame![2] : at.y, power = at.light * shown(f, out) * this.clear(x, y);
+        if (power > .01) add(x, y, f.sits ? this.horizon : f.line, Math.max(24, .52 * f.metre), -1, YELLOW_GREEN, power);
+      }
+    }
+    if (hatch && hatch.line >= this.raftBase === front) for (let i = 0; i < hatch.flies.length; i++) {
+      const fly = flyAt(hatch, i, this.time);
+      // Lit by the lamps of the city and of the tree. The beat of the wings is far too quick to see, so they are a shimmer.
+      if (fly && fly.seen > .01) add(fly.x, fly.y, hatch.line, Math.max(8, .075 * hatch.metre), .5 + .5 * Math.sin(this.time * 31 + i * 2.1), [.98 * dim, .9 * dim, .74 * dim], fly.seen);
+    }
+    if (!n) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.insects.buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * 8);
+    this.p.insect.use().v2('uRes', L.w, L.h).f('uMirror', 0).f('uLine', 0).f('uPx', px);
+    gl.bindVertexArray(this.insects.vao);
+    gl.drawArrays(gl.POINTS, 0, n);
+    gl.bindVertexArray(this.empty);
   }
 
   /** The open water, and what a fish or a bird must not cross. */
@@ -641,14 +728,22 @@ export class Stage {
   }
 
   private drawFish(L: StageLayout, mirror: boolean, night: number, front: boolean): void {
-    const pic = this.art.get('mullet'), { tint } = this.hour, { w, h, columns, body, metres } = MULLET;
+    const tarpon = this.art.get('tarpon'), leaps = front ? this.leaps : [...this.shoals, ...this.leaps];
+    // The night belongs to the tarpon, the fish a touch startles included.
+    if (tarpon && this.hour.lamps > .5) this.drawLeaps(L, mirror, night, front, tarpon, TARPON, leaps);
+    else this.drawLeaps(L, mirror, night, front, this.art.get('mullet'), MULLET, leaps);
+    if (this.hatch) this.drawLeaps(L, mirror, night, front, tarpon, TARPON, this.hatch.strikes.map(s => s.leap));
+  }
+
+  private drawLeaps(L: StageLayout, mirror: boolean, night: number, front: boolean, pic: Picture | undefined, { body, metres, shine }: { body: number; metres: number; shine: RGB }, leaps: readonly Leap[]): void {
+    const { tint } = this.hour, { w, h, columns } = MULLET;
     if (!pic) return;
-    for (const leap of front ? this.leaps : [...this.shoals, ...this.leaps]) {
+    for (const leap of leaps) {
       const f = mulletAt(this.time - leap.at, leap);
       if (!f || leap.line >= this.raftBase !== front) continue;
       const unit = metres * leap.metre / body, u = f.pose % columns * w, v = Math.floor(f.pose / columns) * h, cos = Math.cos(f.angle), sin = Math.sin(f.angle);
       const p = this.sprite(L, mirror ? 1 : 0, leap.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).f('uCut', leap.line)
-        .v3('uGrade', tint.map(c => c * mix(1.12, .62, night)) as [number, number, number]).v4('uA', [cos, sin, -sin, cos]).v2('uT', f.x, f.y);
+        .v3('uGrade', tint.map((c, i) => c * mix(1.12, shine[i], night)) as [number, number, number]).v4('uA', [cos, sin, -sin, cos]).v2('uT', f.x, f.y);
       const [a, b] = leap.way > 0 ? [u, u + w] : [u + w, u];
       this.quad(p, [-w / 2 * unit, -h / 2 * unit, w / 2 * unit, h / 2 * unit], [a / pic.w, v / pic.h, b / pic.w, (v + h) / pic.h]);
       p.f('uCut', 0);
@@ -856,11 +951,13 @@ export class Stage {
     const buoys = this.buoys();
     this.drawBuoys(L, mirror, night, buoys, b => b.line < this.raftBase);
     this.drawFish(L, mirror, night, false);
+    this.drawInsects(L, mirror, px, false);
     this.centrepiece(L, mirror, night);
     if (!mirror) this.drawRings(L, night);
     this.drawRaft(L, mirror);
     this.drawBuoys(L, mirror, night, buoys, b => b.line >= this.raftBase);
     this.drawFish(L, mirror, night, true);
+    this.drawInsects(L, mirror, px, true);
     this.drawBeads(L, mirror, px);
   }
 

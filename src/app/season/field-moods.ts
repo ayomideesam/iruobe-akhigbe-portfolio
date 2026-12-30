@@ -64,6 +64,7 @@ class Harmattan implements FestiveMood {
 
 /** 1 to 3 January: confetti, and every so often the letters gather to sign the name. */
 class Confetti implements FestiveMood {
+  readonly everywhere = true;
   private papers: Paper[] = [];
   private throwNext = 0;
   private startedAt = -1;

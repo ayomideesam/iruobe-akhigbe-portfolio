@@ -223,7 +223,7 @@ export class AppComponent implements AfterViewInit {
 
     this.destroyRef.onDestroy(() => this.field?.destroy());
     // Only matters for the still picture shown under reduced motion.
-    effect(() => { this.themeService.isDarkTheme(); this.season.fieldMood(); this.letterPresence(); this.field?.redraw(); });
+    effect(() => { this.themeService.isDarkTheme(); this.season.fieldMood(); this.letterPresence(); this.dotsFrom(); this.field?.redraw(); });
   }
 
   ngAfterViewInit(): void {
@@ -231,10 +231,17 @@ export class AppComponent implements AfterViewInit {
       dark: () => this.themeService.isDarkTheme(),
       mood: () => this.season.fieldMood(),
       presence: () => this.letterPresence(),
+      clearTo: () => this.dotsFrom(),
       scale: uiScale,
       still: window.matchMedia('(prefers-reduced-motion: reduce)').matches
     });
     this.ngZone.runOutsideAngular(() => this.field?.start());
+  }
+
+  /** The dots begin where the hero ends. Until Home has drawn its hero, that is the whole window. */
+  private dotsFrom(): number {
+    if (!this.isHome()) return 0;
+    return this.season.hero()?.section.getBoundingClientRect().bottom ?? window.innerHeight;
   }
 
   /** In the festive hero the bells already spell the name, so the letters take over as it scrolls away. */

@@ -72,10 +72,7 @@ describe('a touch and the hours', () => {
     expect(leapAt(0, 370, 700, 60, 390, dice(3)).way).toBe(-1);
   });
 
-  it('should leap often by day and rarely at night', () => {
-    expect(wait(0, () => 1)).toBeLessThan(20);
-    expect(wait(1, () => 0)).toBeGreaterThan(40);
-  });
+  it('should leap often', () => { expect(wait(() => 1)).toBeLessThan(20); });
 });
 
 describe('shoal()', () => {
@@ -95,7 +92,6 @@ describe('shoal()', () => {
     }
   });
 
-  it('should come more often than the near fish', () => {
-    expect(shoalWait(0, () => 1)).toBeLessThan(wait(0, () => 0));
-  });
+  it('should come more often than the near fish', () => { expect(shoalWait(0, () => 1)).toBeLessThan(wait(() => 0)); });
+  it('should be busier at night', () => { for (const r of [0, .5, 1]) expect(shoalWait(1, () => r)).toBeLessThan(shoalWait(0, () => r)); });
 });

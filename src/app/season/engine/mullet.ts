@@ -2,7 +2,7 @@
 export const MULLET = {
   poses: 8, columns: 4, w: 192, h: 120,
   /** The fish itself, nose to tail, and how long it is in metres. */
-  body: 182, metres: .58
+  body: 182, metres: .58, shine: [.62, .62, .62]
 } as const;
 
 const GRAVITY = 9.8;
@@ -93,8 +93,8 @@ export function leapAt(at: number, x: number, line: number, metre: number, w: nu
   return { at, x: x - way * along * metre * .16, line, metre, way, up, along };
 }
 
-/** Seconds until the next run. Mullet leap by day; after dark one is a surprise. */
-export const wait = (night: number, random: () => number): number => (10 + random() * 9) * (1 + 3.6 * clamp(night));
+/** Seconds until the next run. Mullet are the fish of the day: after dark the water belongs to the tarpon, see hatch.ts. */
+export const wait = (random: () => number): number => 10 + random() * 9;
 
 /** Far out, whole shoals leap: small, quick and close together. One leap each, and no two at the same moment. */
 export function shoal(at: number, water: Lagoon, random: () => number): Leap[] {
@@ -109,4 +109,5 @@ export function shoal(at: number, water: Lagoon, random: () => number): Leap[] {
   }
   return [];
 }
-export const shoalWait = (night: number, random: () => number): number => (3.5 + random() * 5) * (1 + 3 * clamp(night));
+/** They are busier at night, when they feed. */
+export const shoalWait = (night: number, random: () => number): number => (3.5 + random() * 5) * (1 - .35 * clamp(night));
