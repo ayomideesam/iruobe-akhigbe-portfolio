@@ -1,6 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, inject, input } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
-import { DUST_LINES, Point, handwriting, wipeCells, wiped } from './dust';
+import { DUST_LINES, Point, SPOTLESS, handwriting, wipeCells, wiped } from './dust';
 import { prefersStill, trimsFor } from './trims';
 
 /** One tile of dust, shared by every screen it settles on. */
@@ -22,7 +22,7 @@ function dust(): HTMLCanvasElement {
 
 /**
  * Harmattan season: dust settles on both screens of each project, and somebody has written in it.
- * Moving over it wipes it off. The picture underneath still opens with one click, a keyboard focus cleans
+ * Moving over it wipes it off, all of it, by hand. The picture underneath still opens with one click, a keyboard focus cleans
  * it at once, and without motion there is no dust at all.
  */
 @Component({
@@ -32,8 +32,8 @@ function dust(): HTMLCanvasElement {
   host: { 'aria-hidden': 'true' },
   template: ``,
   styles: `
-    :host { position: absolute; inset: 30px 0 0; z-index: 1; pointer-events: none; transition: opacity .7s, transform .9s cubic-bezier(.5, 0, .9, .5); }
-    :host(.clean) { opacity: 0; transform: translateY(14%); }
+    :host { position: absolute; inset: 30px 0 0; z-index: 1; pointer-events: none; transition: opacity .5s; }
+    :host(.clean) { opacity: 0; }
     :host ::ng-deep canvas { display: block; width: 100%; height: 100%; }
     @media print { :host { display: none; } }
   `
@@ -66,7 +66,7 @@ export class SeasonDustComponent implements AfterViewInit {
       }, on);
       shot.addEventListener('pointerleave', () => this.last = null, on);
       shot.addEventListener('pointerdown', e => { pressed = [e.clientX, e.clientY]; dragged = false; this.last = null; }, on);
-      addEventListener('pointerup', () => pressed = null, on);
+      window.addEventListener('pointerup', () => pressed = null, on);
       // Rubbing with the button held is cleaning, not a click on the picture.
       shot.addEventListener('click', e => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, { ...on, capture: true });
       shot.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) this.clean(); }, on);
@@ -129,19 +129,19 @@ export class SeasonDustComponent implements AfterViewInit {
   private move(e: PointerEvent): void {
     if (this.done || !this.ctx) return;
     const box = this.host.getBoundingClientRect(), to: Point = [(e.clientX - box.left) / box.width * this.w, (e.clientY - box.top) / box.height * this.h];
-    const from = this.last ?? to, wide = Math.max(46, this.w * .15);
+    const from = this.last ?? to, wide = Math.max(54, this.w * .18);
     this.last = to;
     // A soft edge: wide and light first, then narrow and full.
     this.rub(from, to, wide * 1.35, .3); this.rub(from, to, wide, .55); this.rub(from, to, wide * .7, 1);
     let share = 0;
     const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (wide * .4)) || 1;
     for (let i = 1; i <= steps; i++) {
-      share = wiped(this.cells, (from[0] + (to[0] - from[0]) * i / steps) / this.w, (from[1] + (to[1] - from[1]) * i / steps) / this.h, wide * .5 / this.w, wide * .5 / this.h);
+      share = wiped(this.cells, (from[0] + (to[0] - from[0]) * i / steps) / this.w, (from[1] + (to[1] - from[1]) * i / steps) / this.h, wide * .42 / this.w, wide * .42 / this.h);
     }
-    if (share > .5) this.clean({ x: e.clientX, y: e.clientY });
+    if (share >= SPOTLESS) this.clean({ x: e.clientX, y: e.clientY });
   }
 
-  /** What is left slides off, and the hand that did the work gets its sparks. */
+  /** The last crumbs go, and the hand that did the work gets its sparks. */
   private clean(at?: { x: number; y: number }): void {
     if (this.done) return;
     this.done = true;

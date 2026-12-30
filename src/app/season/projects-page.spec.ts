@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProjectDataService } from '../core/services/project-data.service';
+import { SeasonService } from '../core/services/season.service';
 import { DUST_LINES, handwriting, missingLetters, wipeCells, wiped } from './dust';
 import { SeasonBuntingComponent } from './season-bunting.component';
+import { SeasonDustComponent } from './season-dust.component';
 import { SeasonFrameComponent } from './season-frame.component';
 import { route } from './season-parcel.component';
 import { SeasonWrapComponent } from './season-wrap.component';
@@ -32,6 +34,31 @@ describe('festive Projects page', () => {
     expect(once).toBeGreaterThan(0);
     expect(wiped(cells, .5, .5, .1, .15)).toBe(once);
     expect(wiped(cells, .5, .5, 2, 2)).toBe(1);
+  });
+
+  it('should leave the wiping to the visitor, and only celebrate when the whole screen is clean', () => {
+    vi.stubGlobal('IntersectionObserver', class { constructor(private readonly tell: (e: unknown[]) => void) {} observe() { this.tell([{ isIntersecting: true }]); } disconnect() { /* nothing to stop */ } });
+    vi.stubGlobal('AbortController', class { signal = undefined; abort() { /* zone.js and jsdom disagree about signals */ } });
+    const pen = new Proxy({}, { get: (_, key) => key === 'createRadialGradient' ? () => ({ addColorStop: () => undefined }) : key === 'createImageData' ? () => ({ data: [] }) : () => undefined, set: () => true });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(360);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 600, height: 360 } as DOMRect);
+    const shot = document.createElement('div');
+    shot.className = 'fp-shot under-test';
+    document.body.append(shot);
+    const fixture = TestBed.createComponent(SeasonDustComponent), host = fixture.nativeElement as HTMLElement, season = TestBed.inject(SeasonService);
+    shot.append(host);
+    fixture.detectChanges();
+    const rub = (y: number) => { for (let x = 0; x <= 600; x += 20) shot.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y })); shot.dispatchEvent(new MouseEvent('pointerleave')); };
+    for (const y of [40, 110, 180, 250]) rub(y);
+    expect(host.classList).not.toContain('clean');
+    expect(season.bursts()).toBeNull();
+    for (const y of [300, 345]) rub(y);
+    expect(host.classList).toContain('clean');
+    expect(season.bursts()).not.toBeNull();
+    fixture.destroy();
+    vi.unstubAllGlobals();
   });
 
   it('should take the parcel through every step in order and leave it on the last', () => {

@@ -60,6 +60,8 @@ function smooth(points: readonly Point[]): Point[] {
 export const missingLetters = (words: string): string[] => [...words].filter(c => c.trim() && !GLYPHS[c]);
 
 const COLS = 16, ROWS = 10;
+/** The share that counts as clean. The visitor does all the wiping; only crumbs too small to chase are forgiven. */
+export const SPOTLESS = .97;
 export const wipeCells = (): Uint8Array => new Uint8Array(COLS * ROWS);
 
 /** Marks what a wipe at (x, y), both from 0 to 1, has cleaned. Returns the clean share of the whole. */
