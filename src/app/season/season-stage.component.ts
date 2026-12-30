@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, effect, inject, signal, untracked, viewChild
+  AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, signal, untracked, viewChild
 } from '@angular/core';
 import { NEW_YEAR, SeasonService } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
@@ -8,7 +8,8 @@ import { AULD_LANG_SYNE, Chimes, JINGLE_BELLS, Note } from './engine/chimes';
 import { FestiveMood, fieldMoodFor } from './field-moods';
 import { everyMinute, hourOf } from './home-night';
 import { LAST_CAMPAIGN_DAY } from './engine/buoys';
-import { Stage, StageLayout, StageMood } from './engine/stage';
+import { Box, Stage, StageLayout, StageMood } from './engine/stage';
+import { Anchor, ElectionCardComponent } from './election-card.component';
 
 const MOODS: Record<string, Omit<StageMood, 'dark' | 'campaign'>> = {
   '2026-12-29': { piece: 'tree', office: false, danfo: 'crossing', fireworksEvery: 0 },
@@ -36,11 +37,17 @@ export function countdown(now: number): string {
 @Component({
   selector: 'app-season-stage',
   standalone: true,
+  imports: [ElectionCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.bells-only]': '!season.hero()' },
   template: `
     <canvas #canvas aria-hidden="true"></canvas>
     <span #bubble class="bubble" aria-hidden="true" [class.show]="calling()">2027! 2027! Enter with your change!</span>
+    @if (votes()) {
+      <!-- The buoys and flags are paint. This is where a keyboard finds them. -->
+      <button #vote type="button" class="vote" aria-label="Nigeria votes on Saturday 16 January 2027. More" (focus)="standOnVote()" (click)="openVote()"></button>
+      <app-election-card [day]="season.day()" (voted)="cheer()" />
+    }
   `,
   styles: `
     :host { position: absolute; inset: 0 0 auto; z-index: 0; display: block; pointer-events: none; }
@@ -54,6 +61,8 @@ export function countdown(now: number): string {
       opacity: 0; transition: opacity .4s; will-change: transform;
     }
     .bubble.show { opacity: 1; }
+    .vote { position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; }
+    .vote:focus-visible { outline: 3px solid #ffd23f; outline-offset: 4px; }
   `
 })
 export class SeasonStageComponent implements AfterViewInit {
@@ -66,6 +75,10 @@ export class SeasonStageComponent implements AfterViewInit {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly bubble = viewChild.required<ElementRef<HTMLElement>>('bubble');
   protected readonly calling = signal(false);
+  /** Something in the scene speaks of the election. */
+  protected readonly votes = computed(() => !!this.season.hero() && this.season.sceneReady() && this.season.day() <= LAST_CAMPAIGN_DAY);
+  private readonly voteCard = viewChild(ElectionCardComponent);
+  private readonly vote = viewChild<ElementRef<HTMLElement>>('vote');
 
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly chimes = new Chimes();
@@ -219,22 +232,31 @@ export class SeasonStageComponent implements AfterViewInit {
     const free = (e: Event) => !(e.target instanceof Element && e.target.closest(CONTROLS));
 
     addEventListener('pointermove', e => {
+      const card = this.voteCard();
+      if (card?.contains(e.target)) return;
       const { x, y } = at(e), stage = this.stage as Stage;
       stage.pointer(x, y, y < this.box.h);
-      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || stage.buoyAt(x, y) >= 0 || stage.overPiece(x, y)));
+      const news = free(e) && !!this.season.hero() && !!stage.campaignAt(x, y);
+      if (e.pointerType === 'mouse') card?.over(news ? () => this.inWindow(stage.campaignAt(x, y)) : null);
+      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.overPiece(x, y)));
       this.setCursor(hot ? 'pointer' : '');
     }, on);
-    document.addEventListener('pointerleave', () => this.stage?.pointer(-1e4, -1e4, false), on);
+    document.addEventListener('pointerleave', () => { this.stage?.pointer(-1e4, -1e4, false); this.voteCard()?.over(null); }, on);
     // Browsers only allow sound after a press, so any press on the page prepares it.
-    addEventListener('pointerdown', () => this.chimes.unlock(), on);
+    let touch = false;
+    addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; this.chimes.unlock(); }, on);
     addEventListener('keydown', () => this.chimes.unlock(), on);
     addEventListener('click', e => {
-      if (!free(e)) return;
+      if (!free(e) || this.voteCard()?.contains(e.target)) return;
       const { x, y } = at(e), stage = this.stage as Stage, bell = stage.bellAt(x, y);
       if (bell >= 0) stage.ringBell(bell);
       else if (!this.season.hero()) return;
       else if (stage.overDanfo(x, y)) { stage.honk(); this.chimes.horn(); }
-      else if (stage.buoyAt(x, y) >= 0) stage.knockBuoy(stage.buoyAt(x, y));
+      else if (stage.campaignAt(x, y, touch ? 12 : 4)) {
+        const buoy = stage.buoyAt(x, y);
+        if (buoy >= 0) stage.knockBuoy(buoy);
+        if (touch) this.voteCard()?.show(null, true);
+      }
       else if (stage.overPiece(x, y)) this.play();
       this.draw();
     }, on);
@@ -253,6 +275,30 @@ export class SeasonStageComponent implements AfterViewInit {
 
   private setCursor(value: string): void {
     if (value !== this.cursor) document.documentElement.style.cursor = this.cursor = value;
+  }
+
+  // ─── The election ───
+
+  private inWindow(box: Box | null): Anchor | null {
+    if (!box) return null;
+    const r = this.canvas().nativeElement.getBoundingClientRect(), k = r.width / this.box.w;
+    return { left: r.left + box.x * k, top: r.top + box.y * k, width: box.w * k, height: box.h * k };
+  }
+
+  /** The button has no picture of its own: it stands round a buoy or a flag. */
+  protected standOnVote(): void {
+    const box = this.stage?.campaignBox(), el = this.vote()?.nativeElement;
+    if (!box || !el) return;
+    Object.assign(el.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
+    el.scrollIntoView({ block: 'nearest' });
+  }
+
+  protected openVote(): void { this.voteCard()?.show(this.inWindow(this.stage?.campaignBox() ?? null)); }
+
+  protected cheer(): void {
+    const { stage } = this;
+    if (stage) this.zone.runOutsideAngular(() => [0, 4, 7, 12].forEach((bell, i) => setTimeout(() => stage.ringBell(bell, .5), 120 + i * 90)));
+    this.draw();
   }
 
   // ─── Play ───

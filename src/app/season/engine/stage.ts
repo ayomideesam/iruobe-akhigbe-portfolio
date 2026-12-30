@@ -39,6 +39,10 @@ export interface StageMood {
 
 export const LETTERS = 'AKHIGBEIRUOBE';
 const FIRST_NAME = 7;
+/** A place in the scene. */
+export interface Box { x: number; y: number; w: number; h: number }
+const buoyBox = (b: Buoy): Box => ({ x: b.x - b.h * BUOY_SHAPE / 2, y: b.line - b.h * .9, w: b.h * BUOY_SHAPE, h: b.h * .9 });
+
 /** Flagpoles on the bridge deck, in a painting 1920 wide: foot x, foot y, how fast the wind runs along the cloth, how much shorter its folds are. */
 const FLAGS = [[1528, 588, 3.3, 0], [1602, 577, 4.7, 4], [1786, 549, 3.9, -3], [1840, 542, 5.4, 2]] as const, FLAG_HEIGHT = 78;
 
@@ -238,6 +242,27 @@ export class Stage {
   /** Which buoy is under this point, or -1. */
   buoyAt(x: number, y: number): number {
     return this.buoys().findIndex(b => Math.abs(x - b.x) < b.h * BUOY_SHAPE / 2 && y > b.line - b.h * .9 && y < b.line + 6);
+  }
+
+  /** The campaign buoy or flag under this point, as a box in the scene. Flags are small, so a finger gets some room. */
+  campaignAt(x: number, y: number, room = 4): Box | null {
+    const b = this.buoys()[this.buoyAt(x, y)];
+    if (b) return buoyBox(b);
+    return this.covered(x, y) ? null : this.flags().find(f => x > f.x - room && x < f.x + f.w + room && y > f.y - room && y < f.y + f.h + room) ?? null;
+  }
+
+  /** The first campaign thing a keyboard can stand on. */
+  campaignBox(): Box | null {
+    const [b] = this.buoys();
+    return b ? buoyBox(b) : this.flags().find(f => f.x > 0 && f.x + f.w < (this.L?.w ?? 0) && !this.covered(f.x + f.w / 2, f.y + f.h / 2)) ?? null;
+  }
+
+  /** Behind the bus or the piece on the raft. A tree is narrow at the top, so the flags beside it can still be reached. */
+  private covered(x: number, y: number): boolean {
+    const s = this.L?.slot;
+    if (!s || this.overDanfo(x, y)) return !!s;
+    const taper = this.mood.piece === 'tree' ? Math.max(.12, (y - s.y) / s.h) * .8 : .85;
+    return this.overPiece(x, y) && Math.abs(x - s.x - s.w / 2) < Math.min(s.w, s.h * .8) / 2 * taper;
   }
 
   /** A push: the buoy rolls over, rights itself and sends out rings. */
@@ -693,6 +718,13 @@ export class Stage {
   }
 
   /** Party flags on the deck of the bridge, each in a wind of its own. Places are pixels of the painting. */
+  private flags(): Box[] {
+    const { L } = this, pic = this.art.get('flag'), show = this.painting();
+    if (!L?.slot || !pic || !show || !this.mood.campaign) return [];
+    const [x0, y0, k] = this.frameOf(L, show.a), unit = show.a.w / 1920 * k, h = FLAG_HEIGHT * unit, w = h * pic.w / pic.h;
+    return FLAGS.map(([x, y]) => ({ x: x0 + x * unit, y: y0 + y * unit - h, w, h }));
+  }
+
   private drawFlags(L: StageLayout, mirror: boolean, night: number): void {
     const pic = this.art.get('flag'), show = this.painting(), { tint } = this.hour;
     if (!pic || !show || !this.mood.campaign) return;

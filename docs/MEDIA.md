@@ -80,7 +80,7 @@ the sun, the moon and the clouds pass behind the city. `tree-day` and `raft-day`
 off, on the same canvas; `float.webp` is the raft under the centrepiece. The water is not a picture: `LAGOON_FS` in
 `engine/shaders.ts` computes the waves and mirrors the scene in them. `dawn.webp` is used only by the Contact page.
 
-`buoy.webp` is a generated harbour buoy with a blank banner; the NDC logo and "Vote Peter Obi" are wrapped on afterwards. `flag.webp` is the same logo on a flag with its pole, for the bridge. The logo was redrawn from the party's published artwork, supplied by Akhigbe; there is no portrait. `LAST_CAMPAIGN_DAY` in `season/engine/buoys.ts` takes all of it away after 14 January 2027, when campaigning ends.
+`buoy.webp` is a generated harbour buoy with a blank banner; the NDC logo and "Vote Peter Obi" are wrapped on afterwards. `flag.webp` is the same logo on a flag with its pole, for the bridge. The logo was redrawn from the party's published artwork, supplied by Akhigbe; there is no portrait. `voter-hand.webp` (generated) and `thumbprint.webp` (drawn by a script, nobody's real print) belong to the election card those buoys and flags open. `LAST_CAMPAIGN_DAY` in `season/engine/buoys.ts` takes all of it away after 14 January 2027, when campaigning ends.
 
 ## Footer objects (`src/assets/icons/`)
 
