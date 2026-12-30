@@ -5,6 +5,7 @@ import { Trims, trimsFor } from '../trims';
 import { Deck, Mood, forDay } from './deck';
 import { LETTER_TRICKS, greetingFor, sortSwaps } from './letter-tricks';
 import { HELLOS, JOKES, PRESS_TRICKS } from './press-tricks';
+import { Scene } from './scene';
 import { VISITOR_TRICKS } from './visitor-tricks';
 import { LEAVE_ALONE, holds, wordSpan } from './word';
 
@@ -113,6 +114,19 @@ describe('tricks', () => {
   it('should greet in the same four languages every day', () => {
     for (const list of Object.values(HELLOS)) expect(list.map(([, lang]) => lang)).toEqual(['en', 'yo', 'fr', 'ha']);
     expect(new Set(JOKES).size).toBe(JOKES.length);
+  });
+
+  it('should tie a label to the edges of the screen, so that it stays in view when a phone is turned or folded', () => {
+    const layer = document.createElement('div');
+    document.body.append(layer);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(260);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(56);
+    const scene = new Scene(layer, { x: 640, y: 40, w: 0, h: 0 }, null, { trims: trimsFor('2026-12-29') as Trims, dark: true, art: new Map() });
+    const slip = scene.label(JOKES[0], 640, 54, 'slip');
+    expect(slip.style.left).toBe('clamp(8px, 510px, 100% - 268px)');
+    expect(slip.style.top).toBe('clamp(8px, 54px, 100% - 64px)');
+    scene.end();
+    layer.remove();
   });
 
   it('should stay out of the way of readers and of screen readers', () => {

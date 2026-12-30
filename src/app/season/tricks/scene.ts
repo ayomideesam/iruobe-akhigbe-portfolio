@@ -114,9 +114,11 @@ export class Scene {
   label(text: string, x: number, y: number, name: string): HTMLElement {
     const e = this.make('span', x, y, name);
     e.textContent = text;
-    // Kept inside the window, wherever it was called for.
-    const half = e.offsetWidth / 2;
-    e.style.left = `${Math.max(half + 8 - this.frame.x, Math.min(this.view.w - half - 8 - this.frame.x, x)) - half}px`;
+    // Kept on the screen wherever it was called for. The browser holds it there, not a number worked out once: a
+    // phone can be turned or folded while someone is still reading.
+    const w = e.offsetWidth, h = e.offsetHeight;
+    e.style.left = `clamp(8px, ${x - w / 2}px, 100% - ${w + 8}px)`;
+    e.style.top = `clamp(8px, ${y}px, 100% - ${h + 8}px)`;
     return e;
   }
 

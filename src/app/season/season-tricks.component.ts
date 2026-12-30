@@ -42,7 +42,7 @@ type Kind = 'letters' | 'visitors' | 'presses';
     .tricks-page { position: absolute; z-index: 60; }
     .tricks-view { position: fixed; z-index: 1490; }
     .trick, .trick * { position: absolute; }
-    .trick { left: 0; top: 0; }
+    .trick { inset: 0; }
     .trick .letter { font-weight: inherit; white-space: pre; text-align: center; }
     .trick .tint { inset: 0; font-weight: inherit; opacity: 0; }
     .trick .glows { filter: drop-shadow(0 0 5px currentColor); }

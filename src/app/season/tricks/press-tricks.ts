@@ -69,7 +69,7 @@ export const PRESS_TRICKS: readonly Trick[] = [
     banger.style.visibility = 'hidden';
     const words = ['Gbosa!', 'Gbosa!!', 'Gbosa!!!'];
     for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; void s.toss(s.dot(i % 2 ? '#d92b2b' : '#ffcf4d', rand(5, 9), x, y - 4, false), Math.cos(a) * 260, Math.sin(a) * 220 - 60, 850, rand(-600, 600)); }
-    await Promise.all(words.map((w, i) => s.go(s.label(w, x + [-54, 58, 0][i], y - [44, 66, 108][i], 'boom'), [{ transform: `scale(.2) rotate(${[-20, 18, -8][i]}deg)`, opacity: 0 }, { transform: `scale(1.2) rotate(${[-10, 9, -4][i]}deg)`, opacity: 1, offset: .2 }, { transform: `rotate(${[-10, 9, -4][i]}deg)`, opacity: 1, offset: .75 }, { transform: `translateY(-12px) rotate(${[-10, 9, -4][i]}deg)`, opacity: 0 }], 950, i * 230)));
+    await Promise.all(words.map((w, i) => s.go(s.label(w, x + [-54, 58, 0][i], y + (y > 130 ? [-44, -66, -108] : [26, 58, 90])[i], 'boom'), [{ transform: `scale(.2) rotate(${[-20, 18, -8][i]}deg)`, opacity: 0 }, { transform: `scale(1.2) rotate(${[-10, 9, -4][i]}deg)`, opacity: 1, offset: .2 }, { transform: `rotate(${[-10, 9, -4][i]}deg)`, opacity: 1, offset: .75 }, { transform: `translateY(-12px) rotate(${[-10, 9, -4][i]}deg)`, opacity: 0 }], 950, i * 230)));
   } },
   { id: 'popper', days: ['fireworks', 'stars'], art: () => ['bit-popper'], play: async s => {
     const { x, y } = s.at, popper = s.pic('bit-popper', 50, x, y, .2, .85);
