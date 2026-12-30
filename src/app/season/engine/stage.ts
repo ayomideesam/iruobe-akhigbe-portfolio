@@ -540,6 +540,7 @@ export class Stage {
     const high = this.beside ? this.top + L.bell * 1.7 + size : slot.y + size * .8, raft = this.danfo(), dock = this.dock(L);
     this.p.lagoon.use().i('uTex', 0).i('uTex2', 1).i('uRefl', 2).i('uMask', 3).i('uMoon', 4).v2('uRes', L.w, L.h).v2('uPic', a.w, a.h)
       .v4('uMap', map).f('uTime', this.still ? 4 : this.time).f('uMix', k).f('uNight', night).f('uLamps', lamps ? 1 : 0).f('uDrift', this.still ? 0 : 1).f('uStir', 2.3)
+      .f('uFine', Math.max(0, Math.min(.9, -Math.log2(map[2] * 2 * mirror.w / L.w) - .15))) // thin cables on a small picture: a softer copy instead of a broken line
       .v4('uSun', [map[0] + sun.x * a.w * map[2], map[1] + sun.y * a.h * map[2], size * .8, sun.power]).v3('uSunCol', [1, .86 - .3 * sun.low, .66 - .46 * sun.low])
       .v4('uMoonAt', [moonX - this.ptr.cam * 4, mix(this.horizon - size * .4, high, climb), size, face && moon !== null ? Math.min(1, climb * 5) : 0])
       .v3('uFloat[0]', [dock.x, dock.line, dock.w / 2]).v3('uFloat[1]', raft ? [raft.x, this.raftBase - 3, raft.w / 2] : [0, 0, 0]);

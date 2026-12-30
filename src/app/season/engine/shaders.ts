@@ -25,7 +25,7 @@ out vec2 vUv; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); vUv=p;
 export const LAGOON_FS = NOISE + `
 in vec2 vUv; out vec4 o;
 uniform sampler2D uTex,uTex2,uRefl,uMask,uMoon; uniform vec2 uRes,uPic; uniform vec4 uMap; // offset x, offset y, scale, horizon (px)
-uniform float uTime,uMix,uNight,uLamps,uDrift,uStir; uniform vec4 uSun,uMoonAt; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
+uniform float uTime,uMix,uNight,uLamps,uDrift,uStir,uFine; uniform vec4 uSun,uMoonAt; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
 uniform vec3 uFloat[2]; // things afloat: x, waterline, half width (px)
 const float FAR=7., SHORE=.6268;
 /** The rocks under the palms reach further down than the far shore does. */
@@ -45,10 +45,12 @@ vec3 view(vec2 px,float lod){ vec2 uv=(px-uMap.xy)/uMap.z/uPic;
   if(uv.x<.115&&uv.y>.36) uv.x+=sin(uTime*1.15+uv.x*70.)*.0011*smoothstep(.6,.4,uv.y); // wind in the palms
   uv=vec2(uv.x,clamp(uv.y,.002,SHORE+rocks(uv.x))); lod=max(lod,up>0.?min(up*60.,6.):0.);
   vec3 c=art(uv,lod); float open=textureLod(uMask,uv,min(lod,3.)).r;
-  if(uDrift>.5&&lod<1.&&open>.9){ // the clouds move, the city does not
+  // The clouds move, the city does not. They also keep away from the bridge: a cable is one pixel wide, and moving sky would cut it up.
+  float drift=uDrift*(1.-smoothstep(.70,.75,uv.x)*smoothstep(.08,.14,uv.y));
+  if(drift>0.&&lod<1.&&open>.9){
     float k=fract(uTime*.011), j=fract(k+.5); vec2 p=uv-vec2((k-.5)*.02,0.), q=uv-vec2((j-.5)*.02,0.);
     float free=step(.9,textureLod(uMask,p,2.).r)*step(.9,textureLod(uMask,q,2.).r);
-    if(free>0.) c=mix(art(p,lod),art(q,lod),abs(k-.5)*2.);
+    if(free>0.) c=mix(c,mix(art(p,lod),art(q,lod),abs(k-.5)*2.),drift);
   }
   c*=1.-min(up*.5,.35)*uNight;
   if(uSun.w>0.){ float d=distance(px,uSun.xy)/uSun.z;
@@ -68,7 +70,7 @@ vec3 slope(vec2 p,float fine){
 void main(){
   vec2 px=vec2(vUv.x*uRes.x,(1.-vUv.y)*uRes.y); float below=px.y-uMap.w, bank=rocks((px.x-uMap.x)/uMap.z/uPic.x)*uMap.z*uPic.y; vec3 c;
   if(below<=bank){
-    c=view(px,0.);
+    c=view(px,uFine);
     vec2 uv=(px-uMap.xy)/uMap.z/uPic; vec3 around=textureLod(uTex2,clamp(uv,.002,.998),5.).rgb;
     float warm=smoothstep(.16,.5,max(c.r,c.g)-max(around.r,around.g))*step(c.b,c.r+.05); // only small lamps flicker
     c*=1.+warm*uNight*(.45+.5*sin(uTime*1.9+vn((px-uMap.xy)/uMap.z/24.)*15.));
