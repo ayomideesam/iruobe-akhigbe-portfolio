@@ -1508,7 +1508,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     background: var(--ta-url-bg); padding: 0 10px;
     font-size: 0.6rem; font-family: monospace; letter-spacing: 0.02em;
     color: var(--ta-url-c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    display: flex; align-items: center;
+    line-height: 18px; /* a block, not flex: only a block ends a long address with "…" */
 }
 .assessment-shot { position: absolute; top: 34px; left: 0; right: 0; bottom: 0; }
 .assessment-shot img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
@@ -1644,7 +1644,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     color: var(--ta-acc-text);
 }
 .assessment-level-badge {
-    font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
     padding: 0.25rem 0.6rem; border-radius: 100px;
     color: var(--ta-acc-text);
     border: 1px solid rgba(var(--card-accent-rgb), var(--ta-lvl-bd-a));
@@ -1671,8 +1671,8 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     font-size: 48px; line-height: 1; color: rgba(var(--card-accent-rgb), var(--ta-wm-a)); pointer-events: none;
 }
 .brief-label {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 0.62rem; font-weight: 800;
-    text-transform: uppercase; letter-spacing: 1.6px; margin-bottom: 0.45rem;
+    display: inline-flex; align-items: center; gap: 6px; font-size: 0.7rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 0.45rem;
     color: var(--ta-acc-text);
 }
 .brief-dot {
@@ -2011,7 +2011,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 
 .nxp-stage-label {
     white-space: nowrap;
-    font-size: 0.65rem;
+    font-size: 0.7rem;
     font-weight: 800;
     letter-spacing: 0.8px;
     text-transform: uppercase;
@@ -2089,7 +2089,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 .nxp-band-meta {
     display: flex;
     justify-content: space-between;
-    font-size: 0.65rem;
+    font-size: 0.7rem;
     font-weight: 800;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -2145,7 +2145,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     white-space: nowrap;
     padding: 3px 8px;
     border-radius: 999px;
-    font-size: 0.65rem;
+    font-size: 0.7rem;
     font-weight: 800;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -2166,7 +2166,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     padding: 3px 0;
     border-radius: 4px;
     text-align: center;
-    font-size: 0.625rem;
+    font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.4px;
     text-transform: uppercase;
@@ -4725,8 +4725,8 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     .intro-eyebrow-label {
         white-space: normal;
         text-wrap: balance;
-        font-size: 0.6rem;
-        letter-spacing: 2.2px;
+        font-size: 0.7rem;
+        letter-spacing: 1.6px;
         line-height: 1.8;
     }
 
@@ -4770,8 +4770,8 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     .fp-head-id { grid-area: id; }
 
     .fp-eyebrow {
-        font-size: 0.62rem;
-        letter-spacing: 1.8px;
+        font-size: 0.7rem;
+        letter-spacing: 1.2px;
         line-height: 1.7;
         margin-bottom: 0.55rem;
     }

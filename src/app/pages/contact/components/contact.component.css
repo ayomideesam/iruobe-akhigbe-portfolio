@@ -480,6 +480,9 @@ label {
     transition: color 0.3s ease;
 }
 
+/* Beside the first line, where the typing starts, not half way down the box. */
+.input-wrapper:has(textarea) svg { top: 1.1rem; }
+
 input,
 textarea {
     width: 100%;

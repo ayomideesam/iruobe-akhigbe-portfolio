@@ -111,7 +111,7 @@ section {
     color: #1b1300;
     padding: 2px 8px;
     border-radius: 4px;
-    font-size: 0.65rem;
+    font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.5px;
     box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
@@ -759,7 +759,7 @@ h3 {
     padding: 0.2rem 0.6rem;
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     color: white;
-    font-size: 0.65rem;
+    font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.5px;
     border-radius: 4px;

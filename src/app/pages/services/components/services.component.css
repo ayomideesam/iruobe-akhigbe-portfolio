@@ -464,7 +464,7 @@
   letter-spacing: -0.01em;
 }
 .trust-label {
-  font: 500 clamp(0.6rem, 1.05vw, 0.72rem) / 1.35 Sora, sans-serif;
+  font: 500 0.72rem / 1.35 Sora, sans-serif;
   letter-spacing: 0.04em;
   color: var(--tx2);
   text-wrap: balance;
@@ -570,8 +570,8 @@
   align-items: center;
   gap: 7px;
   flex: none;
-  font: 600 10px Sora, sans-serif;
-  letter-spacing: 0.13em;
+  font: 600 11px Sora, sans-serif;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--card-accent);
   padding: 5px 11px;

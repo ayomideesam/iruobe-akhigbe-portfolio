@@ -376,7 +376,7 @@ h2 {
   :host-context(.on-lagoon) .hero-col,
   :host-context(.on-lagoon) .hero-ctas { display: contents; }
   :host-context(.on-lagoon) .hero-grid :is(.hero-head, .orbit-slot, .season-caption, .hero-copy, .btn-link, .hero-socials) { grid-column: 1 / -1; }
-  :host-context(.on-lagoon) .status-pill { margin-bottom: 12px; padding: 5px 12px; font-size: 10px; letter-spacing: 0.03em; }
+  :host-context(.on-lagoon) .status-pill { margin-bottom: 12px; padding: 5px 12px; font-size: 10.5px; letter-spacing: 0; text-wrap: balance; }
   :host-context(.on-lagoon) .hero-name { margin-bottom: 4px; }
   :host-context(.on-lagoon) .hero-h1 { margin: 0; font-size: clamp(1.4rem, 7.2vw, 2.3rem); }
   :host-context(.on-lagoon) .hero-line2 { text-wrap: balance; }
@@ -408,7 +408,7 @@ h2 {
 @media (min-width: 600px) and (max-width: 767px) {
   :host-context(.on-lagoon) .hero-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 22px; align-items: start; }
   :host-context(.on-lagoon) .hero-h1 { margin-bottom: 20px; font-size: clamp(1.75rem, 4.7vw, 2.25rem); }
-  :host-context(.on-lagoon) .status-pill { margin-bottom: 14px; font-size: 10px; letter-spacing: 0.03em; }
+  :host-context(.on-lagoon) .status-pill { margin-bottom: 14px; font-size: 10.5px; letter-spacing: 0; }
   :host-context(.on-lagoon) .hero-copy { margin-bottom: 26px; font-size: 14px; }
   :host-context(.on-lagoon) .hero-line2 { text-wrap: balance; }
   :host-context(.on-lagoon) .hero-ctas { gap: 12px; }
@@ -425,7 +425,7 @@ h2 {
 @media (max-height: 500px) and (orientation: landscape) and (max-width: 1024px) {
   :host-context(.on-lagoon) .hero { padding-top: 186px; justify-content: flex-start; }
   :host-context(.on-lagoon) .hero-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 24px; align-items: start; }
-  :host-context(.on-lagoon) .status-pill { margin-bottom: 8px; padding: 4px 12px; font-size: 10px; letter-spacing: 0.05em; }
+  :host-context(.on-lagoon) .status-pill { margin-bottom: 8px; padding: 4px 12px; font-size: 11px; letter-spacing: 0.03em; }
   :host-context(.on-lagoon) .hero-name { margin-bottom: 2px; }
   :host-context(.on-lagoon) .hero-h1 { margin-bottom: 14px; font-size: clamp(1.6rem, 3.9vw, 2.1rem); }
   :host-context(.on-lagoon) .hero-col:not(.hero-col-orbit) { display: flex; flex-direction: column; align-items: flex-start; }
@@ -965,8 +965,8 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font: 700 10px Sora, sans-serif;
-  letter-spacing: 0.14em;
+  font: 700 11px Sora, sans-serif;
+  letter-spacing: 0.1em;
   color: var(--ok);
   padding: 4px 12px;
   border-radius: 99px;
@@ -1023,6 +1023,7 @@ h2 {
   border: 1px solid var(--gbrd2);
   background: var(--glass);
 }
+@media (max-width: 599px) { .cb-status { letter-spacing: 0; padding-inline: 9px; text-wrap: balance; } } /* one line from 360px, two even ones below */
 .cb-status-active { color: var(--ok); border-color: rgba(var(--ok-rgb), 0.4); background: rgba(var(--ok-rgb), 0.10); }
 .cb-status-paused { color: var(--coffee); border-color: rgba(var(--coffee-rgb), 0.4); background: rgba(var(--coffee-rgb), 0.10); }
 /* A paused module is not live: solid amber dot, no pulse ring */
@@ -1539,8 +1540,8 @@ h2 {
 .timeline-work { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 13px; }
 .timeline-work-label {
   margin-right: 3px;
-  font: 600 10px Sora, sans-serif;
-  letter-spacing: 0.14em;
+  font: 600 11px Sora, sans-serif;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--tx2);
 }
@@ -1704,8 +1705,8 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 600 10px Sora, sans-serif;
-  letter-spacing: 0.05em;
+  font: 600 11px Sora, sans-serif;
+  letter-spacing: 0.02em;
   text-decoration: none;
   color: var(--li-text);
   padding: 5px 10px; /* ≥24px tall: WCAG 2.2 target size */

@@ -18,4 +18,51 @@ describe('HeaderComponent', () => {
       await vi.waitFor(() => expect(marked()).toEqual([name]));
     }
   }, 15_000); // the first test here compiles the whole shared module, which a busy machine cannot do in 5 seconds
+
+  describe('phone menu on the keyboard', () => {
+    const open = () => {
+      TestBed.configureTestingModule({ imports: [SharedModule, RouterModule.forRoot([])] });
+      vi.stubGlobal('innerWidth', 390);
+      const f = TestBed.createComponent(HeaderComponent), el = f.nativeElement as HTMLElement;
+      document.body.append(el);
+      f.detectChanges();
+      const burger = el.querySelector<HTMLElement>('.burger')!;
+      burger.focus();
+      burger.click();
+      f.detectChanges();
+      const press = (key: string, shiftKey = false) => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })); f.detectChanges(); };
+      return { f, el, burger, press, menu: () => el.querySelector<HTMLElement>('.mobile-menu') };
+    };
+    afterEach(() => { vi.unstubAllGlobals(); document.body.style.overflow = ''; });
+
+    it('should close on Escape, give focus back to the menu button and let the page scroll again', () => {
+      const { burger, press, menu } = open();
+      expect(burger.getAttribute('aria-expanded')).toBe('true');
+      press('Escape');
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(burger);
+      expect(burger.getAttribute('aria-expanded')).toBe('false');
+      expect(document.body.style.overflow).toBe('');
+    });
+
+    it('should take focus when it opens and keep Tab inside it', () => {
+      const { press, menu } = open();
+      const stops = [...menu()!.querySelectorAll<HTMLElement>('a[href], button')];
+      expect(document.activeElement).toBe(menu()!.querySelector('.mm-close'));
+      stops[0].focus();
+      press('Tab', true);
+      expect(document.activeElement).toBe(stops.at(-1));
+      press('Tab');
+      expect(document.activeElement).toBe(stops[0]);
+    });
+
+    it('should close when a foldable or tablet opens up wide enough for the full bar', () => {
+      const { f, menu } = open();
+      vi.stubGlobal('innerWidth', 1100);
+      window.dispatchEvent(new Event('resize'));
+      f.detectChanges();
+      expect(menu()).toBeNull();
+      expect(document.body.style.overflow).toBe('');
+    });
+  });
 });

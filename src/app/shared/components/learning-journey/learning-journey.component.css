@@ -231,7 +231,7 @@
 .lj-month-tag {
     padding: 2px 6px;
     border-radius: 999px;
-    font: 600 9.5px Sora, sans-serif;
+    font: 600 10.5px Sora, sans-serif;
     letter-spacing: 0.02em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -352,6 +352,7 @@
 }
 
 @media (max-width: 900px) {
+    .lj-month-tag { align-self: flex-end; } /* wider than its column: it grows inwards, not out of the card */
     .lj-top { grid-template-columns: 1fr; }
 }
 

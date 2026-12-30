@@ -99,8 +99,8 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font: 600 10px Sora, sans-serif;
-    letter-spacing: 0.06em;
+    font: 600 11px Sora, sans-serif;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--ok);
     padding: 2px 8px;
@@ -111,8 +111,7 @@
 .avail-below {
     align-self: flex-start;
     margin-top: 2px;
-    font-size: 10px;
-    padding: 1.5px 7px;
+    padding: 1px 7px;
 }
 
 /* Green pulse dot — GPU-composited expanding ring via ::after (scale + opacity) */
@@ -361,7 +360,7 @@
 }
 
 .mm-blob {
-    position: absolute;
+    position: fixed; /* absolute, it hung below the menu and gave every phone an empty stretch to scroll */
     border-radius: 50%;
     filter: blur(40px);
     pointer-events: none;
@@ -539,8 +538,8 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font: 600 10px Sora, sans-serif;
-    letter-spacing: 0.08em;
+    font: 600 11px Sora, sans-serif;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     color: #34d399;
 }
@@ -570,7 +569,28 @@
    browser cannot blur what is behind it. */
 @media (max-width: 380px) { /* the whole job title fits from 344px up */
     .nav-pill { gap: 8px; padding-inline: 10px; }
-    .brand-title { font-size: 10px; letter-spacing: -0.025em; }
+    .brand-title { letter-spacing: -0.025em; }
+}
+@media (max-width: 359px) { .brand-title { font-size: 10px; } }
+/* Below that the job title wins the room. The same light/dark switch is in the menu, under Appearance. */
+@media (max-width: 343px) { .mobile-bar .theme-switch { display: none; } }
+/* The smallest phones: the whole menu in one view. */
+@media (max-height: 600px) {
+    .mm-head { padding-block: 12px; }
+    .mm-nav { gap: 0; }
+    .mm-link { padding-block: 8px; }
+    .mm-label, .mm-label-yt { font-size: 24px; }
+}
+/* The menu on a phone lying on its side: two columns, so that every link is in view without scrolling. */
+@media (max-height: 480px) {
+    .mm-head { padding-block: 10px; }
+    .mm-nav { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 0 28px; padding-block: 0; }
+    .mm-link { padding-block: 9px; }
+    .mm-label, .mm-label-yt { font-size: 22px; }
+    .mm-link:nth-of-type(5) { border-bottom: none; }
+    .mm-foot { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; padding-block: 8px 12px; }
+    .mm-appearance { gap: 18px; padding: 8px 14px; }
+    .mm-social-row { gap: 18px; }
 }
 /* A phone on its side: every pixel of height counts. */
 @media (max-height: 480px) and (max-width: 1024px) { .avail-below { display: none; } }

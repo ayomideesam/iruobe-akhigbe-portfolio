@@ -149,7 +149,7 @@
 .touch-icon-phone { background: rgba(var(--acr), 0.10); border: 1px solid rgba(var(--acr), 0.30); color: var(--ac); }
 .touch-icon-location { background: rgba(52, 211, 153, 0.10); border: 1px solid rgba(52, 211, 153, 0.30); color: #34d399; }
 .touch-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.touch-label { font: 600 9.5px Sora, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tx2); }
+.touch-label { font: 600 11px Sora, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tx2); }
 .touch-value { font: 500 12.5px Sora, sans-serif; color: var(--tx); overflow-wrap: anywhere; }
 .touch-clock-row { display: inline-flex; align-items: center; gap: 7px; font: 500 12px ui-monospace, Menlo, monospace; color: var(--tx); white-space: nowrap; }
 .touch-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; }

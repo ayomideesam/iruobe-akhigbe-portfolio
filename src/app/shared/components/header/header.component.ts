@@ -1,6 +1,6 @@
 import {
   AfterViewInit, Component, DestroyRef, ElementRef, NgZone, HostListener,
-  OnInit, computed, inject, signal,
+  OnInit, ViewChild, computed, inject, signal,
   ChangeDetectionStrategy
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
@@ -75,7 +75,7 @@ interface HdrTier {
             <span class="ts-moon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></span>
             <span class="ts-knob" [style.transform]="knobTransform()"><span class="ts-knob-face" [class.ts-spin-a]="spinFlip()" [class.ts-spin-b]="!spinFlip()"></span></span>
           </button>
-          <button class="burger" (click)="toggleMenu()" aria-label="Toggle menu">
+          <button class="burger" (click)="toggleMenu()" aria-label="Toggle menu" [attr.aria-expanded]="isMenuOpen()">
             <span></span><span></span><span></span>
           </button>
         </div>
@@ -85,7 +85,7 @@ interface HdrTier {
 
     <!-- Full-screen mobile menu -->
     @if (isMenuOpen()) {
-      <div class="mobile-menu">
+      <div class="mobile-menu" role="dialog" aria-modal="true" aria-label="Menu" tabindex="-1" (keydown)="onMenuKey($event)">
         <div class="mm-blob mm-blob-1" aria-hidden="true"></div>
         <div class="mm-blob mm-blob-2" aria-hidden="true"></div>
 
@@ -97,7 +97,7 @@ interface HdrTier {
               <span class="brand-title">Senior Frontend Engineer</span>
             </span>
           </span>
-          <button class="mm-close" (click)="closeMenu()" aria-label="Close menu">
+          <button #menuClose class="mm-close" (click)="closeMenu()" aria-label="Close menu">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"></path></svg>
           </button>
         </div>
@@ -195,6 +195,11 @@ export class HeaderComponent implements OnInit, AfterViewInit {
   readonly tier = signal<HdrTier>(HeaderComponent.computeHdr(window.innerWidth));
   readonly isMenuOpen = signal(false);
 
+  // Runs the moment the menu is drawn: the keyboard and screen readers start inside it, not behind it.
+  @ViewChild('menuClose') set menuClose(close: ElementRef<HTMLElement> | undefined) {
+    close?.nativeElement.focus({ preventScroll: true });
+  }
+
   // Progressive tier system — identical to the prototype's computeHdr apart from
   // the burger threshold (NAV_MIN). Nothing disappears all at once.
   //
@@ -234,6 +239,7 @@ export class HeaderComponent implements OnInit, AfterViewInit {
   @HostListener('window:resize')
   onResize(): void {
     this.tier.set(HeaderComponent.computeHdr(window.innerWidth));
+    if (!this.tier().isMobile) this.closeMenu(); // a foldable or tablet opened up: the full bar is back
     this.tick();
   }
 
@@ -258,14 +264,27 @@ export class HeaderComponent implements OnInit, AfterViewInit {
   }
 
   toggleMenu(): void {
-    const open = !this.isMenuOpen();
-    this.isMenuOpen.set(open);
-    document.body.style.overflow = open ? 'hidden' : '';
+    if (this.isMenuOpen()) return this.closeMenu();
+    this.isMenuOpen.set(true);
+    document.body.style.overflow = 'hidden';
   }
 
   closeMenu(): void {
+    // Focus goes back to the button that opened it; after a page change the app then moves it to <main>.
+    if (this.isMenuOpen()) this.el.nativeElement.querySelector('.burger')?.focus({ preventScroll: true });
     this.isMenuOpen.set(false);
     document.body.style.overflow = '';
+  }
+
+  /** Escape closes the menu, and Tab goes round inside it instead of reaching the page it covers. */
+  onMenuKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape') return this.closeMenu();
+    if (e.key !== 'Tab') return;
+    const menu = e.currentTarget as HTMLElement, stops = [...menu.querySelectorAll<HTMLElement>('a[href], button')];
+    const [from, to] = e.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]];
+    if (document.activeElement !== from && !(e.shiftKey && document.activeElement === menu)) return;
+    e.preventDefault();
+    to?.focus();
   }
 
   onLinkClick(): void {
