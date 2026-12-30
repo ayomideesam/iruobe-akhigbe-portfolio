@@ -8,6 +8,7 @@ import { AULD_LANG_SYNE, Chimes, JINGLE_BELLS, Note } from './engine/chimes';
 import { FestiveMood, fieldMoodFor } from './field-moods';
 import { everyMinute } from './home-night';
 import { LAST_CAMPAIGN_DAY, sceneryOf } from './engine/art';
+import { moonTurn } from './engine/moon';
 import { DAY_RUN, LIGHTS, clockOf, dayFrom, hourOf } from './engine/hours';
 import { Box, Stage, StageLayout } from './engine/stage';
 import { Anchor, ElectionCardComponent } from './election-card.component';
@@ -38,6 +39,7 @@ export function boxed(el: Element): Element[] {
   host: { '[class.bells-only]': '!season.hero()', '[class.away]': 'season.lagoon() && !season.hero()' },
   template: `
     <canvas #canvas aria-hidden="true"></canvas>
+    @if (hint(); as h) { <span class="hint" aria-hidden="true" [style.left.px]="h.x" [style.top.px]="h.y"><i></i><b>Tap the water</b></span> }
     <span #bubble class="bubble" aria-hidden="true" [class.show]="calling()">2027! 2027! Enter with your change!</span>
     @if (votes()) {
       <!-- The buoys and flags are paint. This is where a keyboard finds them. -->
@@ -59,6 +61,13 @@ export function boxed(el: Element): Element[] {
       opacity: 0; transition: opacity .4s; will-change: transform;
     }
     .bubble.show { opacity: 1; }
+    /* A finger taps the water, for whoever has not found out that it answers. */
+    .hint { position: absolute; display: grid; justify-items: center; width: 132px; margin: -33px 0 0 -66px; animation: tell 7s both; }
+    .hint b { padding: 7px 12px; border-radius: 99px; font: 600 13px/1.2 Sora, sans-serif; color: #fff; background: rgba(6, 18, 38, .82); white-space: nowrap; }
+    .hint i { position: absolute; left: 50%; top: 50%; width: 150px; height: 46px; margin: -23px 0 0 -75px; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; animation: ring 1.75s ease-out 4 both; }
+    @keyframes tell { from, to { opacity: 0; } 8%, 90% { opacity: 1; } }
+    @keyframes ring { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(1.3); } }
+    @media (prefers-reduced-motion: reduce) { .hint, .hint i { animation: none; } .hint i { opacity: .7; } }
     .vote { position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; }
     .vote:focus-visible { outline: 3px solid #ffd23f; outline-offset: 4px; }
   `
@@ -73,6 +82,8 @@ export class SeasonStageComponent implements AfterViewInit {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly bubble = viewChild.required<ElementRef<HTMLElement>>('bubble');
   protected readonly calling = signal(false);
+  /** Where a phone is shown that the water answers to a touch. */
+  protected readonly hint = signal<{ x: number; y: number } | null>(null);
   /** Something in the scene speaks of the election. */
   protected readonly votes = computed(() => !!this.season.hero() && this.season.sceneReady() && this.season.day() <= LAST_CAMPAIGN_DAY);
   private readonly voteCard = viewChild(ElectionCardComponent);
@@ -170,6 +181,7 @@ export class SeasonStageComponent implements AfterViewInit {
       this.draw();
       if (midnight) { stage.fireworks(18); this.playTune(); }
       else if (home && day === '2027-01-01') stage.fireworks(5);
+      if (home) this.teach();
       return stage.extras().then(() => { if (stage === this.stage) this.draw(); });
     }).catch(() => { if (stage === this.stage && !this.season.sceneReady()) this.season.sceneComing.set(false); }); // a missing file leaves the everyday hero in place
   }
@@ -183,7 +195,7 @@ export class SeasonStageComponent implements AfterViewInit {
 
   private setHour(hour: number): void {
     const stage = this.stage as Stage;
-    stage.setHour(hour);
+    stage.setHour(hour, moonTurn(this.season.wallClock()));
     if (stage.bright !== this.season.sceneBright()) this.season.sceneBright.set(stage.bright);
   }
 
@@ -253,7 +265,7 @@ export class SeasonStageComponent implements AfterViewInit {
       stage.pointer(x, y, y < this.box.h);
       const news = free(e) && !!this.season.hero() && !!stage.campaignAt(x, y);
       if (e.pointerType === 'mouse') card?.over(news ? () => this.inWindow(stage.campaignAt(x, y)) : null);
-      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.overPiece(x, y)));
+      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.buoyAt(x, y) >= 0 || stage.overPiece(x, y)));
       this.setCursor(hot ? 'pointer' : '');
     }, on);
     document.addEventListener('pointerleave', () => { this.stage?.pointer(-1e4, -1e4, false); this.voteCard()?.over(null); }, on);
@@ -272,8 +284,9 @@ export class SeasonStageComponent implements AfterViewInit {
         if (buoy >= 0) stage.knockBuoy(buoy);
         if (touch) this.voteCard()?.show(null, true);
       }
+      else if (stage.buoyAt(x, y) >= 0) stage.knockBuoy(stage.buoyAt(x, y)); // a plain one, after the campaign
       else if (stage.overPiece(x, y)) this.play();
-      else stage.splash(x, y);
+      else if (stage.splash(x, y)) this.learnt();
       this.draw();
     }, on);
     document.addEventListener('visibilitychange', () => this.draw(), on);
@@ -292,6 +305,24 @@ export class SeasonStageComponent implements AfterViewInit {
   private setCursor(value: string): void {
     if (value !== this.cursor) document.documentElement.style.cursor = this.cursor = value;
   }
+
+  /** Once a visit, on a touch screen, a moment after the scene has settled. */
+  private teach(): void {
+    if (this.taught || this.still || !matchMedia('(pointer: coarse)').matches) return;
+    this.taught = true;
+    const show = setTimeout(() => {
+      const { stage } = this;
+      if (!stage || this.wet || !this.season.hero()) return;
+      this.hint.set(stage.waterAt());
+      hide = setTimeout(() => this.hint.set(null), 7000);
+    }, 3200);
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    this.destroyed(() => { clearTimeout(show); clearTimeout(hide); });
+  }
+
+  private taught = false;
+  private wet = false;
+  private learnt(): void { this.wet = true; if (this.hint()) this.zone.run(() => this.hint.set(null)); }
 
   // ─── The election ───
 

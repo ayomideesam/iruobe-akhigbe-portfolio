@@ -1,3 +1,6 @@
+import { MOON_GLSL } from './moon';
+import { TRAFFIC_GLSL } from './traffic';
+
 // GLSL ES 3.00. Positions are CSS pixels with y pointing down. Colours stay in display space until
 // COMPOSITE, because the artwork is already graded; only light that is added goes above 1.
 
@@ -22,10 +25,10 @@ out vec2 vUv; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); vUv=p;
  * skyline, and lamps that come on one by one. Below it nothing is painted: every pixel of water is a surface with waves
  * on it, which mirrors whatever stands above it and shows the colour of the water where it leans towards the viewer.
  */
-export const LAGOON_FS = NOISE + `
+export const LAGOON_FS = NOISE + MOON_GLSL + `
 in vec2 vUv; out vec4 o;
 uniform sampler2D uTex,uTex2,uRefl,uMask,uMoon; uniform vec2 uRes,uPic; uniform vec4 uMap; // offset x, offset y, scale, horizon (px)
-uniform float uTime,uMix,uNight,uLamps,uDrift,uStir,uFine; uniform vec4 uSun,uMoonAt; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
+uniform float uTime,uMix,uNight,uLamps,uDrift,uStir,uFine; uniform vec4 uSun,uMoonAt,uMoonTurn; uniform vec3 uSunCol; // sun and moon: x, y, radius (px), power
 uniform vec3 uFloat[5]; uniform vec4 uRing[8]; // things afloat: x, waterline, half width (px). The last one is under way, to the right
 const float FAR=7., SHORE=.6268;
 /** The rocks under the palms reach further down than the far shore does. */
@@ -58,9 +61,10 @@ vec3 view(vec2 px,float lod){ vec2 uv=(px-uMap.xy)/uMap.z/uPic; float disc=1.-st
   c*=1.-min(up*.5,.35)*uNight;
   if(uSun.w>0.){ float d=distance(px,uSun.xy)/uSun.z;
     c+=uSunCol*uSun.w*(smoothstep(1.06,.94,d)*2.4*open+(.75*exp(-d*.75)+.2/(1.+d*d*.09))*(.3+.7*open)); }
-  if(uMoonAt.w>0.){ vec2 q=(px-uMoonAt.xy)/uMoonAt.z; float d=length(q); vec4 m=texture(uMoon,q*.5+.5)*step(max(abs(q.x),abs(q.y)),1.);
-    c=mix(c,m.rgb/max(m.a,.01)*1.25,m.a*open*uMoonAt.w*disc)+vec3(.42,.52,.72)*uMoonAt.w*open*(.34*exp(-d*.9)+.10/(1.+d*d*.12)); }
+  if(uMoonAt.w>0.){ vec2 q=(px-uMoonAt.xy)/uMoonAt.z; float d=length(q); vec2 f=moonFace(q,uMoonTurn); vec4 m=texture(uMoon,f*.5+.5)*smoothstep(1.,.97,d); float part=(1.-uMoonTurn.w)*.5;
+    c=mix(c,m.rgb/max(m.a,.01)*1.25,m.a*moonLit(f,uMoonTurn)*open*uMoonAt.w*disc)+vec3(.42,.52,.72)*uMoonAt.w*part*open*(1.-.7*m.a*moonLit(f,uMoonTurn))*(.34*exp(-d*.9)+.10/(1.+d*d*.12)); }
   return c; }
+`+ TRAFFIC_GLSL + `
 /** The slope of the water at a place on it: x along the shore, y towards the viewer. \`fine\` is how much of a wave fits in one pixel. */
 vec3 slope(vec2 p,float fine){
   const vec4 W[7]=vec4[7](vec4(.18,.98,4.6,.034),vec4(-.42,.91,7.3,.040),vec4(.55,.83,11.9,.040),vec4(-.16,.99,19.,.042),vec4(.71,.70,31.,.036),vec4(-.62,.78,47.,.034),vec4(.33,.94,71.,.030));
@@ -73,11 +77,16 @@ vec3 slope(vec2 p,float fine){
 void main(){
   vec2 px=vec2(vUv.x*uRes.x,(1.-vUv.y)*uRes.y); float below=px.y-uMap.w, bank=rocks((px.x-uMap.x)/uMap.z/uPic.x)*uMap.z*uPic.y; vec3 c;
   if(below<=bank){
+    vec2 q=(px-uMap.xy)/uMap.z/uPic*vec2(1920.,1080.);
+    if(q.x>1197.&&q.y>500.&&q.y<662.&&!leg(q)){ // the cars in the painting stand still: what is just above them covers them, and traffic() drives over it
+      float over=deck(q.x)-q.y, tall=covered(q.x); if(over>0.&&over<tall) px.y-=2.*(tall-over)*uMap.z*uPic.y/1080.;
+    }
     c=view(px,uFine);
     vec2 uv=(px-uMap.xy)/uMap.z/uPic; vec3 lit=textureLod(uTex2,uv,uFine).rgb, around=textureLod(uTex2,clamp(uv,.002,.998),5.).rgb;
     // Only small lamps flicker. What is a lamp is read from the painting that has them lit: a sunset sky is brighter than that whole painting.
     float warm=smoothstep(.16,.5,min(max(c.r,c.g),max(lit.r,lit.g))-max(around.r,around.g))*step(c.b,c.r+.05)*street(uv);
     c*=1.+warm*uNight*(.45+.5*sin(uTime*1.9+vn((px-uMap.xy)/uMap.z/24.)*15.));
+    c=traffic(c,q);
   } else {
     float deep=max(uRes.y-uMap.w,1.), f=FAR*deep, z=f/(below+1.5); vec2 p=vec2((px.x-uRes.x*.5)/f*z,z);
     vec3 w=slope(p,z*z/f); vec2 s=w.xy*uStir; float shade=0.;
@@ -109,11 +118,11 @@ void main(){
     vec3 grain=art(uv,.6), body=art(vec2(.42,.95),8.); body=mix(body*mix(body,vec3(.32,.62,.78),.45)*1.05,body*.42,uNight);
     c=mix(body,r,mirror); c=mix(c,grain,mix(.3,.3,uNight));
     // Where a wave faces the light it flashes: a road of light under the sun or the moon, and a few sparks everywhere by day.
-    float road=max(uSun.w*exp(-abs(px.x-uSun.x)/(uSun.z*1.6+below*.5)),uMoonAt.w*.55*exp(-abs(px.x-uMoonAt.x)/(uMoonAt.z*.9+below*.22)));
+    float road=max(uSun.w*exp(-abs(px.x-uSun.x)/(uSun.z*1.6+below*.5)),uMoonAt.w*(1.-uMoonTurn.w)*.275*exp(-abs(px.x-uMoonAt.x)/(uMoonAt.z*.9+below*.22)));
     float spark=smoothstep(.13,.3,s.y+(vn(p*vec2(38.,90.)+uTime*1.3)-.5)*.34)*(1.-smoothstep(.25,.9,w.z));
     c+=mix(vec3(.8,.88,1.),uSunCol,step(.01,uSun.w))*spark*(road*.95+.10*(1.-uNight));
     if(uMoonAt.w>0.){ float path=exp(-abs(px.x-uMoonAt.x+s.x*40.)/(uMoonAt.z*.42+below*.2)), glint=mix(smoothstep(-.01,.15,s.y+(vn(p*vec2(9.,30.)+uTime*.8)-.5)*.16),.42,smoothstep(.25,.95,w.z));
-      c+=vec3(.80,.87,1.)*uMoonAt.w*path*glint*.42*exp(-below/(deep*.55)); }
+      c+=vec3(.80,.87,1.)*uMoonAt.w*(1.-uMoonTurn.w)*.5*path*glint*.42*exp(-below/(deep*.55)); }
     vec4 still=vec4(0.); float streak=min(below*.16+6.,30.); // whatever floats, seen in the water
     for(int i=0;i<5;i++){ float k=(float(i)-2.)/2.; vec2 q=px+vec2(s.x*(below*1.5+18.),s.y*reach*.42+k*streak*.45); still+=texture(uRefl,vec2(q.x/uRes.x,1.-q.y/uRes.y)); }
     still*=.2; float fade=exp(-below/(uRes.y*.36))*mix(.62,.95,uNight);
@@ -125,12 +134,12 @@ void main(){
 }`;
 
 export const SPRITE_VS = PLACE + `
-uniform vec4 uA; uniform vec2 uT; uniform vec4 uBox,uUv; uniform float uLean; out vec2 vUv; out vec2 vQ; out float vHigh;
+uniform vec4 uA; uniform vec2 uT; uniform vec4 uBox,uUv; uniform float uLean; out vec2 vUv; out vec2 vQ; out float vHigh; out vec2 vAt;
 void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vQ=q; vUv=mix(uUv.xy,uUv.zw,q);
-  vec2 l=mix(uBox.xy,uBox.zw,q); l.x+=uLean*l.y*l.y; l=uT+mat2(uA.xy,uA.zw)*l; vHigh=l.y; gl_Position=place(l); }`;
+  vec2 l=mix(uBox.xy,uBox.zw,q); l.x+=uLean*l.y*l.y; l=uT+mat2(uA.xy,uA.zw)*l; vHigh=l.y; vAt=l; gl_Position=place(l); }`;
 
 export const SPRITE_FS = NOISE + `
-in vec2 vUv; in vec2 vQ; in float vHigh; out vec4 o; uniform sampler2D uTex; uniform float uCut; /* the surface, for what leaps through it at an angle */ uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uRound,uCloth; uniform vec3 uGrade; uniform vec4 uLamp; // a flame on board: place in the picture, width of the picture for one unit of height, strength
+in vec2 vUv; in vec2 vQ; in float vHigh; in vec2 vAt; out vec4 o; uniform sampler2D uTex,uMask; uniform vec4 uBehind; /* the painting this thing flies behind the towers of: left, top, 1/width, 1/height */ uniform float uCut; /* the surface, for what leaps through it at an angle */ uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uRound,uCloth; uniform vec3 uGrade; uniform vec4 uLamp; // a flame on board: place in the picture, width of the picture for one unit of height, strength
 void main(){
   vec2 uv=vUv; float fold=0.;
   if(uCloth>0.){ // a flag: held at the pole, freer the further from it (uSheen: how far its own wind has blown, uWave: how short its folds are)
@@ -140,6 +149,7 @@ void main(){
   vec4 t=texture(uTex,uv);
   float line=1.-uSink-uRound*(1.-sqrt(max(1.-pow(vQ.x*2.-1.,2.),0.)))+(1.-uRound*10.)*(sin(vQ.x*19.+uTime*1.9)+.6*sin(vQ.x*41.-uTime*2.7))*.011*step(.001,uSink), wet=smoothstep(line+.016,line-.008,vQ.y); // the part under water
   if(uCut>0.) wet*=smoothstep(uCut+.7,uCut-.7,vHigh);
+  if(uBehind.z>0.) t*=texture(uMask,(vAt-uBehind.xy)*uBehind.zw).r;
   t*=wet; vec3 halo=vec3(0.), near=vec3(0.);
   if(uLamp.w>0.){
     vec2 g=(vQ-uLamp.xy)*vec2(uLamp.z,1.); float d=length(g);
@@ -185,6 +195,10 @@ in vec4 vC; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q
   float edge=smoothstep(1.,.75,d); vec3 n=vec3(q.x,-q.y,sqrt(1.-d)); vec3 l=normalize(vec3(-.5,.75,.6));
   float dif=max(dot(n,l),0.), sp=pow(max(dot(reflect(-l,n),vec3(0.,0.,1.)),0.),26.);
   vec3 c=vC.rgb*(.22+dif*1.05)+vec3(1.,.94,.82)*sp*1.7+vC.rgb*pow(1.-n.z,3.)*.7; o=vec4(c,1.)*edge*vC.a; }`;
+
+/** A lamp far away: a bright point and the glow round it. */
+export const LAMP_FS = `
+in vec4 vC; out vec4 o; void main(){ float d=length(gl_PointCoord*2.-1.); if(d>1.) discard; o=vec4(vC.rgb*vC.a*(exp(-d*d*26.)*2.2+.22*pow(1.-d,3.)),0.); }`;
 
 export const RING_FS = `
 in vec2 vQ; in vec2 vUv; out vec4 o; uniform float uAlpha,uWave;

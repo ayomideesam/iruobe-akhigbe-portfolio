@@ -1,7 +1,8 @@
+import { MOON_GLSL, turnUniform } from './moon';
 import { GL, Picture, Program, loadPicture } from './gl';
 
 /** Where the sun and the moon stand: x across the window (0 to 1) and height over the sea in degrees. */
-export interface Heavens { sun: { x: number; alt: number }; moon: { x: number; alt: number } }
+export interface Heavens { sun: { x: number; alt: number }; moon: { x: number; alt: number; /** How far over it is, -90 to 90, and how far from new, in degrees. */ arc: number; turn: number } }
 
 const COLS = 56, ROWS = 48;
 
@@ -44,8 +45,8 @@ void main() {
 
 const FRAGMENT = `
 in vec2 uv; in vec3 air, haze; flat in vec3 sunT, moonT;
-uniform vec2 view; uniform float sea, time, flare, hasMoon; uniform vec2 sun, moon; uniform sampler2D face;
-out vec4 color;
+uniform vec2 view; uniform float sea, time, flare, hasMoon; uniform vec2 sun, moon; uniform vec4 turn; uniform sampler2D face;
+out vec4 color;${MOON_GLSL}
 const float SIZE = .078;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.);
@@ -90,6 +91,7 @@ void main() {
   // stars
   vec2 cell = a * 95.; vec2 id = floor(cell); float pick = hash(id);
   float star = step(.955, pick) * smoothstep(.22, .0, length(fract(cell) - .3 - .4 * vec2(hash(id + 7.), hash(id + 13.)))) * (.35 + 2.6 * pow(hash(id + 3.), 6.));
+  star *= mix(1., smoothstep(.97, 1., length((a - moon) / SIZE)), hasMoon); // the dark part of the moon hides them too
   sky += night * smoothstep(.02, .16, a.y) * star * (.75 + .25 * sin(time * (1. + 3. * pick) + pick * 90.)) * vec3(.85, .92, 1.);
 
   // clouds: a flat layer seen from below, lit by whatever is up
@@ -107,11 +109,12 @@ void main() {
   float bloom = mix(.55, 2.6, day) / (1. + pow(r * .62, 2.5)) + mix(.10, .30, day) * exp(-r * .24) + day * .55 * spikes * exp(-r * .62) * smoothstep(.8, 1.6, r);
   vec3 glow = mix(tint * vec3(1., .82, .62), gold * mix(vec3(1.), vec3(1., .72, .36), warm), day) * bloom * (1. + flare) * shows * (1. - .45 * thick);
 
-  // the moon, a photograph
+  // the moon, a photograph, lit as it is that night
   vec2 k = (a - moon) / SIZE; float rm = length(k), rise = smoothstep(-5., 1., degrees(moon.y)) * smoothstep(2., -3.5, low);
-  vec4 disc = texture(face, vec2(.5 + k.x * .5, .5 - k.y * .5)) * hasMoon * step(max(abs(k.x), abs(k.y)), 1.) * rise * (1. - .72 * thick);
+  vec2 on_ = moonFace(vec2(k.x, -k.y), turn); float part = (1. - turn.w) * .5;
+  vec4 disc = texture(face, .5 + on_ * .5) * moonLit(on_, turn) * hasMoon * smoothstep(1., .97, rm) * rise * (1. - .32 * thick);
   vec3 cool = mix(vec3(1., .74, .48), vec3(.92, .96, 1.), smoothstep(1., 13., degrees(moon.y)));
-  float ring = rise * mix(.35, 1., night);
+  float ring = rise * mix(.35, 1., night) * part;
 
   vec3 lit = mix(vec3(.55) * sky + mix(tint * .75, gold * 1.5, day) * shade * smoothstep(-6., 1., low) * (.55 + .9 * pow(max(mu, 0.), 12.)), sky * .7 + cool * ring * (.07 + .42 * shade / (1. + rm * rm * .14)), night);
   sky = mix(sky, lit, thick * .82);
@@ -176,7 +179,7 @@ export class Sky {
     const at = (b: { x: number; alt: number }): [number, number] => [(b.x - .5) * wide, b.alt * Math.PI / 180];
     gl.viewport(0, 0, canvas.width, canvas.height);
     if (this.face) gl.bindTexture(gl.TEXTURE_2D, this.face.texture);
-    this.program.use().v2('view', wide, tall).f('sea', Sky.SEA).v2('sun', ...at(sun)).v2('moon', ...at(moon)).f('time', seconds).f('flare', flare).f('hasMoon', this.face ? 1 : 0).i('face', 0);
+    this.program.use().v2('view', wide, tall).f('sea', Sky.SEA).v2('sun', ...at(sun)).v2('moon', ...at(moon)).v4('turn', turnUniform([Math.cos(moon.arc * Math.PI / 180), Math.sin(moon.arc * Math.PI / 180)], moon.turn)).f('time', seconds).f('flare', flare).f('hasMoon', this.face ? 1 : 0).i('face', 0);
     gl.drawElements(gl.TRIANGLES, COLS * ROWS * 6, gl.UNSIGNED_SHORT, 0);
   }
 

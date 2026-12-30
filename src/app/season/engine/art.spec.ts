@@ -1,4 +1,4 @@
-import { artFor, fitPainting, sceneryOf } from './art';
+import { artFor, dayTag, fitPainting, sceneryOf } from './art';
 import { hourAt } from './hours';
 
 describe('sceneryOf()', () => {
@@ -10,6 +10,10 @@ describe('sceneryOf()', () => {
     expect(sceneryOf('2027-01-14')?.campaign).toBe(true);
     expect(sceneryOf('2027-01-15')?.campaign).toBe(false);
   });
+  it('should count the days on the tag of the mug', () => {
+    expect(sceneryOf('2027-01-04')?.tag).toEqual(['DAY 4', 'OF 2027']);
+    expect([dayTag('2027-01-01'), dayTag('2027-02-01'), dayTag('2028-12-31')]).toEqual([['DAY 1', 'OF 2027'], ['DAY 32', 'OF 2027'], ['DAY 366', 'OF 2028']]);
+  });
 });
 
 describe('artFor()', () => {
@@ -20,7 +24,16 @@ describe('artFor()', () => {
     expect(artFor(day, hourAt(23), true)).not.toContain('tree-day');
   });
   it('should hang only the bells on the other pages', () => { expect(artFor(day, hourAt(13), false)).toEqual(['bells', 'garland']); });
-  it('should leave the festive pictures out once the season is over', () => { expect(artFor(sceneryOf('2027-02-01')!, hourAt(13), true)).toEqual(['noon', 'skyline']); });
+  it('should leave the festive pictures out once the season is over', () => { expect(artFor(sceneryOf('2027-02-01')!, hourAt(13), true)).toEqual(['noon', 'skyline', 'buoy-plain']); });
+  it('should keep the buoys for good, without a poster once the campaign is over', () => {
+    for (const day of ['2027-01-15', '2027-01-17', '2027-08-01', '2029-03-03']) {
+      const list = artFor(sceneryOf(day)!, hourAt(13), true);
+      expect(list, day).toContain('buoy-plain');
+      expect(list, day).not.toContain('buoy');
+      expect(list, day).not.toContain('flag');
+    }
+    expect(artFor(sceneryOf('2027-01-14')!, hourAt(13), true)).not.toContain('buoy-plain');
+  });
 });
 
 describe('fitPainting()', () => {

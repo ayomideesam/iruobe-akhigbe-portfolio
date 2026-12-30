@@ -1,10 +1,11 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, inject, signal } from '@angular/core';
 import { SeasonService } from '../core/services/season.service';
 import { CLOCK_IN, MIDNIGHT, crossesMidnight, everyMinute, hourOf, moonAt, nightAt, sayingsFor, skyAtHour, timeOf } from './home-night';
+import { moonMask, moonTurn } from './engine/moon';
 import { prefersStill } from './trims';
 
 /**
- * The sky behind the Home page. By day the sun keeps the visitor company down the right-hand margin, after dark the moon does,
+ * The sky behind the Home page. By day the sun keeps the visitor company down the right-hand margin, after dark the moon does if it is up that night,
  * and at the last panel it steps into the window there. The clock shows the visitor's real time, and pressing it moves on.
  */
 @Component({
@@ -16,17 +17,19 @@ import { prefersStill } from './trims';
     <div class="sky" aria-hidden="true">
       <div class="stars"></div>
       <div class="track">
-        @if (sky().night) { <img class="moon" src="assets/season/moon.webp" alt="" width="344" height="341"> } @else {
+        @if (sky().moonUp) { <span class="moon"><img src="assets/season/moon.webp" alt="" width="344" height="341" [style.mask-image]="mask()" [style.rotate]="lean()"></span> } @else if (!sky().night) {
           <span class="sun"><i class="shine"></i><img src="assets/season/sun.webp" alt="" width="560" height="560"><i class="white"></i></span>
         }
       </div>
     </div>
     <button type="button" class="clock" [class.struck]="struck()" [class.telling]="telling()" [attr.aria-label]="'It is ' + time() + '. ' + next()" (click)="skip()">
-      @if (sky().night) { <img src="assets/season/moon.webp" alt="" width="344" height="341"> } @else { <img class="big" src="assets/season/sun.webp" alt="" width="560" height="560"> }
+      @if (sky().moonUp) { <img src="assets/season/moon.webp" alt="" width="344" height="341" [style.mask-image]="mask()" [style.rotate]="lean()"> } @else if (sky().night) {
+        <svg viewBox="0 0 26 26" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M10 3.5l1.8 5.7 5.7 1.8-5.7 1.8L10 18.5l-1.8-5.7L2.5 11l5.7-1.8zM20 13.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9zM19 3l.7 1.8 1.8.7-1.8.7L19 8l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+      } @else { <img class="big" src="assets/season/sun.webp" alt="" width="560" height="560"> }
       <span class="time">{{ time() }}</span>
       <!-- How far down the page we are, with the window of sky at the end. -->
       <span class="night" aria-hidden="true"><i [style.transform]="'translateX(' + 38 * done() + 'px)'"></i><b></b></span>
-      <span class="say">@if (telling() && !struck()) { <span>Scroll, and the {{ body() }} comes with you.</span> } @else { {{ struck() ? say()?.midnight : next() }} }</span>
+      <span class="say">@if (telling() && !struck()) { <span>Scroll, and the {{ body() }} {{ body() === 'stars' ? 'come' : 'comes' }} with you.</span> } @else { {{ struck() ? say()?.midnight : next() }} }</span>
     </button>
   `,
   styles: `
@@ -37,7 +40,8 @@ import { prefersStill } from './trims';
     :host(.day) .stars { opacity: 0; }
     .track { position: absolute; inset: 0; transition: transform .35s linear; will-change: transform; }
     .track > * { position: absolute; left: min(98%, calc(50% + 760px)); top: 0; width: clamp(96px, 14vw, 210px); translate: -50% -50%; opacity: .92; transition: opacity 1.2s; }
-    .moon { height: auto; filter: drop-shadow(0 0 34px rgba(214, 226, 255, .55)); }
+    .moon { filter: drop-shadow(0 0 34px rgba(214, 226, 255, .55)); }
+    .moon img { display: block; width: 100%; height: auto; }
     /* The picture has its own corona, so it is drawn larger than the disc. Low sun: red and dim. High sun: white in the middle and lighting the page around it. */
     .sun { aspect-ratio: 1; }
     .sun > * { position: absolute; inset: -19.5%; }
@@ -51,6 +55,7 @@ import { prefersStill } from './trims';
     :host(.up) .clock { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
     .clock:focus-visible { outline: 2px solid var(--pr); outline-offset: 3px; }
     .clock img { flex: none; width: 26px; height: 26px; object-fit: contain; }
+    .clock svg { flex: none; color: #cfdcff; } :host-context(.thm-light) .clock svg { color: #4a5bb0; }
     .clock .big { transform: scale(1.32); }
     .time { flex: none; min-width: 8ch; margin-left: 8px; font-variant-numeric: tabular-nums; text-align: left; }
     .say { display: grid; max-width: 0; overflow: hidden; white-space: nowrap; font-weight: 500; opacity: 0; transition: max-width .45s cubic-bezier(.3, 1, .4, 1), opacity .3s; }
@@ -85,9 +90,12 @@ export class SeasonNightComponent implements AfterViewInit {
   protected readonly late = computed(() => this.t() >= MIDNIGHT - .01);
   protected readonly arrived = computed(() => this.t() >= CLOCK_IN);
   protected readonly done = computed(() => Math.min(1, Math.max(0, this.t())));
-  protected readonly sky = computed(() => skyAtHour(hourOf(this.now())));
+  protected readonly sky = computed(() => skyAtHour(hourOf(this.now()), moonTurn(this.now())));
+  protected readonly mask = computed(() => moonMask(this.sky().moon.turn));
+  /** Its lit side points at the sun: on its back as it rises, over it as it sets. */
+  protected readonly lean = computed(() => `${this.sky().moon.arc}deg`);
   protected readonly time = computed(() => timeOf(this.now()));
-  protected readonly body = computed(() => this.sky().night ? 'moon' : 'sun');
+  protected readonly body = computed(() => this.sky().moonUp ? 'moon' : this.sky().night ? 'stars' : 'sun');
   protected readonly next = computed(() => this.late() ? `Show the ${this.sky().name}` : `Follow the ${this.body()}`);
   protected readonly say = computed(() => sayingsFor(this.season.day()));
   private tell?: ReturnType<typeof setTimeout>;

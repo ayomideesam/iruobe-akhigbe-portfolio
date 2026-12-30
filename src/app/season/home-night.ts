@@ -1,3 +1,4 @@
+import { asSun, moonUp } from './engine/moon';
 import type { Heavens } from './engine/sky';
 import { trimsFor } from './trims';
 
@@ -24,13 +25,11 @@ export function alarmSays(now: Date): string {
 }
 
 /** The sky over the last panel at one moment. `light` runs from 0 to 1 with the height of the sun. */
-export interface SkyNow extends Heavens { light: number; night: boolean; name: 'sunrise' | 'daylight' | 'sunset' | 'moonlight' }
+export interface SkyNow extends Heavens { light: number; night: boolean; /** After dark, with the moon over the horizon. */ moonUp: boolean; name: 'sunrise' | 'daylight' | 'sunset' | 'moonlight' | 'starlight' }
 
 type Path = readonly (readonly [hour: number, x: number, alt: number])[];
 /** Up at six and dim, highest around two, clearly going down from half past four, gone by seven. */
 const SUN: Path = [[0, .1, -30], [4.5, .18, -17], [5.5, .21, -6], [6, .22, .6], [7, .25, 4.6], [8, .28, 8], [10, .37, 14.6], [12, .45, 19.4], [14, .53, 21.6], [16.5, .62, 16.5], [17.25, .65, 10.6], [18, .68, 3.6], [18.5, .695, -1.6], [19, .71, -5.4], [20, .74, -11], [21, .77, -17], [24, .86, -30]];
-/** Comes up on the right as the sun leaves, highest in the small hours, down by half past six. Hours past 24 are the next morning. */
-const MOON: Path = [[18, .78, -7], [18.6, .775, -3], [19, .77, 1.5], [20, .755, 9], [22, .72, 18.6], [26, .62, 21], [28.5, .54, 14.5], [30, .49, 4], [30.6, .47, -7]];
 
 function along(path: Path, hour: number): { x: number; alt: number } {
   const next = path.findIndex(([h]) => h > hour);
@@ -39,10 +38,10 @@ function along(path: Path, hour: number): { x: number; alt: number } {
   return { x: x0 + (x1 - x0) * t, alt: a0 + (a1 - a0) * t };
 }
 
-/** Where everything stands at an hour of the day, 0 to 24. */
-export function skyAtHour(hour: number): SkyNow {
-  const sun = along(SUN, hour), night = hour < 6 || hour >= 18.75;
-  return { sun, moon: along(MOON, hour < 12 ? hour + 24 : hour), light: Math.max(0, sun.alt / 21.6), night, name: night ? 'moonlight' : hour < 8 ? 'sunrise' : hour < 16.5 ? 'daylight' : 'sunset' };
+/** Where everything stands at an hour of the day, 0 to 24. The moon takes the path of the sun, as much later as its phase says (see moonTurn). */
+export function skyAtHour(hour: number, turn: number): SkyNow {
+  const sun = along(SUN, hour), night = hour < 6 || hour >= 18.75, over = moonUp(hour, turn), up = night && !!over;
+  return { sun, moon: { ...along(SUN, asSun(hour, turn)), arc: over?.arc ?? 0, turn }, light: Math.max(0, sun.alt / 21.6), night, moonUp: up, name: night ? up ? 'moonlight' : 'starlight' : hour < 8 ? 'sunrise' : hour < 16.5 ? 'daylight' : 'sunset' };
 }
 export { hourOf } from './engine/hours';
 

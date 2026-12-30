@@ -145,20 +145,28 @@ describe('festive parts of the Home page', () => {
     }
 
     it('should explain itself the first time the clock appears, and only then', () => {
+      vi.setSystemTime(new Date(2026, 11, 30, 13));
       const { fixture, section, clock } = night();
       expect(clock.textContent).toContain('comes with you');
       vi.advanceTimersByTime(7000); go(section, .2); fixture.detectChanges();
       expect(clock.textContent).not.toContain('comes with you');
     });
 
-    it('should show the sun by day and the moon after dark', () => {
-      const bodies = [7, 13, 17, 21, 3].map(h => {
-        vi.setSystemTime(new Date(2026, 11, 30, h));
+    it('should show the sun by day, the moon when it is up and the stars when it is not', () => {
+      const bodies = [[30, 7], [30, 13], [30, 17], [24, 21], [30, 3], [30, 21]].map(([day, h]) => {
+        vi.setSystemTime(new Date(2026, 11, day, h));
         const { fixture, section } = night(), found = [...fixture.nativeElement.querySelectorAll('img')].map((i: HTMLImageElement) => /(sun|moon)/.exec(i.src)![1]);
         fixture.destroy(); section.remove();
         return found.join();
       });
-      expect(bodies).toEqual(['sun,sun', 'sun,sun', 'sun,sun', 'moon,moon', 'moon,moon']);
+      expect(bodies).toEqual(['sun,sun', 'sun,sun', 'sun,sun', 'moon,moon', 'moon,moon', '']);
+    });
+
+    it('should not offer to follow a moon that has not risen', () => {
+      vi.setSystemTime(new Date(2026, 11, 30, 21));
+      const { clock } = night();
+      expect(clock.textContent).toContain('the stars come with you');
+      expect(clock.getAttribute('aria-label')).toContain('Follow the stars');
     });
 
     it('should show the real time however far down the page is', () => {

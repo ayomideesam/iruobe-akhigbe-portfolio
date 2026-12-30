@@ -3,11 +3,12 @@ import { SeasonService } from '../core/services/season.service';
 import { uiScale } from '../core/utils/ui-scale';
 import { Chimes } from './engine/chimes';
 import { alarmSays, everyMinute, handsAt, hourOf, play, sayingsFor, skyAtHour, timeOf } from './home-night';
+import { moonMask, moonTurn } from './engine/moon';
 import { Sky } from './engine/sky';
 import { prefersStill, trimsFor } from './trims';
 
 /**
- * The sky at the visitor's own hour, above the last panel: the sun from six until it sets, then the moon until six again.
+ * The sky at the visitor's own hour, above the last panel: the sun from six until it sets, then the moon of that night while it is up.
  * It arrives as a time lapse of the hours just gone. The alarm clock tells the real time, and ringing it runs a whole day through the sky.
  */
 @Component({
@@ -17,7 +18,7 @@ import { prefersStill, trimsFor } from './trims';
   host: { '[class.up]': 'up()', '[class.crowing]': 'crowing()', '[class.ringing]': 'ringing()' },
   template: `
     <div class="sky" aria-hidden="true" [class.plain]="plain()" [attr.data-at]="sky().name">
-      @if (plain()) { <span class="air"><i class="orb" [class.moon]="sky().night" [style.left.%]="orb().x * 100" [style.bottom.%]="orb().alt / 28 * 100"></i></span> } @else { <canvas></canvas> }
+      @if (plain()) { <span class="air">@if (!sky().night || sky().moonUp) { <i class="orb" [class.moon]="sky().night" [style.left.%]="orb().x * 100" [style.bottom.%]="orb().alt / 28 * 100" [style.mask-image]="mask()" [style.rotate]="sky().night ? sky().moon.arc + 'deg' : null"></i> }</span> } @else { <canvas></canvas> }
     </div>
     <div class="ledge">
       <button type="button" class="alarm" [attr.aria-label]="'Alarm clock: it is ' + time()" (click)="ring()">
@@ -54,7 +55,7 @@ import { prefersStill, trimsFor } from './trims';
     .plain { background: linear-gradient(#2f6fb8, #a9cfe8 78%, #35637f 80%, #1b3c55); }
     .plain[data-at='sunrise'] { background: linear-gradient(#54719f, #f0a878 78%, #5a5a72 80%, #2a3350); }
     .plain[data-at='sunset'] { background: linear-gradient(#3d5487, #e98a4e 78%, #6a4a52 80%, #2b2a45); }
-    .plain[data-at='moonlight'] { background: linear-gradient(#050a1a, #16233f 78%, #0c1526 80%, #060b18); }
+    .plain:is([data-at='moonlight'], [data-at='starlight']) { background: linear-gradient(#050a1a, #16233f 78%, #0c1526 80%, #060b18); }
     .air { position: absolute; inset: 0 0 20%; overflow: hidden; }
     .orb { position: absolute; width: 74px; height: 74px; margin: 0 0 -37px -37px; border-radius: 50%; background: radial-gradient(circle, #fff 35%, #ffe9ae); box-shadow: 0 0 70px 26px rgba(255, 214, 140, .6); }
     .orb.moon { background: url('/assets/season/moon.webp') center / cover; box-shadow: 0 0 60px 14px rgba(200, 215, 255, .35); }
@@ -105,7 +106,8 @@ export class SeasonMorningComponent implements AfterViewInit {
   private lapse = { from: 0, ms: 0, hours: 0 };
   private flare = 0;
   private readonly now = signal(this.season.wallClock());
-  protected readonly sky = computed(() => skyAtHour(hourOf(this.now())));
+  protected readonly sky = computed(() => skyAtHour(hourOf(this.now()), moonTurn(this.now())));
+  protected readonly mask = computed(() => this.sky().night ? moonMask(this.sky().moon.turn) : null);
   protected readonly time = computed(() => timeOf(this.now()));
   protected readonly hands = computed(() => handsAt(this.now()));
   protected readonly alarm = computed(() => alarmSays(this.now()));
@@ -143,7 +145,7 @@ export class SeasonMorningComponent implements AfterViewInit {
       const { from, ms, hours } = this.lapse, p = ms ? Math.min(1, (t - from) / ms) : 1, left = (1 - p) ** 3 * hours;
       const real = hourOf(this.now()) + (still ? 0 : this.now().getSeconds() ? 0 : new Date().getSeconds() / 3600), hour = ((real - left) % 24 + 24) % 24;
       this.flare += ((this.crowing() ? .8 : 0) - this.flare) * .08;
-      sky?.draw(skyAtHour(hour), still ? 40 : t / 1000 % 5000 + hours * p * 2, this.flare);
+      sky?.draw(skyAtHour(hour, moonTurn(this.now())), still ? 40 : t / 1000 % 5000 + hours * p * 2, this.flare);
       if (hours > 12) this.turn(p < 1 ? hour : null);
     };
     const tick = (t: number) => {

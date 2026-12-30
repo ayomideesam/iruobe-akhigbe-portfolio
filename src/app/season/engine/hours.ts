@@ -1,3 +1,5 @@
+import { litPart, moonUp } from './moon';
+
 /** The five paintings of the lagoon. They are one view, relit, so any two can fade into each other. `night` still has the last of the sunset in it. */
 export type Plate = 'late' | 'morning' | 'noon' | 'gold' | 'night';
 export type Tint = readonly [number, number, number];
@@ -19,8 +21,8 @@ export interface Hour {
   bright: boolean;
   /** Where the sun stands in the painting, as fractions of it, and how strongly it shows. It rises behind the bridge and sets over the palms. */
   sun: { x: number; y: number; power: number; low: number };
-  /** How far the moon has climbed, 0 at the horizon and 1 at its highest, or null while it is not up. */
-  moon: number | null;
+  /** The moon of that night, or null while it is not up: its height from 0 to 1, how far over it is (-90 rising, 90 setting), how far from new in degrees, the part that is lit, and how strongly it shows. */
+  moon: { climb: number; arc: number; turn: number; lit: number; power: number } | null;
 }
 
 /** Every painting holds for a while and then turns into the next one. */
@@ -34,8 +36,8 @@ export const LIT: Record<Plate, boolean> = { late: true, night: true, morning: f
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const smooth = (a: number, b: number, t: number) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
 
-/** The lagoon at an hour of the day, 0 to 24. */
-export function hourAt(clock: number): Hour {
+/** The lagoon at an hour of the day, 0 to 24, under the moon of that date (see moonTurn). Without one the night has no moon. */
+export function hourAt(clock: number, turn = 0): Hour {
   const hour = (clock % 24 + 24) % 24, next = PLATES.findIndex(([h]) => h > hour);
   const [h0, from] = PLATES[next - 1], [h1, to] = PLATES[next], mix = from === to ? 0 : (hour - h0) / (h1 - h0);
   const between = (of: Record<Plate, Tint>) => of[from].map((v, i) => v + (of[to][i] - v) * mix) as unknown as Tint;
@@ -43,8 +45,9 @@ export function hourAt(clock: number): Hour {
   const sun = hour < 12
     ? { x: .965 - .17 * rise, y: .6 - .78 * rise ** .85, power: up ? smooth(6.1, 6.7, hour) : 0, low: 1 - rise }
     : { x: .36 - .17 * set, y: -.16 + .79 * set ** 1.15, power: up ? 1 - smooth(18.3, 18.6, hour) : 0, low: set };
-  // Up as the glow goes, highest between one and two, down before the first light.
-  const night = hour < 12 ? hour + 24 : hour, moon = night >= 19.2 && night <= 29.6 ? clamp(Math.sin(Math.PI * (night - 18.9) / 11.4)) : null;
+  // Only after dark: by day the sun has the sky to itself. A moon that is already up at dusk comes out as the glow goes.
+  const over = moonUp(hour, turn), dark = hour < 12 ? 1 - smooth(5, 5.7, hour) : smooth(18.65, 19.6, hour);
+  const moon = over && dark > 0 ? { ...over, turn, lit: litPart(turn), power: dark * Math.min(1, over.climb * 5) } : null;
   return {
     from, to, mix, sun, moon,
     lamps: hour < 12 ? 1 - smooth(5.75, 6.3, hour) : smooth(18.15, 18.7, hour),

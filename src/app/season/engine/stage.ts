@@ -1,12 +1,15 @@
+import { Craft, FIRST_CRAFT, Flight, SHEET, craftAt, craftFor, craftGone, lampsAt, launch, quiet } from './aircraft';
 import { Art, HORIZON, SMALL_BELOW, artFor, artUrl, fitPainting, garlandHeight, horizonAt } from './art';
 import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, gone, kindAt, pause, strikes } from './birds';
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
 import { Hatch, TARPON, flyAt, lull, openHatch } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
-import { GL, Picture, Program, Target, loadPicture } from './gl';
+import { GL, Picture, Program, Target, loadPicture, pictureOf } from './gl';
 import { Hour, LIT, besideWords, hourAt, swell } from './hours';
+import { turnUniform } from './moon';
 import * as S from './shaders';
+import { trafficAt } from './traffic';
 
 /** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
 export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug' | 'none';
@@ -38,8 +41,10 @@ export interface StageMood {
   office: boolean;
   /** The danfo on its raft: crossing (29 Dec), parked and calling for passengers (30 Dec), or absent. */
   danfo: 'crossing' | 'parked' | 'none';
-  /** The campaign is on: posters on the channel buoys, flags on the bridge. */
+  /** The campaign is on: posters on the channel buoys, flags on the bridge. Without it the buoys are plain. */
   campaign: boolean;
+  /** The two lines on the tag of the mug, or null without a mug. */
+  tag: readonly [string, string] | null;
   /** Seconds between fireworks when nobody asks for any. 0 means none. */
   fireworksEvery: number;
 }
@@ -68,6 +73,9 @@ export function bellPlaces(width: number, largest: number): { x: number[]; size:
 /** Order of the ten different bells in bells.webp. */
 const BELL_CELLS = 'AKHIGBERUO';
 
+/** Where the words of the tag go in mug.webp, 760 by 666: left, top, right, bottom. And how far the tag leans, in radians. */
+const TAG = [576, 482, 740, 606] as const, TAG_LEAN = .122;
+
 /** How much of the drums of a raft is under water, as a fraction of its picture. */
 const DRAUGHT = .2;
 
@@ -91,7 +99,7 @@ const FAR_FISH = 40;
 /** Size of each lighter copy. */
 const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
   late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, raft: .72, 'raft-day': .72, float: .7,
-  buoy: .55, flag: .5, canoe: .5, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
+  buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
 };
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
 const DEEP_RING = .5;
@@ -109,7 +117,7 @@ export class Stage {
   onRing: (bell: number, velocity: number) => void = () => undefined;
 
   private readonly gl: GL;
-  private readonly p: Record<'lagoon' | 'sprite' | 'steam' | 'bead' | 'insect' | 'ring' | 'fire' | 'bright' | 'blur' | 'comp', Program>;
+  private readonly p: Record<'lagoon' | 'sprite' | 'steam' | 'bead' | 'insect' | 'lamp' | 'ring' | 'fire' | 'bright' | 'blur' | 'comp', Program>;
   private readonly art = new Map<Art, Picture>();
   private readonly loading = new Map<Art, Promise<void>>();
   private readonly abort = new AbortController();
@@ -127,9 +135,15 @@ export class Stage {
   private readonly hdr: boolean;
 
   private L: StageLayout | null = null;
-  private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', campaign: false, fireworksEvery: 0 };
+  private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', campaign: false, tag: null, fireworksEvery: 0 };
   private hour: Hour = hourAt(12);
   private clockHour = 12;
+  /** Metres the traffic has driven. */
+  private road = 0;
+  /** The tag of the mug with its words on, and what they are. */
+  private tag: { words: string; pic: Picture } | null = null;
+  private craft: Flight | null = null;
+  private nextCraft = -1; private lastCraft: Craft | null = null;
   /** The shade behind the words: 0 is dark, for light words, and 1 is light haze, for dark ones. Below 0 before the first frame. */
   private haze = -1;
   /** Where the sun stands across the window, and the part of the shade it opens on its way down: x, y, size, how much. */
@@ -178,7 +192,7 @@ export class Stage {
     const make = (v: string, f: string) => new Program(gl, v, f);
     this.p = {
       lagoon: make(S.SCREEN_VS, S.LAGOON_FS), sprite: make(S.SPRITE_VS, S.SPRITE_FS), steam: make(S.SPRITE_VS, S.STEAM_FS),
-      bead: make(S.BEAD_VS, S.BEAD_FS), insect: make(S.INSECT_VS, S.INSECT_FS), ring: make(S.SPRITE_VS, S.RING_FS), fire: make(S.FIRE_VS, S.GLOW_FS),
+      bead: make(S.BEAD_VS, S.BEAD_FS), insect: make(S.INSECT_VS, S.INSECT_FS), lamp: make(S.BEAD_VS, S.LAMP_FS), ring: make(S.SPRITE_VS, S.RING_FS), fire: make(S.FIRE_VS, S.GLOW_FS),
       bright: make(S.SCREEN_VS, S.BRIGHT_FS), blur: make(S.SCREEN_VS, S.BLUR_FS), comp: make(S.SCREEN_VS, S.COMPOSITE_FS)
     };
     this.compiled = this.compile();
@@ -216,14 +230,15 @@ export class Stage {
     this.want();
   }
 
-  /** The visitor's own time of day, 0 to 24. Fetches the paintings that hour needs. */
-  setHour(clock: number): void {
+  /** The visitor's own time of day, 0 to 24, and how far the moon of that date is from new. Fetches the paintings that hour needs. */
+  setHour(clock: number, turn: number): void {
     const { from, to } = this.hour;
     this.hurry = this.time - this.hourSet < .25 ? this.hurry + 1 : 0;
     this.hourSet = this.time;
     this.clockHour = clock;
-    this.hour = hourAt(clock);
-    if (from !== this.hour.from || to !== this.hour.to) this.want();
+    const moon = this.hour.moon;
+    this.hour = hourAt(clock, turn);
+    if (!moon !== !this.hour.moon || from !== this.hour.from || to !== this.hour.to) this.want();
   }
 
   /** Whether the light behind the words is bright enough for dark ones. */
@@ -252,6 +267,7 @@ export class Stage {
     if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) { this.nextRun = this.time + 4; this.nextShoal = this.time + 1.5; } }
     if (this.L?.slot && !this.still) { await this.fetchArt('tarpon'); if (this.nextHatch < 0) this.nextHatch = this.time + 1; }
     if (this.L?.slot && !this.still) { await this.fetchArt('birds'); if (this.nextFlight < 0) this.nextFlight = this.time + FIRST_FLIGHT; }
+    if (this.L?.slot && !this.still) { await this.fetchArt('aircraft'); if (this.nextCraft < 0) this.nextCraft = this.time + FIRST_CRAFT; }
   }
 
   pointer(x: number, y: number, on: boolean): void {
@@ -298,6 +314,18 @@ export class Stage {
     this.strike(i, power, true);
   }
 
+  /** Open water to point at for someone who does not know it answers: clear of what floats, just below the far shore. */
+  waterAt(): { x: number; y: number } | null {
+    const { L } = this;
+    if (!L?.slot) return null;
+    const covers = L.covers?.() ?? [], hits = (x: number, y: number, boxes: readonly Box[]) => boxes.some(b => x + 70 > b.x && x - 70 < b.x + b.w && y + 2 > b.y && y - 36 < b.y + b.h), { taken } = this.water(L);
+    for (let y = this.horizon + 44; y < L.h; y += 12) {
+      for (let i = 0; i <= 20; i++) for (const x of [L.w * (.5 + i * .02), L.w * (.5 - i * .02)]) if (x > 74 && x < L.w - 74 && !hits(x, y, taken) && !hits(x, y, covers)) return { x, y };
+    }
+    const x = L.w / 2, y = this.raftBase + 14; // a small phone in the season: over the edge of the raft, as long as no words are there
+    return hits(x, y, covers) ? null : { x, y };
+  }
+
   /** Which buoy is under this point, or -1. */
   buoyAt(x: number, y: number): number {
     return this.buoys().findIndex(b => Math.abs(x - b.x) < b.h * BUOY_SHAPE / 2 && y > b.line - b.h * .9 && y < b.line + 6);
@@ -305,6 +333,7 @@ export class Stage {
 
   /** The campaign buoy or flag under this point, as a box in the scene. Flags are small, so a finger gets some room. */
   campaignAt(x: number, y: number, room = 4): Box | null {
+    if (!this.mood.campaign) return null;
     const b = this.buoys()[this.buoyAt(x, y)];
     if (b) return buoyBox(b);
     return this.covered(x, y) ? null : this.flags().find(f => x > f.x - room && x < f.x + f.w + room && y > f.y - room && y < f.y + f.h + room) ?? null;
@@ -312,6 +341,7 @@ export class Stage {
 
   /** The first campaign thing a keyboard can stand on. */
   campaignBox(): Box | null {
+    if (!this.mood.campaign) return null;
     const [b] = this.buoys();
     return b ? buoyBox(b) : this.flags().find(f => f.x > 0 && f.x + f.w < (this.L?.w ?? 0) && !this.covered(f.x + f.w / 2, f.y + f.h / 2)) ?? null;
   }
@@ -483,7 +513,7 @@ export class Stage {
       raft.hopV += (-260 * raft.hop - 9 * raft.hopV) * dt; raft.hop += raft.hopV * dt;
       for (const k of this.knock) { k.v += (-22 * k.a - 1.5 * k.v) * dt; k.a += k.v * dt; }
       if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
-      if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); }
+      if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); this.soar(L); this.road += trafficAt(this.clockHour).pace * dt; }
       for (const b of this.beads) { b.vy += (b.g ?? 900) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.floor && b.vy > 0 && (!b.g || Math.random() < .12)) this.ripple(b.x, b.floor, .25 + b.r * .03); }
       this.beads = this.beads.filter(b => b.y <= b.floor || b.vy <= 0);
     } else if (this.mood.danfo !== 'none') raft.x = this.berth(L);
@@ -501,9 +531,11 @@ export class Stage {
     return !s ? 0 : Math.min(L.w - this.raftW * .56, !this.beside ? s.x + s.w / 2 + this.raftW * .5 : s.x + s.w / 2 + s.h * .27 + this.raftW * .36);
   }
 
+  private get buoyArt(): Art { return this.mood.campaign ? 'buoy' : 'buoy-plain'; }
+
   private buoys(): Buoy[] {
     const L = this.L;
-    if (!L?.slot || !this.mood.campaign || !this.art.has('buoy')) return [];
+    if (!L?.slot || !this.art.has(this.buoyArt)) return [];
     const dock = this.dock(L), still = dock.x + this.ptr.cam * 14, bus = this.mood.danfo === 'none' ? 0 : this.berth(L) + this.raftW / 2;
     return buoyPlaces({
       w: L.w, horizon: this.horizon, near: this.raftBase - 2, tree: dock.line, words: this.beside && L.text ? L.text.right : null, margin: L.text ? L.text.left - 20 : 0,
@@ -674,6 +706,45 @@ export class Stage {
       this.quad(p, [-ax * unit, -ay * unit, (w - ax) * unit, (h - ay) * unit], [u / (columns * w), v / pic.h, (u + w) / (columns * w), (v + h) / pic.h]);
       p.f('uCut', 0);
     }
+  }
+
+  // ─── Aircraft ───
+
+  /** One plane or helicopter at a time, with empty sky before the next, and never into a flock. */
+  private soar(L: StageLayout): void {
+    const { craft } = this;
+    if (craft) {
+      if (craftGone(craft, this.time - craft.at, L.w)) { this.craft = null; this.nextCraft = this.time + quiet(Math.random); }
+      return;
+    }
+    if (this.nextCraft < 0 || this.time < this.nextCraft || this.flock.length || this.hurry > 6) return;
+    // In the open sky between whatever hangs from the nav and the words. They go behind both where they have to.
+    const above = this.bare ? this.top + 8 : Math.max(...this.bells.map(b => this.top + b.len + b.size * 1.3)), under = L.text?.top ?? above + 40;
+    const kind = craftFor(this.clockHour, this.lastCraft), y = under > above + 18 ? (above + under) / 2 : under + 37; // on a phone, in the gap under the badge
+    this.craft = launch(kind, this.time, L.w, y, this.horizon, Math.random);
+    this.lastCraft = kind;
+  }
+
+  private drawCraft(L: StageLayout, px: number, night: number): void {
+    const { craft: f, gl } = this, pic = this.art.get('aircraft'), show = this.painting(), mask = this.art.get('skyline'), { tint } = this.hour;
+    if (!f || !pic || !show) return;
+    const { w, h, body, cells } = SHEET, unit = f.size / body, t = this.time - f.at, { x: at, pose } = craftAt(f, t, L.w), x = at - this.ptr.cam * 5, [x0, y0, k] = this.frameOf(L, show.a);
+    const p = this.sprite(L, 0, this.horizon, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v4('uA', [1, 0, 0, 1]).v2('uT', x, f.y)
+      .v3('uGrade', tint.map(c => c * mix(1, .17, night)) as [number, number, number]);
+    if (mask) { gl.activeTexture(gl.TEXTURE0 + 3); gl.bindTexture(gl.TEXTURE_2D, mask.texture); gl.activeTexture(gl.TEXTURE0); p.i('uMask', 3).v4('uBehind', [x0, y0, 1 / (show.a.w * k), 1 / (show.a.h * k)]); }
+    const u0 = pose / cells, u1 = (pose + 1) / cells;
+    this.quad(p, [-w / 2 * unit, -h / 2 * unit, w / 2 * unit, h / 2 * unit], f.way > 0 ? [u0, 0, u1, 1] : [u1, 0, u0, 1]);
+    p.v4('uBehind', [0, 0, 0, 0]);
+    // Lamps show long before the machine does. By day only the landing light and the flashes can be made out.
+    const lamps = lampsAt(f, t, x, night), data = this.insectData, n = lamps.length;
+    lamps.forEach((lamp, i) => data.set(lamp, i * 8));
+    if (!n) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.insects.buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * 8);
+    this.p.lamp.use().v2('uRes', L.w, L.h).f('uMirror', 0).f('uLine', 0).f('uPx', px);
+    gl.bindVertexArray(this.insects.vao);
+    gl.drawArrays(gl.POINTS, 0, n);
+    gl.bindVertexArray(this.empty);
   }
 
   private drop(x: number, y: number, leap: Leap, vx: number, vy: number): void {
@@ -871,7 +942,7 @@ export class Stage {
     const { gl } = this, show = this.painting();
     if (!show) return;
     const { a, b, mix: k, lamps } = show, map = this.frameOf(L, a), { sun, moon } = this.hour, skyline = this.art.get('skyline'), face = this.art.get('moon');
-    const slot = L.slot as NonNullable<StageLayout['slot']>, size = Math.min(46, Math.max(26, L.w * .024)), climb = moon ?? 0;
+    const slot = L.slot as NonNullable<StageLayout['slot']>, size = Math.min(46, Math.max(26, L.w * .024)), climb = moon?.climb ?? 0, arc = (moon?.arc ?? 0) * Math.PI / 180, traffic = trafficAt(this.clockHour), { lamps: headlamps, tint } = this.hour;
     // The moon keeps to the gap between the words and the centrepiece, or above its shoulder on a phone.
     const moonX = this.beside && L.text ? Math.max(L.text.right + size, (L.text.right + slot.x + slot.w / 2 - slot.h * .24) / 2) : Math.min(L.w - size * 1.3, slot.x + slot.w / 2 + slot.h * .42);
     const high = this.beside ? this.top + L.bell * 1.7 + size : slot.y + size * .8, raft = this.danfo(), dock = this.dock(L);
@@ -882,7 +953,8 @@ export class Stage {
       .v4('uMap', map).f('uTime', this.still ? 4 : this.time).f('uMix', k).f('uNight', night).f('uLamps', lamps ? 1 : 0).f('uDrift', this.still ? 0 : 1).f('uStir', 2.3)
       .f('uFine', Math.max(0, Math.min(.9, -Math.log2(map[2] * 2 * mirror.w / L.w / a.light) - .15))) // thin cables on a small picture: a softer copy instead of a broken line
       .v4('uSun', [this.sunX, map[1] + sun.y * a.h * map[2], size * .8, sun.power]).v3('uSunCol', [1, .86 - .3 * sun.low, .66 - .46 * sun.low])
-      .v4('uMoonAt', [moonX - this.ptr.cam * 4, mix(this.horizon - size * .4, high, climb), size, face && moon !== null ? Math.min(1, climb * 5) : 0])
+      .v4('uMoonAt', [moonX - this.ptr.cam * 4, mix(this.horizon - size * .4, high, climb), size, face && moon ? moon.power : 0]).v4('uMoonTurn', turnUniform([-Math.cos(arc), Math.sin(arc)], moon?.turn ?? 180)) // we look north: it goes from right to left
+      .v4('uRoad', [this.still ? 60 : this.road, traffic.dense, headlamps, 1920 / (a.w * map[2]) * L.w / mirror.w / 2]).v3('uDay', tint.map(c => c * mix(1, .2, headlamps)) as [number, number, number])
       .v3('uFloat[0]', [dock.x, dock.line, dock.w / 2]).v3('uFloat[1]', raft ? [raft.x, this.raftBase - 3, raft.w / 2] : [0, 0, 0]);
     const buoys = this.buoys();
     const canoe = this.canoe();
@@ -915,6 +987,7 @@ export class Stage {
     }
     gl.bindVertexArray(this.empty);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (!mirror) this.drawCraft(L, px, night);
     this.drawBirds(L, mirror, night);
     this.drawCanoe(L, mirror, night);
     const buoys = this.buoys();
@@ -959,6 +1032,12 @@ export class Stage {
         const p = this.sprite(L, mirror ? 1 : 0, dock.line, art).f('uKind', 0).f('uGlow', (tree ? .9 * glow : .25 * lit)).f('uWave', glow * Math.min(1.4, this.beat)).f('uFlash', tree ? 0 : .04).f('uAlpha', alpha)
           .f('uLean', -this.lean * .035 / h * (tree ? 1 : .35)).v4('uA', stand).v2('uT', at[0] + (tree ? 0 : w * .07), at[1]).v3('uGrade', tint);
         this.quad(p, [-w / 2, -h, w / 2, h * .006], [0, 0, 1, 1]);
+        const words = tree ? null : this.writing();
+        if (words) { // on the tag, which hangs where it hangs in the picture
+          const [x0, y0, x1, y1] = TAG.map((v, i) => i % 2 ? (v / pic.h - 1) * h * 1.006 + h * .006 : (v / pic.w - .5) * w);
+          this.gl.bindTexture(this.gl.TEXTURE_2D, words.texture);
+          this.quad(p.f('uGlow', 0), [x0, y0, x1, y1], [0, 0, 1, 1]);
+        }
         p.f('uLean', 0).f('uAlpha', 1);
       });
       return;
@@ -979,6 +1058,23 @@ export class Stage {
       this.quad(p, [cell.x - w / 2, mid - half, cell.x + w / 2, mid + half], [u + .001, 0, u + .099, 1]);
     }
     p.f('uLean', 0);
+  }
+
+  /** The day of the year on the tag of the mug, written for the date so that it is always right. */
+  private writing(): Picture | null {
+    const { tag, piece } = this.mood, words = tag?.join(' ') ?? '';
+    if (piece !== 'mug' || !tag) return null;
+    if (this.tag?.words !== words) {
+      const { gl } = this, [x0, y0, x1, y1] = TAG, w = (x1 - x0) * 3, h = (y1 - y0) * 3, page = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = page.getContext('2d');
+      if (!pen) return null;
+      pen.translate(w / 2, h / 2); pen.rotate(TAG_LEAN); pen.fillStyle = '#0c1a30'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+      tag.forEach((line, i) => { pen.font = `800 ${h * .31}px Outfit, Arial, sans-serif`; const fit = Math.min(1, w * .84 / pen.measureText(line).width); pen.font = `800 ${h * .31 * fit}px Outfit, Arial, sans-serif`; pen.fillText(line, 0, (i - .5) * h * .37); });
+      if (this.tag) gl.deleteTexture(this.tag.pic.texture);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      this.tag = { words, pic: pictureOf(gl, page) };
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
+    return this.tag?.pic ?? null;
   }
 
   /** Draws a thing in daylight, and over it the same thing with its lamps on as they come up. */
@@ -1039,7 +1135,7 @@ export class Stage {
   }
 
   private drawBuoys(L: StageLayout, mirror: boolean, night: number, buoys: Buoy[], here: (b: Buoy) => boolean): void {
-    const pic = this.art.get('buoy'), { tint } = this.hour;
+    const pic = this.art.get(this.buoyArt), { tint } = this.hour;
     if (!pic) return;
     buoys.forEach((b, i) => {
       if (!here(b)) return;

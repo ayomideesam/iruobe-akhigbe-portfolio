@@ -92,13 +92,17 @@ export async function loadPicture(gl: GL, url: string, signal: AbortSignal, ligh
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
   signal.throwIfAborted();
+  const picture = pictureOf(gl, bitmap, light);
+  bitmap.close();
+  return picture;
+}
+
+export function pictureOf(gl: GL, source: ImageBitmap | HTMLCanvasElement, light = 1): Picture {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
   smooth(gl);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.generateMipmap(gl.TEXTURE_2D);
-  const picture = { texture, w: bitmap.width / light, h: bitmap.height / light, light };
-  bitmap.close();
-  return picture;
+  return { texture, w: source.width / light, h: source.height / light, light };
 }

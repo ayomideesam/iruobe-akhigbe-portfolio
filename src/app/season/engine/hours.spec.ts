@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { moonTurn } from './moon';
 import { besideWords, LIT, hourAt, swell, clockOf, dayFrom } from './hours';
 
 describe('the hours of the lagoon', () => {
@@ -38,7 +39,16 @@ describe('the hours of the lagoon', () => {
     expect(hourAt(18).sun.x).toBeLessThan(.3);
     expect(hourAt(8.5).sun.y).toBeLessThan(hourAt(7).sun.y);
     expect(hourAt(18).sun.y).toBeGreaterThan(hourAt(17).sun.y);
-    for (let hour = 0; hour < 24; hour += .1) { const h = hourAt(hour); expect(h.moon !== null && h.sun.power > 0, `at ${hour}`).toBe(false); }
+    for (let turn = 0; turn < 360; turn += 15) for (let hour = 0; hour < 24; hour += .1) { const h = hourAt(hour, turn); expect(h.moon !== null && h.sun.power > 0, `at ${hour}`).toBe(false); }
+  });
+
+  it('should show the moon that is really up that night, not a full one every night', () => {
+    const night = (day: string, clock: number) => hourAt(clock, moonTurn(new Date(`${day}T${String(Math.floor(clock)).padStart(2, '0')}:00:00+01:00`))).moon;
+    expect(night('2026-12-30', 20), 'the last quarter rises about midnight').toBeNull();
+    expect(night('2026-12-31', 3)!.climb).toBeGreaterThan(.4);
+    expect(night('2027-01-07', 21), 'new moon').toBeNull();
+    expect(night('2027-01-22', 22)!.climb).toBeGreaterThan(.6);
+    expect(night('2027-01-15', 20)!.climb).toBeGreaterThan(.6);
   });
 
   it('should float things by a few pixels and about a degree', () => {
