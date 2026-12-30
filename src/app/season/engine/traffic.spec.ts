@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECK, deckAt, trafficAt } from './traffic';
+import { CAR, DECK, PAINTS, TRAFFIC_GLSL, deckAt, trafficAt } from './traffic';
 
 describe('the traffic', () => {
   it('should never stop, day or night', () => {
@@ -19,5 +19,17 @@ describe('the traffic', () => {
   it('should drive on the deck, which climbs to the right', () => {
     for (let i = 1; i < DECK.length; i++) { expect(DECK[i][0]).toBeGreaterThan(DECK[i - 1][0]); expect(DECK[i][1]).toBeLessThan(DECK[i - 1][1]); }
     expect(deckAt(1604)).toBeCloseTo(575 - 10 * 4 / 66, 0);
+  });
+  it('should keep its lamps on the car, not out in front of it or behind', () => {
+    for (const at of [CAR.head, CAR.tail]) { expect(at).toBeLessThan(CAR.half); expect(at + CAR.spot).toBeLessThan(CAR.half + .25); }
+  });
+  it('should paint cars in colours, with Lagos yellow among them', () => {
+    expect(PAINTS.reduce((sum, [share]) => sum + share, 0)).toBeCloseTo(1, 5);
+    const bright = PAINTS.filter(([, c]) => Math.max(...c) - Math.min(...c) > .25);
+    expect(bright.reduce((sum, [share]) => sum + share, 0)).toBeGreaterThan(.3);
+  });
+  it('should light no lamp by day: every lamp waits for the dark', () => {
+    expect(TRAFFIC_GLSL).toContain('c+=on*out_*(lamps.x');
+    expect(TRAFFIC_GLSL).toContain('on=smoothstep(late,late+.35,uRoad.z)');
   });
 });

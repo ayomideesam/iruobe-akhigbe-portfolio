@@ -82,6 +82,9 @@ void main(){
       float over=deck(q.x)-q.y, tall=covered(q.x); if(over>0.&&over<tall) px.y-=2.*(tall-over)*uMap.z*uPic.y/1080.;
     }
     c=view(px,uFine);
+    if(uNight>0.&&q.x>1197.&&!leg(q)){ // after dark the painting has a trail of lamps along the edge of the deck that never moves: clean parapet from below goes over it
+      float under=q.y-deck(q.x); if(under>-1.&&under<TRAIL) c=mix(c,view(vec2(px.x,px.y+2.*(TRAIL-max(under,0.))*uMap.z*uPic.y/1080.),uFine),uNight*smoothstep(-1.,.3,under)*smoothstep(TRAIL,TRAIL-.8,under));
+    }
     vec2 uv=(px-uMap.xy)/uMap.z/uPic; vec3 lit=textureLod(uTex2,uv,uFine).rgb, around=textureLod(uTex2,clamp(uv,.002,.998),5.).rgb;
     // Only small lamps flicker. What is a lamp is read from the painting that has them lit: a sunset sky is brighter than that whole painting.
     float warm=smoothstep(.16,.5,min(max(c.r,c.g),max(lit.r,lit.g))-max(around.r,around.g))*step(c.b,c.r+.05)*street(uv);
