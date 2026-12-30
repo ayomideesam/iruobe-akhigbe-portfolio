@@ -1,4 +1,4 @@
-import { BIRDS, Flyer, HABITS, Kind, Sky, flight, flyerAt, gone, kindAt, strikes } from './birds';
+import { BIRDS, Flyer, HABITS, Kind, Sky, flight, flyerAt, gone, kindAt, startle, strikes } from './birds';
 
 const dice = (seed: number) => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const sky: Sky = { w: 1440, horizon: 578, top: 200, eye: 1.24, scale: 1 };
@@ -61,5 +61,47 @@ describe('a kingfisher', () => {
     let worst = 0;
     for (let t = 0; t < up + 5; t += .01) { const a = flyerAt(fisher, t), b = flyerAt(fisher, t + .01); worst = Math.max(worst, Math.hypot(a.x - b.x, a.y - b.y)); }
     expect(worst / .01 / fisher.metre).toBeLessThan(11); // metres a second
+  });
+});
+
+describe('startle()', () => {
+  const step = .05, seen = (f: Flyer, from: number, long = 9) => Array.from({ length: long / step }, (_, i) => flyerAt(f, from + i * step));
+  const alone = (kind: Kind, seed: number) => flight(kind, 0, sky, dice(seed * 7919))[0];
+
+  it.each(['egret', 'kite', 'bat'] as const)('should send the %s up and on, without a jump and no faster than it could fly', kind => {
+    for (let seed = 1; seed < 12; seed++) {
+      const calm = alone(kind, seed), f = startle(calm, 4, .2, sky.top, dice(seed)), way = seen(f, 3.8), last = flyerAt(f, 11), would = flyerAt(calm, 11);
+      expect(flyerAt(f, 4.1)).toEqual(flyerAt(calm, 4.1)); // it has not noticed yet
+      expect(last.x).toBeGreaterThan(would.x); expect(last.y).toBeLessThanOrEqual(would.y + 1);
+      way.forEach((p, i) => {
+        if (!i) return;
+        const metres = (p.x - way[i - 1].x) / calm.metre / step;
+        expect(metres).toBeGreaterThan(HABITS[kind].speed * .5); expect(metres).toBeLessThan(HABITS[kind].speed * 1.45);
+        expect(Math.abs(p.y - way[i - 1].y) / calm.metre / step).toBeLessThan(6);
+      });
+      expect(Math.min(...way.map(p => p.y))).toBeGreaterThan(sky.top - 40);
+    }
+  });
+
+  it('should beat harder while it climbs', () => {
+    const calm = alone('egret', 3), changes = (f: Flyer) => Array.from({ length: 600 }, (_, i) => flyerAt(f, 4 + i * .005)).filter((p, i, all) => i && p.pose !== all[i - 1].pose).length;
+    expect(changes(startle(calm, 4, 0, sky.top, dice(3)))).toBeGreaterThan(changes(calm));
+  });
+
+  it('should frighten a bird only once', () => {
+    const f = startle(alone('egret', 2), 3, 0, sky.top, dice(2));
+    expect(startle(f, 5, 0, sky.top, dice(9))).toBe(f);
+  });
+
+  it('should make a hovering kingfisher give up its fish from where it is, and leave a diving one alone', () => {
+    const f: Flyer = { ...alone('kingfisher', 5), fish: { x: 700, line: 640 } }, [down, up] = strikes(f) as [number, number], hovering = down - 2.5;
+    expect(flyerAt(f, hovering).hovers).toBe(true);
+    const off = startle(f, hovering, 0, sky.top, dice(5)), before = flyerAt(f, hovering), after = flyerAt(off, 0), way = seen(off, 0);
+    expect(strikes(off)).toBeNull();
+    expect(after.x).toBeCloseTo(before.x, 0); expect(after.y).toBeCloseTo(before.y, 0);
+    way.forEach((p, i) => { if (i) { const v = (p.x - way[i - 1].x) / f.metre / step; expect(v).toBeGreaterThan(-1); expect(v).toBeLessThan(HABITS.kingfisher.speed * 1.45); } });
+    expect((way[2].x - way[0].x) / f.metre / (2 * step)).toBeLessThan(HABITS.kingfisher.speed * .5); // it gathers speed, it does not start with it
+    expect(startle(f, down - .05, 0, sky.top, dice(5))).toBe(f);
+    expect(startle(f, up - .1, 0, sky.top, dice(5))).toBe(f);
   });
 });

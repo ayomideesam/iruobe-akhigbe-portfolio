@@ -56,6 +56,8 @@ export interface Flyer {
   phase: number; beat: number; pace: number;
   /** Where a kingfisher stops to fish: the place across the screen, and the water under it. */
   fish?: { x: number; line: number };
+  /** Something startled it: when, in seconds after it came in, how many pixels it climbs, and how much of its speed it has yet to pick up, 0 to 1. */
+  alarm?: { at: number; climb: number; lag: number };
 }
 export interface Sky { w: number; /** The horizon, and the highest free line under the bells. */ horizon: number; top: number; /** Height of the viewer's eye above the water, in metres. */ eye: number; /** Size of things on this screen: 1 on a laptop. */ scale: number; }
 export interface Pose { x: number; y: number; angle: number; /** Column in the sheet. */ pose: number; hovers: boolean; /** Centred on the body, as the dive is. */ dive: boolean; hidden: boolean }
@@ -88,8 +90,37 @@ export function strikes(f: Flyer): [down: number, up: number] | null {
 
 const wing = (f: Flyer, t: number, rate = f.beat) => { const { poses } = HABITS[f.kind]; return Math.floor(((t * rate + f.phase) % 1) * poses) % poses; };
 
+/**
+ * A startled bird beats harder, lifts its bill, climbs and hurries on, at most a third faster than it was: 14 m/s for an egret, and as long
+ * as its breath lasts. Bats throw themselves up and down as well. It is a guess at how much, there is no measurement of these four over a lagoon.
+ */
+const HURRY = .28, EFFORT = .4, WINDED = 4;
+export function startle(f: Flyer, t: number, delay: number, top: number, random: () => number): Flyer {
+  if (f.alarm) return f;
+  const lift = (y: number) => Math.min(f.metre * (2.4 + random() * 2.8), Math.max(0, y - top));
+  if (!f.fish) return { ...f, alarm: { at: t + delay, climb: lift(f.y), lag: 0 } };
+  // A kingfisher that has not dropped yet gives up its fish. One that is falling, or under water, has heard nothing.
+  const [down, up] = strikes(f) as [number, number], start = down - falling(f), brake = start - HOVER - BRAKE;
+  if (t >= start && t < up + CLIMB || t < 0) return f;
+  const now = flyerAt(f, t), left: Flyer = { ...f, fish: undefined, at: f.at + t, x: now.x, y: 0, phase: f.phase + t * f.beat };
+  left.y = now.y - cruise(left, 0).y;
+  return { ...left, alarm: { at: 0, climb: lift(now.y), lag: t > up ? 0 : Math.max(0, Math.min(1, (t - brake) / BRAKE)) } };
+}
+
 /** One animal, `t` seconds after its flock came in. */
 export function flyerAt(f: Flyer, t: number): Pose {
+  const now = cruise(f, t), s = f.alarm ? t - f.alarm.at : 0;
+  if (!f.alarm || s <= 0) return now;
+  const { climb, lag } = f.alarm, settle = (time: number) => 1 - Math.exp(-s / time), extra = f.pace * (HURRY * (s - .6 * settle(.6)) - lag * .7 * settle(.7));
+  const jink = f.kind === 'bat' ? Math.sin(s * 6.5 + f.phase * 2) * f.metre * .45 * Math.min(1, s * 3) * Math.exp(-s / 1.3) : 0;
+  return {
+    ...now, x: now.x + extra, y: now.y - climb * (1 - (1 + s / .7) * Math.exp(-s / .7)) + jink, angle: now.angle - .36 * s / .45 * Math.exp(1 - s / .45),
+    pose: f.kind === 'kite' && s > WINDED ? now.pose : wing(f, t + EFFORT * WINDED * settle(WINDED))
+  };
+}
+
+/** The same, left in peace. */
+function cruise(f: Flyer, t: number): Pose {
   const x = f.x + f.pace * t, beat = (t * f.beat + f.phase) * Math.PI * 2, plain = { dive: false, hidden: false, hovers: false };
   // Holds its wings out and leans on the wind, with a few beats now and then.
   if (f.kind === 'kite') return { ...plain, x, y: f.y + Math.sin(t * .5 + f.phase) * f.metre * .5, angle: Math.cos(t * .5 + f.phase) * .05, pose: (t + f.phase) % 8 < 1.5 ? wing(f, t) : 1 };

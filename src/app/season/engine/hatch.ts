@@ -19,7 +19,7 @@ export interface Dancer {
 }
 /** A fish and the fly it takes. */
 export interface Strike { fly: number; leap: Leap; down: number; take: number }
-export interface Hatch { at: number; end: number; x: number; line: number; metre: number; flies: Dancer[]; strikes: Strike[] }
+export interface Hatch { at: number; end: number; x: number; line: number; metre: number; flies: Dancer[]; strikes: Strike[]; /** A hand came down among them. */ shoo?: { at: number; x: number; y: number } }
 
 const between = (a: number, b: number, k: number) => a + (b - a) * k;
 const smooth = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
@@ -37,7 +37,11 @@ export function flyAt(hatch: Hatch, i: number, time: number): { x: number; y: nu
   // They climb and sink again at the same speed, straight up and down.
   const x = hatch.x + (f.x + .05 * Math.sin(t * 1.7 + f.start * 3)) * metre, y = hatch.line - (f.high + f.climb * Math.sin(t * f.pace + f.start)) * metre;
   const seen = smooth((t - i * .22) / 1.4) * smooth((hatch.end - time) / 1.4), strike = hatch.strikes.find(s => s.fly === i);
-  if (!strike || time <= strike.down) return { x, y, seen };
+  if (!strike || time <= strike.down) {
+    if (!hatch.shoo || time <= hatch.shoo.at) return { x, y, seen };
+    const dx = x - hatch.shoo.x, dy = y - hatch.shoo.y - .25 * metre, far = Math.max(1, Math.hypot(dx, dy)), fled = .7 * metre * (1 - Math.exp(-(time - hatch.shoo.at) / .4)); // away from it, and up
+    return { x: x + dx / far * fled, y: Math.min(hatch.line - .05 * metre, y + dy / far * fled), seen };
+  }
   if (time >= strike.take) return null;
   const k = (time - strike.down) / (strike.take - strike.down), to = mouthAt(strike.leap), sink = smooth(k), flutter = Math.sin(Math.PI * k) * .05 * metre;
   return { x: between(x, to.x, sink) + flutter * Math.sin(t * 7), y: between(y, to.y, sink) + flutter * .5 * Math.sin(t * 9.4), seen };
@@ -80,6 +84,15 @@ export function openHatch(at: number, water: Lagoon, closest: number, random: ()
     if (taken.every(b => b.behind !== undefined && line > b.behind || a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h)) return hatch;
   }
   return null;
+}
+
+/** A hand in the water near them. They go, and only a fish that has already chosen its fly still comes up. */
+export function shoo(h: Hatch, time: number, x: number, y: number): boolean {
+  if (h.shoo || Math.abs(x - h.x) > h.metre * 1.1 || y < h.line - h.metre * 1.7 || y > h.line + h.metre * .7) return false;
+  h.shoo = { at: time, x, y };
+  h.strikes = h.strikes.filter(s => time > s.down);
+  h.end = Math.min(h.end, Math.max(time + 1.4, ...h.strikes.map(s => s.take + .5)));
+  return true;
 }
 
 /** Seconds of quiet water between two hatches. */

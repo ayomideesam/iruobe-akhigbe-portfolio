@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TAKE, flyAt, hatchAt, lull, mouthAt, openHatch, space } from './hatch';
+import { TAKE, flyAt, hatchAt, lull, mouthAt, openHatch, shoo, space } from './hatch';
 import { Lagoon, MULLET, mulletAt, openRun } from './mullet';
 
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -94,4 +94,34 @@ describe('openHatch()', () => {
   });
 
   it('should not leave the water quiet for long', () => { expect(lull(() => 1)).toBeLessThan(8); });
+});
+
+describe('shoo()', () => {
+  const dance = () => hatchAt(10, 700, 720, 90, 1, dice(7919));
+
+  it('should send the flies off without a jump, and never into the water', () => {
+    const h = dance();
+    expect(shoo(h, 12, 700, 690)).toBe(true);
+    for (let i = 0; i < h.flies.length; i++) for (let t = 11.9; t < 13; t += .01) {
+      const a = flyAt(h, i, t), b = flyAt(h, i, t + .01);
+      if (!a || !b) continue;
+      expect(Math.hypot(a.x - b.x, a.y - b.y) / h.metre / .01).toBeLessThan(2.5); // metres a second
+      expect(b.y).toBeLessThan(h.line);
+    }
+    expect(h.flies.every((_, i) => (flyAt(h, i, 15)?.seen ?? 0) < .01)).toBe(true);
+  });
+
+  it('should still let a fish take the fly it has already chosen', () => {
+    const h = dance(), [first] = h.strikes;
+    shoo(h, first.down + .1, 700, 690);
+    expect(h.strikes).toEqual([first]);
+    expect(h.end).toBeGreaterThan(first.take);
+    expect(flyAt(h, first.fly, first.take)).toBeNull();
+  });
+
+  it('should not notice a hand far away', () => {
+    const h = dance(), all = h.strikes;
+    expect(shoo(h, 12, 1100, 700)).toBe(false);
+    expect(h.strikes).toBe(all);
+  });
 });

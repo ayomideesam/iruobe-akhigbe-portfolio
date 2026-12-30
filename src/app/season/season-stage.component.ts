@@ -11,6 +11,7 @@ import { LAST_CAMPAIGN_DAY, sceneryOf } from './engine/art';
 import { moonTurn } from './engine/moon';
 import { DAY_RUN, LIGHTS, clockOf, dayFrom, hourOf } from './engine/hours';
 import { Box, Stage, StageLayout } from './engine/stage';
+import { WaterSound } from './engine/water-sound';
 import { Anchor, ElectionCardComponent } from './election-card.component';
 
 /** Anything the visitor may be trying to use. The scene never steals its clicks. */
@@ -41,6 +42,7 @@ export function boxed(el: Element): Element[] {
     <canvas #canvas aria-hidden="true"></canvas>
     @if (hint(); as h) { <span class="hint" aria-hidden="true" [style.left.px]="h.x" [style.top.px]="h.y"><i></i><b>Tap the water</b></span> }
     <span #bubble class="bubble" aria-hidden="true" [class.show]="calling()">2027! 2027! Enter with your change!</span>
+    <span #hello class="bubble hello" aria-hidden="true" [class.show]="greeting()">How far!</span>
     @if (votes()) {
       <!-- The buoys and flags are paint. This is where a keyboard finds them. -->
       <button #vote type="button" class="vote" aria-label="Nigeria votes on Saturday 16 January 2027. More" (focus)="standOnVote()" (click)="openVote()"></button>
@@ -61,6 +63,7 @@ export function boxed(el: Element): Element[] {
       opacity: 0; transition: opacity .4s; will-change: transform;
     }
     .bubble.show { opacity: 1; }
+    .hello { padding: 5px 11px; }
     /* A finger taps the water, for whoever has not found out that it answers. */
     .hint { position: absolute; display: grid; justify-items: center; width: 132px; margin: -33px 0 0 -66px; animation: tell 7s both; }
     .hint b { padding: 7px 12px; border-radius: 99px; font: 600 13px/1.2 Sora, sans-serif; color: #fff; background: rgba(6, 18, 38, .82); white-space: nowrap; }
@@ -81,7 +84,11 @@ export class SeasonStageComponent implements AfterViewInit {
   private get shell(): HTMLElement | null { return this.host.closest<HTMLElement>('.app-shell'); }
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly bubble = viewChild.required<ElementRef<HTMLElement>>('bubble');
+  private readonly hello = viewChild.required<ElementRef<HTMLElement>>('hello');
   protected readonly calling = signal(false);
+  /** Somebody in the canoe calls back. */
+  protected readonly greeting = signal(false);
+  private greetUntil = 0;
   /** Where a phone is shown that the water answers to a touch. */
   protected readonly hint = signal<{ x: number; y: number } | null>(null);
   /** Something in the scene speaks of the election. */
@@ -91,6 +98,7 @@ export class SeasonStageComponent implements AfterViewInit {
 
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly chimes = new Chimes();
+  private readonly water = new WaterSound();
   private stage: Stage | null = null;
   private box = { w: 0, h: 0 };
   private raf = 0;
@@ -112,6 +120,7 @@ export class SeasonStageComponent implements AfterViewInit {
       cancelAnimationFrame(this.raf);
       this.stopTune();
       this.setCursor('');
+      this.water.destroy();
       this.chimes.destroy();
       this.stage?.destroy();
       this.season.sceneReady.set(false);
@@ -130,7 +139,7 @@ export class SeasonStageComponent implements AfterViewInit {
       this.fieldDay = day;
       this.season.fieldMood.set(this.field);
     });
-    effect(() => { this.chimes.muted = this.season.muted(); });
+    effect(() => { this.chimes.muted = this.water.muted = this.season.muted(); });
     this.onRequest(this.season.horns, () => this.chimes.horn());
     this.onRequest(this.season.plays, () => this.play());
     this.onRequest(this.season.days, () => void this.runDay());
@@ -147,6 +156,8 @@ export class SeasonStageComponent implements AfterViewInit {
         return;
       }
       this.stage.onRing = (bell, velocity) => this.chimes.ring(bell, velocity);
+      // Fish leap whether or not anyone is playing. They are only heard while the water is.
+      this.stage.onSound = (what, across, near) => { if (what !== 'fish' || this.water.awake) this.water.play(what, across, near); };
       this.tellTime();
       this.destroyed(everyMinute(() => { this.tellTime(); this.draw(); }));
       this.listen();
@@ -171,7 +182,7 @@ export class SeasonStageComponent implements AfterViewInit {
     this.lastDay = day;
     stage.setMood({ ...scenery, dark });
     this.measure();
-    if (!home) { this.season.sceneReady.set(false); this.endDay(); }
+    if (!home) { this.season.sceneReady.set(false); this.endDay(); this.water.hush(.6); }
     this.draw();
     // The hero fades up on load. Measure again once it has settled.
     const hero = this.season.hero();
@@ -241,7 +252,10 @@ export class SeasonStageComponent implements AfterViewInit {
     const call = !!d?.parked && now % 15000 < 5000; // a conductor calls, then waits
     if (call !== this.calling()) this.calling.set(call);
     if (d && call) this.bubble().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - 290, d.x - d.w * .1))}px, ${d.y - 34}px)`;
-    if (!this.still) this.draw();
+    const greets = now < this.greetUntil, crew = greets ? stage.crew() : null;
+    if (!!crew !== this.greeting()) this.greeting.set(!!crew);
+    if (crew) this.hello().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - 90, crew.x - 12))}px, ${crew.y - 34}px)`;
+    if (!this.still || greets) this.draw();
   };
 
   private draw(): void {
@@ -265,14 +279,15 @@ export class SeasonStageComponent implements AfterViewInit {
       stage.pointer(x, y, y < this.box.h);
       const news = free(e) && !!this.season.hero() && !!stage.campaignAt(x, y);
       if (e.pointerType === 'mouse') card?.over(news ? () => this.inWindow(stage.campaignAt(x, y)) : null);
-      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.buoyAt(x, y) >= 0 || stage.overPiece(x, y)));
+      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.buoyAt(x, y) >= 0 || stage.birdAt(x, y) || stage.overPiece(x, y) || stage.canoeUnder(x, y)));
       this.setCursor(hot ? 'pointer' : '');
     }, on);
     document.addEventListener('pointerleave', () => { this.stage?.pointer(-1e4, -1e4, false); this.voteCard()?.over(null); }, on);
     // Browsers only allow sound after a press, so any press on the page prepares it.
     let touch = false;
-    addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; this.chimes.unlock(); }, on);
-    addEventListener('keydown', () => this.chimes.unlock(), on);
+    addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; this.unlock(); }, on);
+    addEventListener('pointerup', () => this.unlock(), on); // for a finger, this is the press that counts
+    addEventListener('keydown', () => this.unlock(), on);
     addEventListener('click', e => {
       if (!free(e) || this.voteCard()?.contains(e.target)) return;
       const { x, y } = at(e), stage = this.stage as Stage, bell = stage.bellAt(x, y);
@@ -281,17 +296,19 @@ export class SeasonStageComponent implements AfterViewInit {
       else if (stage.overDanfo(x, y)) { stage.honk(); this.chimes.horn(); }
       else if (stage.campaignAt(x, y, touch ? 12 : 4)) {
         const buoy = stage.buoyAt(x, y);
-        if (buoy >= 0) stage.knockBuoy(buoy);
+        if (buoy >= 0) { this.water.wake(); stage.knockBuoy(buoy); }
         if (touch) this.voteCard()?.show(null, true);
       }
-      else if (stage.buoyAt(x, y) >= 0) stage.knockBuoy(stage.buoyAt(x, y)); // a plain one, after the campaign
+      else if (stage.buoyAt(x, y) >= 0) { this.water.wake(); stage.knockBuoy(stage.buoyAt(x, y)); } // a plain one, after the campaign
+      else if (stage.birdAt(x, y, touch ? 36 : 24)) { this.water.wake(); stage.startle(x, y); this.learnt(); }
       else if (stage.overPiece(x, y)) this.play();
-      else if (stage.splash(x, y)) this.learnt();
+      else if (stage.canoeUnder(x, y, touch ? 14 : 6)) { this.water.wake(); stage.hail(); this.greetUntil = performance.now() + 2400; this.learnt(); }
+      else if (stage.splash(x, y)) { this.water.wake(); this.learnt(); }
       this.draw();
     }, on);
-    document.addEventListener('visibilitychange', () => this.draw(), on);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.water.hush(.3); this.draw(); }, on);
 
-    const seen = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.draw(); });
+    const seen = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; if (!this.onScreen) this.water.hush(1.5); this.draw(); });
     seen.observe(canvas);
     let frame = 0;
     const resized = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { this.measure(); this.draw(); }); });
@@ -301,6 +318,8 @@ export class SeasonStageComponent implements AfterViewInit {
 
   private readonly destroyRef = inject(DestroyRef);
   private destroyed(run: () => void): void { this.destroyRef.onDestroy(run); }
+
+  private unlock(): void { this.chimes.unlock(); this.water.use(this.chimes.audio); }
 
   private setCursor(value: string): void {
     if (value !== this.cursor) document.documentElement.style.cursor = this.cursor = value;

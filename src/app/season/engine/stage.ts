@@ -1,8 +1,8 @@
 import { Craft, FIRST_CRAFT, Flight, SHEET, craftAt, craftFor, craftGone, lampsAt, launch, quiet } from './aircraft';
 import { Art, HORIZON, SMALL_BELOW, artFor, artUrl, fitPainting, garlandHeight, horizonAt } from './art';
-import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, gone, kindAt, pause, strikes } from './birds';
+import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, gone, kindAt, pause, startle, strikes } from './birds';
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
-import { Hatch, TARPON, flyAt, lull, openHatch } from './hatch';
+import { Hatch, TARPON, flyAt, lull, openHatch, shoo } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture, pictureOf } from './gl';
@@ -10,6 +10,7 @@ import { Hour, LIT, besideWords, hourAt, swell } from './hours';
 import { turnUniform } from './moon';
 import * as S from './shaders';
 import { trafficAt } from './traffic';
+import { Heard } from './water-sound';
 
 /** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
 export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug' | 'none';
@@ -115,6 +116,8 @@ const spring = (k: number) => k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.exp(-6 * k) * M
  */
 export class Stage {
   onRing: (bell: number, velocity: number) => void = () => undefined;
+  /** Something on the water was heard: what, where across the scene from 0 to 1, and how near from 0 to 1. */
+  onSound: (what: Heard, across: number, near: number) => void = () => undefined;
 
   private readonly gl: GL;
   private readonly p: Record<'lagoon' | 'sprite' | 'steam' | 'bead' | 'insect' | 'lamp' | 'ring' | 'fire' | 'bright' | 'blur' | 'comp', Program>;
@@ -168,6 +171,9 @@ export class Stage {
   private quality = 0; private slow = 0;
   /** When the canoe first set out. */
   private setOut = -1;
+  /** How far the stroke of its crew has come, in seconds, until when they rest, and how the boat rocks. */
+  private stroke = 0; private restUntil = -1;
+  private readonly rock = { a: 0, v: 0 };
   private leaps: Leap[] = [];
   private nextRun = -1;
   /** Fish far out. They come and go whatever the near ones do. */
@@ -359,6 +365,10 @@ export class Stage {
     if (!this.L?.slot || y < this.horizon + 10) return false;
     const near = Math.min(1.5, .35 + (y - this.horizon) / 150);
     this.ripple(x, y, near); setTimeout(() => this.ripple(x, y, near * .6), 190);
+    this.hear('splash', x, near / 1.5);
+    if (this.hatch) shoo(this.hatch, this.time, x, y);
+    const boat = this.canoe(), off = boat ? Math.hypot(x - boat.x, (y - boat.line) * 3) / boat.hull : 9;
+    if (boat && off < 1.6) this.rock.v += (x < boat.x ? 1 : -1) * 2.2 * (1 - off / 1.6);
     // The first touch always startles a fish, later ones now and then.
     if (this.art.has('mullet') && !this.leaps.length && !this.still && (this.taps++ === 0 || Math.random() < .34)) {
       const line = Math.max(y, mix(this.horizon, this.raftBase, .5));
@@ -372,7 +382,47 @@ export class Stage {
     const b = this.buoys()[i];
     if (!b || this.still) return;
     this.knock[i].v += 2.6;
+    this.hear('buoy', b.x, Math.min(1, b.h / 200));
     this.ripple(b.x, b.line, 1.3 * b.h / 150);
+  }
+
+  private hear(what: Heard, x: number, near: number): void { this.onSound(what, x / (this.L?.w ?? 1), Math.max(0, Math.min(1, near))); }
+
+  /** Whether there is a bird under this point, with some room round it for a finger. */
+  birdAt(x: number, y: number, room = 14): boolean {
+    return this.flock.some(f => { const now = flyerAt(f, this.time - f.at); return !now.hidden && Math.hypot(now.x - x, now.y - y) < Math.max(room, f.size * .7); });
+  }
+
+  /** The nearest bird takes fright, and the fright runs through the flock. */
+  startle(x: number, y: number): void {
+    const birds = this.flock, { length } = birds.filter(f => !f.alarm);
+    this.flock = birds.map(f => {
+      const t = this.time - f.at, now = flyerAt(f, t);
+      return startle(f, t, Math.min(.7, Math.hypot(now.x - x, now.y - y) / f.metre / 26) + Math.random() * .07, this.skyTop, Math.random);
+    });
+    if (length) this.hear('wings', x, .3 + .7 * Math.min(1, length / 6));
+  }
+
+  /** The canoe under this point, unless the words are over it. */
+  canoeUnder(x: number, y: number, room = 6): boolean {
+    const c = this.canoe();
+    if (!c || Math.abs(x - c.x) > c.hull / 2 + room || y > c.line + room + 4 || y < c.line - c.hull * CANOE.h / CANOE.hull - room) return false;
+    return !this.L?.covers?.().some(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+  }
+
+  /** A hand on the boat: it rocks, and the two on board stop to look. */
+  hail(): void {
+    const c = this.canoe();
+    if (!c) return;
+    this.restUntil = this.time + 2.6;
+    if (!this.still) { this.rock.v += 2.4; this.ripple(c.x - c.hull * .3, c.line, .45); this.ripple(c.x + c.hull * .35, c.line, .4); }
+    this.hear('canoe', c.x, .6);
+  }
+
+  /** Where somebody on board would be heard from: over their heads. */
+  crew(): { x: number; y: number } | null {
+    const c = this.canoe();
+    return c && { x: c.x, y: c.line - c.hull * .3 };
   }
 
   honk(): void { this.raft.hopV = -150; this.ripple(this.raft.x, this.raftBase, 1.6); }
@@ -511,6 +561,8 @@ export class Stage {
       this.leanV += (-70 * this.lean - 3.2 * this.leanV) * dt; this.lean += this.leanV * dt;
       this.beat *= Math.exp(-dt * 1.3); this.surge *= Math.exp(-dt * .7);
       raft.hopV += (-260 * raft.hop - 9 * raft.hopV) * dt; raft.hop += raft.hopV * dt;
+      this.rock.v += (-16 * this.rock.a - 1.7 * this.rock.v) * dt; this.rock.a = Math.max(-1.4, Math.min(1.4, this.rock.a + this.rock.v * dt)); // however often it is tapped, it does not capsize
+      if (this.setOut >= 0 && this.time > this.setOut) this.stroke += dt * (this.time > this.restUntil ? 1 : Math.max(0, 1 - (this.time - this.restUntil + 2.6) / .5));
       for (const k of this.knock) { k.v += (-22 * k.a - 1.5 * k.v) * dt; k.a += k.v * dt; }
       if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
       if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); this.soar(L); this.road += trafficAt(this.clockHour).pace * dt; }
@@ -558,9 +610,9 @@ export class Stage {
   private drawCanoe(L: StageLayout, mirror: boolean, night: number): void {
     const c = this.canoe(), pic = this.art.get('canoe'), { tint } = this.hour;
     if (!c || !pic) return;
-    const { w, h, gap, columns, middle, draught: sink, lamp } = CANOE, unit = c.hull / CANOE.hull, n = this.still ? 0 : Math.floor((this.time - this.setOut) * CANOE.rate) % CANOE.frames;
+    const { w, h, gap, columns, middle, draught: sink, lamp } = CANOE, unit = c.hull / CANOE.hull, n = this.still ? 0 : Math.floor(this.stroke * CANOE.rate) % CANOE.frames;
     const u = (n % columns) * (w + gap * 2) + gap, v = Math.floor(n / columns) * (h + gap * 2) + gap, tall = h * unit, left = -middle * unit;
-    const wave = this.still ? { lift: 0, tilt: 0 } : swell(c.x + 40, this.time), tilt = wave.tilt * .7;
+    const wave = this.still ? { lift: 0, tilt: 0 } : swell(c.x + 40, this.time), tilt = wave.tilt * .7 + this.rock.a * .085;
     const p = this.sprite(L, mirror ? 1 : 0, c.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', tint.map(t => t * mix(1, .74, night)) as [number, number, number]).f('uSink', sink)
       .v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', c.x, c.line + tall * sink + wave.lift * unit * .8);
     // The lantern is lit after dark. A flame is never quite steady.
@@ -660,7 +712,7 @@ export class Stage {
     const kind = kindAt(this.clockHour), running = this.hurry > 6 && this.time - this.hourSet < .25;
     // While a day runs past, every hour's animal shows up as its hour comes. Otherwise one flight after another, with empty sky in between.
     if (kind && (running ? kind !== this.lastKind : !this.flock.length && this.time > this.nextFlight)) {
-      const s = L.slot as NonNullable<StageLayout['slot']>, sky = { w: L.w, horizon: this.horizon, top: this.beside ? this.top + L.bell * 2 : s.y + 8, eye: (this.raftBase - this.horizon) / this.metre(this.raftBase), scale: this.beside ? Math.min(1.25, Math.max(.85, L.w / 1440)) : .8 };
+      const sky = { w: L.w, horizon: this.horizon, top: this.skyTop, eye: (this.raftBase - this.horizon) / this.metre(this.raftBase), scale: this.beside ? Math.min(1.25, Math.max(.85, L.w / 1440)) : .8 };
       const line = mix(this.horizon, this.raftBase, .74), flock = flight(kind, this.time, sky, Math.random, running ? .22 : 0, kind === 'kingfisher' ? this.metre(line) : undefined);
       if (kind === 'kingfisher') {
         const spot = this.fishing(L, line, flock[0].y);
@@ -680,6 +732,9 @@ export class Stage {
     this.flock = this.flock.filter(f => !gone(f, this.time - f.at, L.w));
     if (before && !this.flock.length) this.nextFlight = this.time + pause(Math.random);
   }
+
+  /** The highest a bird goes: under the bells, or on a phone under the words. */
+  private get skyTop(): number { return this.beside ? this.top + (this.L?.bell ?? 0) * 2 : (this.L?.slot?.y ?? 0) + 8; }
 
   /** Open water a kingfisher can be seen to dive into: clear of the words and of everything afloat. */
   private fishing(L: StageLayout, line: number, above: number): { x: number; line: number } | null {
@@ -759,6 +814,7 @@ export class Stage {
       const side = Math.random() * 2 - 1;
       this.drop(x + side * leap.metre * .13, leap.line, leap, side * .8 + leap.way * .35, speed * (.35 + .65 * Math.random()) * (1 - .45 * Math.abs(side)));
     }
+    if (leap.metre >= FAR_FISH) this.hear('fish', x, leap.metre / CLOSEST * speed / 2.3);
     const size = Math.max(leap.metre < FAR_FISH ? .22 : .8, leap.metre / 60 * speed / 2.3);
     this.ripple(x, leap.line, size);
     if (leap.metre >= FAR_FISH) setTimeout(() => this.ripple(x, leap.line, size * .65), 210); // far out, one ring is all the eye can make out
