@@ -6,6 +6,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ThemeService } from './core/services/theme.service';
 import { LoadingService } from './core/services/loading.service';
 import { LetterField } from './core/ambient/letter-field';
+import { lettersShown } from './core/ambient/presence';
 import { uiScale } from './core/utils/ui-scale';
 import { SeasonService } from './core/services/season.service';
 
@@ -244,10 +245,7 @@ export class AppComponent implements AfterViewInit {
     return this.season.hero()?.section.getBoundingClientRect().bottom ?? window.innerHeight;
   }
 
-  /** In the festive hero the bells already spell the name, so the letters take over as it scrolls away. */
   private letterPresence(): number {
-    if (!this.isHome() || !this.season.sceneReady()) return 1;
-    const k = Math.max(0, Math.min(1, window.scrollY / window.innerHeight * 1.6 - 0.6));
-    return k * k * (3 - 2 * k);
+    return lettersShown({ home: this.isHome(), scene: this.season.sceneReady() || this.season.sceneComing(), scrolled: window.scrollY / window.innerHeight });
   }
 }
