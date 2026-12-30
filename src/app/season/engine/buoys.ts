@@ -25,10 +25,10 @@ export function buoyPlaces({ w, horizon, near, words, margin, left, right }: Wat
   }
   const h = Math.min(230, Math.max(120, w * .125)), wide = h * BUOY_SHAPE, far = .5, gap = left - words, between = (words + left) / 2;
   const beside = w - right > wide + 24;
-  // First choice: the far left, before the words, as large as that strip allows. It floats in front of the passing bus.
-  const k = Math.min(.8, (margin - 12) / wide);
-  if (k * wide >= 50) {
-    const out: Buoy = { x: Math.max(margin * .46, k * wide / 2 + 5), line: near + 6, h: h * k };
+  // First choice: the far left, before the words, well out on the water. The narrower that strip, the further out.
+  const k = Math.min(.55, (margin - 12) / wide);
+  if (k * wide >= 38) {
+    const out: Buoy = { x: Math.max(margin * .46, k * wide / 2 + 5), line: horizon + (near - horizon) * k, h: h * k };
     return beside ? [out, { x: (right + w - 8) / 2, line: near, h }] : [out];
   }
   // Where the parked bus fills the right-hand side, the near buoy takes the water before the tree, and the bus sails in behind it.

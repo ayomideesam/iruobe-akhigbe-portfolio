@@ -29,7 +29,8 @@ describe('buoyPlaces', () => {
       const [out] = buoyPlaces({ ...laptop, margin, right: 1393 }), half = out.h * BUOY_SHAPE / 2;
       expect(out.x - half).toBeGreaterThan(0);
       expect(out.x + half).toBeLessThan(margin);
-      expect(out.line).toBeGreaterThan(laptop.near);
+      expect(out.h / 180).toBeCloseTo((out.line - laptop.horizon) / (laptop.near - laptop.horizon));
+      expect(out.h).toBeLessThanOrEqual(99.1);
     }
   });
 

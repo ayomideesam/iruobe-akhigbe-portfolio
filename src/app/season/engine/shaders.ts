@@ -29,7 +29,7 @@ uniform float uTime,uMix,uNight,uLamps,uDrift,uStir,uFine; uniform vec4 uSun,uMo
 uniform vec3 uFloat[4]; // things afloat: x, waterline, half width (px)
 const float FAR=7., SHORE=.6268;
 /** The rocks under the palms reach further down than the far shore does. */
-float rocks(float x){ return x<.134&&x>0.?.0172-.07*x:0.; }
+float rocks(float x){ return x>0.?max(min(.0172-.07*x,(.150-x)*.35),0.):0.; }
 /** One spot of the painting. uTex2 is the later one, or the one with its lamps on. */
 vec3 art(vec2 uv,float lod){
   vec3 a=textureLod(uTex,uv,lod).rgb; if(uMix<=0.) return a;
@@ -110,15 +110,15 @@ void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vQ=q; vUv=mix(uUv.xy,uUv
   vec2 l=mix(uBox.xy,uBox.zw,q); l.x+=uLean*l.y*l.y; gl_Position=place(uT+mat2(uA.xy,uA.zw)*l); }`;
 
 export const SPRITE_FS = NOISE + `
-in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uCloth; uniform vec3 uGrade;
+in vec2 vUv; in vec2 vQ; out vec4 o; uniform sampler2D uTex; uniform float uTime,uAlpha,uGlow,uWave,uFlash,uBlue,uSheen,uKind,uSink,uRound,uCloth; uniform vec3 uGrade;
 void main(){
   vec2 uv=vUv; float fold=0.;
-  if(uCloth>0.){ // a flag: held at the pole, freer the further from it (uSheen: where in the wind it hangs)
-    float loose=clamp((uv.x-.07)/.82,0.,1.), at=uv.x*17.-uTime*4.4+uv.y*2.6+uSheen; fold=cos(at)*loose*uCloth;
-    uv+=vec2(cos(at*.5)*.012,sin(at)*.021+loose*.012)*loose*uCloth;
+  if(uCloth>0.){ // a flag: held at the pole, freer the further from it (uSheen: how far its own wind has blown, uWave: how short its folds are)
+    float loose=clamp((uv.x-.07)/.82,0.,1.), at=uv.x*(15.+uWave)-uSheen+uv.y*2.6; fold=cos(at)*loose*uCloth;
+    uv+=vec2(cos(at*.5)*.012,sin(at)*.021+loose*.012)*loose*uCloth; uv.y-=max(1.-uCloth,0.)*.055*loose*loose; // in a lull the free side sinks
   }
   vec4 t=texture(uTex,uv);
-  float line=1.-uSink+(sin(vQ.x*19.+uTime*1.9)+.6*sin(vQ.x*41.-uTime*2.7))*.011*step(.001,uSink), wet=smoothstep(line+.016,line-.008,vQ.y); // the part under water
+  float line=1.-uSink-uRound*(1.-sqrt(max(1.-pow(vQ.x*2.-1.,2.),0.)))+(1.-uRound*10.)*(sin(vQ.x*19.+uTime*1.9)+.6*sin(vQ.x*41.-uTime*2.7))*.011*step(.001,uSink), wet=smoothstep(line+.016,line-.008,vQ.y); // the part under water
   t*=wet; if(t.a<.004) discard;
   vec3 c=t.rgb/t.a*(1.+.34*fold);
   if(uKind>.5){ // bells
@@ -186,13 +186,14 @@ void main(){ vec3 c=texture(uTex,vUv).rgb*.227; c+=(texture(uTex,vUv+uStep*1.385
   c+=(texture(uTex,vUv+uStep*3.231).rgb+texture(uTex,vUv-uStep*3.231).rgb)*.0703; o=vec4(c,1.); }`;
 
 export const COMPOSITE_FS = NOISE + `
-in vec2 vUv; out vec4 o; uniform sampler2D uTex,uB1,uB2; uniform vec3 uVeil; uniform vec4 uScrim; uniform float uBloom,uTime,uFlash,uIn,uFade; uniform vec2 uRes;
+in vec2 vUv; out vec4 o; uniform sampler2D uTex,uB1,uB2; uniform vec3 uVeil; uniform vec4 uScrim; uniform vec2 uShore; uniform float uBloom,uTime,uFlash,uIn,uFade; uniform vec2 uRes;
 void main(){
   vec3 c=texture(uTex,vUv).rgb+uBloom*(texture(uB1,vUv).rgb*.55+texture(uB2,vUv).rgb*.95)+uFlash;
   c=mix(c,1.-.08*exp((.92-c)/.08),step(.92,c)); // roll highlights off instead of clipping them
   float y=1.-vUv.y;
   // Calm the picture behind the text. uScrim: right edge, top, bottom (0..1), strength.
   float s=(1.-smoothstep(uScrim.x*.55,uScrim.x,vUv.x))*smoothstep(uScrim.y-.14,uScrim.y,y)*(1.-smoothstep(uScrim.z,uScrim.z+(uScrim.x>1.5?.055:.10),y));
+  s*=smoothstep(uShore.x,uShore.y,vUv.x); // the water before the words stays clear of it
   float lum=max(c.r,max(c.g,c.b));
   c=mix(c,uVeil,s*uScrim.w);
   if(uVeil.r<.5) c*=mix(1.,min(1.,.2/max(lum*(1.-uScrim.w),.2)),s); // light ink: lights behind it are dimmed most, dark water hardly at all

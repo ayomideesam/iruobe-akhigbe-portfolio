@@ -39,8 +39,8 @@ export interface StageMood {
 
 export const LETTERS = 'AKHIGBEIRUOBE';
 const FIRST_NAME = 7;
-/** Feet of the flagpoles on the bridge deck, the tower banner (left, bottom, width) and the height of a pole, in a painting 1920 wide. */
-const FLAGS = [[1528, 588], [1602, 577], [1806, 546], [1870, 538]] as const, TOWER = [1697, 482, 64] as const, FLAG_HEIGHT = 78;
+/** Flagpoles on the bridge deck, in a painting 1920 wide: foot x, foot y, how fast the wind runs along the cloth, how much shorter its folds are. */
+const FLAGS = [[1528, 588, 3.3, 0], [1602, 577, 4.7, 4], [1786, 549, 3.9, -3], [1840, 542, 5.4, 2]] as const, FLAG_HEIGHT = 78;
 
 /**
  * Where each bell hangs, measured from the left of the nav. In one row a gap parts AKHIGBE from IRUOBE,
@@ -538,13 +538,10 @@ export class Stage {
     const x = L.text, wide = this.beside;
     p.comp.use().i('uTex', 0).i('uB1', 1).i('uB2', 2).v3('uVeil', this.hour.veil.map((v, i) => mix(L.page[0] < .5 ? L.page[i] : [.035, .055, .11][i], v, this.haze))).f('uTime', this.still ? 0 : this.time).f('uFlash', this.flash).v2('uRes', L.w, L.h)
       .f('uBloom', mix(.12, .5 + .25 * Math.min(1, this.beat), night)).f('uIn', this.still ? 1 : ease((this.time - this.inAt) / 1.1)).f('uFade', Math.min(150, L.h * .14))
+      .v2('uShore', wide && x ? Math.max(.001, (x.left - 20) * .5 / L.w) : -2, wide && x ? Math.max(.002, (x.left + 4) / L.w) : -1)
       .v4('uScrim', x ? [wide ? x.right / L.w * 1.1 : 3, x.top / L.h, x.bottom / L.h, mix(.68, .62, this.haze)] : [0, 0, 0, 0]);
     [t.main, t.b1[0], t.b2[0]].forEach((b, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, b.texture); });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.drawBuoys(L, false, night, this.buoys(), b => this.ahead(b), this.still ? 1 : ease((this.time - this.inAt) / 1.1));
-    gl.disable(gl.BLEND);
     gl.activeTexture(gl.TEXTURE0);
   }
 
@@ -608,7 +605,7 @@ export class Stage {
     this.centrepiece(L, mirror, night);
     if (!mirror) this.drawRings(L, night);
     this.drawRaft(L, mirror);
-    this.drawBuoys(L, mirror, night, buoys, b => b.line >= this.raftBase && (mirror || !this.ahead(b)));
+    this.drawBuoys(L, mirror, night, buoys, b => b.line >= this.raftBase);
     this.drawBeads(L, mirror, px);
   }
 
@@ -695,35 +692,33 @@ export class Stage {
     this.quad(p, [-w / 2, -tall, w / 2, h * .1], [0, 0, 1, 1]);
   }
 
-  /** Party flags on the deck of the bridge and one banner across its tower. Places are pixels of the painting. */
+  /** Party flags on the deck of the bridge, each in a wind of its own. Places are pixels of the painting. */
   private drawFlags(L: StageLayout, mirror: boolean, night: number): void {
     const pic = this.art.get('flag'), show = this.painting(), { tint } = this.hour;
     if (!pic || !show || !this.mood.campaign) return;
     const [x0, y0, k] = this.frameOf(L, show.a), unit = show.a.w / 1920 * k;
     const p = this.sprite(L, mirror ? 1 : 0, this.horizon, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v4('uA', [1, 0, 0, 1])
       .v3('uGrade', tint.map(c => mix(c, Math.max(c, .5), night)) as [number, number, number]);
-    const hang = (x: number, y: number, w: number, h: number, uv: readonly number[], wind: number, phase: number) => {
-      p.f('uCloth', wind).f('uSheen', phase).v2('uT', x0 + x * unit, y0 + y * unit);
-      this.quad(p, [0, -h * unit, w * unit, 0], uv);
-    };
-    hang(TOWER[0], TOWER[1], TOWER[2], TOWER[2] * 413 / 300, [20 / 360, 30 / 620, 320 / 360, 443 / 620], .12, 0);
-    FLAGS.forEach(([x, y], i) => hang(x, y, FLAG_HEIGHT * pic.w / pic.h, FLAG_HEIGHT, [0, 0, 1, 1], 1, i * 1.9));
-    p.f('uCloth', 0).f('uSheen', 0);
+    const now = this.still ? 3 : this.time, high = FLAG_HEIGHT * unit, w = high * pic.w / pic.h;
+    FLAGS.forEach(([x, y, speed, folds], i) => {
+      // Two slow swings that never meet again make gusts and lulls, and no two flags get them together.
+      const gust = .95 + .4 * Math.sin(now * (.31 + i * .083) + i * 2.4) + .25 * Math.sin(now * (.79 - i * .097) + i * 4.1);
+      p.f('uCloth', gust).f('uWave', folds).f('uSheen', now * speed + i * 2.3).v2('uT', x0 + x * unit, y0 + y * unit);
+      this.quad(p, [0, -high, w, 0], [0, 0, 1, 1]);
+    });
+    p.f('uCloth', 0).f('uSheen', 0).f('uWave', 0);
   }
 
-  /** The buoy in the strip before the words. It is drawn last, in front of the mist that keeps the words readable. */
-  private ahead(b: Buoy): boolean { return this.beside && b.x < (this.L?.text?.left ?? 0); }
-
-  private drawBuoys(L: StageLayout, mirror: boolean, night: number, buoys: Buoy[], here: (b: Buoy) => boolean, shown = 1): void {
+  private drawBuoys(L: StageLayout, mirror: boolean, night: number, buoys: Buoy[], here: (b: Buoy) => boolean): void {
     const pic = this.art.get('buoy'), { tint } = this.hour;
     if (!pic) return;
     buoys.forEach((b, i) => {
       if (!here(b)) return;
       const near = b.h / 180, wave = this.still ? { lift: 0, tilt: 0 } : swell(b.x + 90, this.time), tilt = wave.tilt * 2.6 + this.knock[i].a * .16, w = b.h * BUOY_SHAPE, sink = .11;
-      const p = this.sprite(L, mirror ? 1 : 0, b.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', tint.map(c => mix(c, Math.max(c, .5), night)) as [number, number, number]).f('uSink', sink).f('uAlpha', shown)
+      const p = this.sprite(L, mirror ? 1 : 0, b.line, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', tint.map(c => mix(c, Math.max(c, .5), night)) as [number, number, number]).f('uSink', sink).f('uRound', .06)
         .v4('uA', [Math.cos(tilt), Math.sin(tilt), -Math.sin(tilt), Math.cos(tilt)]).v2('uT', b.x, b.line + b.h * sink + wave.lift * near);
       this.quad(p, [-w / 2, -b.h, w / 2, 0], [0, 0, 1, 1]);
-      p.f('uSink', 0).f('uAlpha', shown);
+      p.f('uSink', 0).f('uRound', 0);
       // The lantern: a red mark flashes red, once every four seconds, each buoy in its own time.
       const beat = (this.time + i * 1.7) % 4, on = this.still ? 1 : Math.max(0, 1 - Math.abs(beat - .45) / .45) ** .5;
       if (night > .4 && on > 0) {
@@ -777,7 +772,7 @@ export class Stage {
 
   private sprite(L: StageLayout, mirror: number, line: number, pic: Picture): Program {
     this.gl.bindTexture(this.gl.TEXTURE_2D, pic.texture);
-    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0).f('uSink', 0).f('uCloth', 0);
+    return this.p.sprite.use().i('uTex', 0).v2('uRes', L.w, L.h).f('uMirror', mirror).f('uLine', line).f('uTime', this.still ? 2 : this.time).f('uAlpha', 1).f('uLean', 0).f('uSink', 0).f('uCloth', 0).f('uRound', 0);
   }
 
   private quad(p: Program, box: readonly number[], uv: readonly number[]): void {
