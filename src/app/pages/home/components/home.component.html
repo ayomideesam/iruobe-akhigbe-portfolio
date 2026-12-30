@@ -1,5 +1,5 @@
 <!-- ============ HERO ============ -->
-<section #hero class="hero" [class.scene-on]="season.sceneReady()" [class.scene-day]="season.sceneReady() && season.sceneBright()" [class.scene-night]="season.sceneReady() && !season.sceneBright()">
+<section #hero class="hero" [class.scene-on]="dressed()" [class.scene-day]="dressed() && season.sceneBright()" [class.scene-night]="dressed() && !season.sceneBright()">
   <div class="hero-grid">
     <div #heroText class="hero-col fade-up">
       <div #heroHead class="hero-head">
@@ -54,7 +54,7 @@
     <div class="hero-col hero-col-orbit fade-up fade-up-2">
       <!-- Festive days: the scene stands its centrepiece here and the orbit bows out. -->
       <div #heroSlot class="orbit-slot">
-      <div class="orbit-wrap" [attr.aria-hidden]="season.sceneReady() || null">
+      <div class="orbit-wrap" [attr.aria-hidden]="dressed() || null">
         <div class="orbit-ring"></div>
         <div class="orbit-ring-dashed"></div>
         <div class="orbit-spin">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, room, run, surface, wait } from './mullet';
+import { Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, room, run, surface, wait, shoal, shoalWait } from './mullet';
 
 const leap: Leap = { at: 0, x: 500, line: 700, metre: 70, way: 1, up: 3.8, along: 1.6 };
 /** The same numbers every time, spread over 0 to 1. */
@@ -75,5 +75,27 @@ describe('a touch and the hours', () => {
   it('should leap often by day and rarely at night', () => {
     expect(wait(0, () => 1)).toBeLessThan(20);
     expect(wait(1, () => 0)).toBeGreaterThan(40);
+  });
+});
+
+describe('shoal()', () => {
+  const water: Lagoon = { w: 1440, horizon: 578, near: 666, bottom: 1000, metre: 71, taken: [{ x: 100, y: 200, w: 600, h: 700 }] };
+
+  it('should leap far out, small, in open water, and never two at the same moment', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const fish = shoal(9, water, dice(seed * 104729));
+      if (fish.length) expect(fish.length).toBeGreaterThan(1);
+      expect(new Set(fish.map(f => f.at)).size).toBe(fish.length);
+      for (const f of fish) {
+        expect(f.line).toBeGreaterThan(water.horizon + 10); expect(f.line).toBeLessThan(water.horizon + 88 * .6);
+        expect(f.metre).toBeLessThan(40);
+        const a = room([f]);
+        expect(a.x + a.w < 100 || a.x > 700).toBe(true);
+      }
+    }
+  });
+
+  it('should come more often than the near fish', () => {
+    expect(shoalWait(0, () => 1)).toBeLessThan(wait(0, () => 0));
   });
 });

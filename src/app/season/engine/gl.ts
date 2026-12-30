@@ -83,10 +83,11 @@ function smooth(gl: GL): void {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 }
 
-export interface Picture { texture: WebGLTexture; w: number; h: number }
+/** `w` and `h` are always those of the full picture. `light` is how much smaller this copy is: 1 for the picture itself. */
+export interface Picture { texture: WebGLTexture; w: number; h: number; light: number }
 
 /** Downloads and uploads one image. Decoding happens off the main thread. */
-export async function loadPicture(gl: GL, url: string, signal: AbortSignal): Promise<Picture> {
+export async function loadPicture(gl: GL, url: string, signal: AbortSignal, light = 1): Promise<Picture> {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
@@ -97,7 +98,7 @@ export async function loadPicture(gl: GL, url: string, signal: AbortSignal): Pro
   smooth(gl);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.generateMipmap(gl.TEXTURE_2D);
-  const picture = { texture, w: bitmap.width, h: bitmap.height };
+  const picture = { texture, w: bitmap.width / light, h: bitmap.height / light, light };
   bitmap.close();
   return picture;
 }

@@ -21,6 +21,7 @@ import { SeasonHaltComponent, SeasonRouteComponent } from './season-route.compon
 import { SeasonRuleComponent } from './season-rule.component';
 import { SeasonSentComponent } from './season-sent.component';
 import { SeasonSkyComponent } from './season-sky.component';
+import { SeasonSoonComponent } from './season-soon.component';
 import { SeasonSparksComponent } from './season-sparks.component';
 import { SeasonStageComponent } from './season-stage.component';
 import { SeasonStampComponent } from './season-stamp.component';
@@ -44,7 +45,7 @@ import { SeasonWrapComponent } from './season-wrap.component';
 @Component({
   selector: 'app-season',
   standalone: true,
-  imports: [SeasonFallComponent, SeasonFrameComponent, SeasonStageComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent, SeasonStampComponent, SeasonRuleComponent, SeasonGlowComponent, SeasonNightComponent, SeasonWindowsComponent, SeasonPowerComponent, SeasonLockComponent, SeasonToolboxComponent, SeasonToolComponent, SeasonLanternComponent, SeasonLineComponent, SeasonPegsComponent, SeasonTrainComponent, SeasonMorningComponent, SeasonHaltComponent, SeasonRouteComponent, SeasonSocialComponent, SeasonRocketComponent, SeasonYearComponent, SeasonTricksComponent],
+  imports: [SeasonFallComponent, SeasonFrameComponent, SeasonStageComponent, SeasonSoonComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent, SeasonStampComponent, SeasonRuleComponent, SeasonGlowComponent, SeasonNightComponent, SeasonWindowsComponent, SeasonPowerComponent, SeasonLockComponent, SeasonToolboxComponent, SeasonToolComponent, SeasonLanternComponent, SeasonLineComponent, SeasonPegsComponent, SeasonTrainComponent, SeasonMorningComponent, SeasonHaltComponent, SeasonRouteComponent, SeasonSocialComponent, SeasonRocketComponent, SeasonYearComponent, SeasonTricksComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: contents; }
@@ -59,10 +60,10 @@ import { SeasonWrapComponent } from './season-wrap.component';
   template: `
     @if (season.active()) {
       @switch (part()) {
-        @case ('stage') { @defer (on idle) { <app-season-stage /> } }
+        @case ('stage') { @if (season.sceneComing() && season.hero()) { <app-season-soon /> } @defer (on immediate) { <app-season-stage /> } }
         @case ('caption') { @defer (on immediate) { <app-season-caption /> } }
-        @case ('hat') { @defer (on idle) { <app-season-hat /> } }
-        @case ('lights') { @defer (on idle) { <app-season-lights /> } }
+        @case ('hat') { @defer (on immediate) { <app-season-hat /> } }
+        @case ('lights') { @defer (on immediate) { <app-season-lights /> } }
         @case ('sparks') { @defer (on idle) { <app-season-sparks /> } }
         @case ('hamper') { @defer (on idle) { <app-season-hamper /> } @placeholder { <div class="hamper-room"></div> } }
         @case ('bunting') { @defer (on idle) { <app-season-bunting [at]="at()" /> } }
@@ -118,7 +119,7 @@ import { SeasonWrapComponent } from './season-wrap.component';
       }
     } @else if (season.lagoon()) {
       @switch (part()) {
-        @case ('stage') { @if (seen()) { @defer (on idle) { <app-season-stage /> } } }
+        @case ('stage') { @if (season.sceneComing() && season.hero()) { <app-season-soon /> } @if (seen()) { @defer (on immediate) { <app-season-stage /> } } }
         @case ('caption') { @defer (on immediate) { <app-season-caption /> } }
       }
     }

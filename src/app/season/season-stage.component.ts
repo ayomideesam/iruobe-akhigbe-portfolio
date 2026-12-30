@@ -1,29 +1,16 @@
 import {
   AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, signal, untracked, viewChild
 } from '@angular/core';
-import { NEW_YEAR, RUN_THE_DAY, SeasonService } from '../core/services/season.service';
+import { NEW_YEAR, RUN_THE_DAY, SeasonService, savesData } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
 import { uiScale } from '../core/utils/ui-scale';
 import { AULD_LANG_SYNE, Chimes, JINGLE_BELLS, Note } from './engine/chimes';
 import { FestiveMood, fieldMoodFor } from './field-moods';
-import { everyMinute, hourOf } from './home-night';
-import { LAST_CAMPAIGN_DAY } from './engine/buoys';
-import { DAY_RUN, LIGHTS, clockOf, dayFrom } from './engine/hours';
-import { Box, Stage, StageLayout, StageMood } from './engine/stage';
+import { everyMinute } from './home-night';
+import { LAST_CAMPAIGN_DAY, sceneryOf } from './engine/art';
+import { DAY_RUN, LIGHTS, clockOf, dayFrom, hourOf } from './engine/hours';
+import { Box, Stage, StageLayout } from './engine/stage';
 import { Anchor, ElectionCardComponent } from './election-card.component';
-
-const MOODS: Record<string, Omit<StageMood, 'dark' | 'campaign'>> = {
-  '2026-12-29': { piece: 'tree', office: false, danfo: 'crossing', fireworksEvery: 0 },
-  '2026-12-30': { piece: 'tree', office: false, danfo: 'parked', fireworksEvery: 0 },
-  '2026-12-31': { piece: 'clock', office: false, danfo: 'none', fireworksEvery: 0 },
-  '2027-01-01': { piece: 'year', office: false, danfo: 'none', fireworksEvery: 1.7 },
-  '2027-01-02': { piece: 'year', office: false, danfo: 'none', fireworksEvery: 5 },
-  '2027-01-03': { piece: 'year', office: false, danfo: 'none', fireworksEvery: 9 },
-  '2027-01-04': { piece: 'mug', office: true, danfo: 'none', fireworksEvery: 0 }
-};
-
-/** From 5 January: the lagoon by itself. */
-const LAGOON: Omit<StageMood, 'dark' | 'campaign'> = { piece: 'none', office: false, danfo: 'none', fireworksEvery: 0 };
 
 /** Anything the visitor may be trying to use. The scene never steals its clicks. */
 const CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [tabindex="0"], .nav-pill';
@@ -135,13 +122,13 @@ export class SeasonStageComponent implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    // The scene costs about 700 KB. Someone who asked their browser to save data keeps the everyday hero.
-    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    if (savesData()) { this.season.sceneComing.set(false); return; }
     this.zone.runOutsideAngular(() => {
       try {
-        this.stage = new Stage(this.canvas().nativeElement, 'assets/season/', this.still);
+        this.stage = new Stage(this.canvas().nativeElement, this.still);
       } catch {
-        return; // No WebGL2: the page keeps its everyday hero.
+        this.season.sceneComing.set(false); // No WebGL2: the page keeps its everyday hero.
+        return;
       }
       this.stage.onRing = (bell, velocity) => this.chimes.ring(bell, velocity);
       this.tellTime();
@@ -162,11 +149,11 @@ export class SeasonStageComponent implements AfterViewInit {
   // ─── Scene ───
 
   private dress(day: string, dark: boolean, home: boolean): void {
-    const { stage } = this, mood = MOODS[day] ?? (this.season.lagoon() ? LAGOON : undefined);
-    if (!stage || !mood) return;
+    const { stage } = this, scenery = sceneryOf(day);
+    if (!stage || !scenery) return;
     const midnight = this.lastDay === '2026-12-31' && day === '2027-01-01';
     this.lastDay = day;
-    stage.setMood({ ...mood, dark, campaign: day <= LAST_CAMPAIGN_DAY });
+    stage.setMood({ ...scenery, dark });
     this.measure();
     if (!home) { this.season.sceneReady.set(false); this.endDay(); }
     this.draw();
@@ -179,7 +166,7 @@ export class SeasonStageComponent implements AfterViewInit {
       if (midnight) { stage.fireworks(18); this.playTune(); }
       else if (home && day === '2027-01-01') stage.fireworks(5);
       return stage.extras().then(() => { if (stage === this.stage) this.draw(); });
-    }).catch(() => undefined); // A missing file leaves the everyday hero in place.
+    }).catch(() => { if (stage === this.stage && !this.season.sceneReady()) this.season.sceneComing.set(false); }); // a missing file leaves the everyday hero in place
   }
 
   /** The lagoon keeps the visitor's own hour. */
@@ -388,7 +375,7 @@ export class SeasonStageComponent implements AfterViewInit {
     this.field?.celebrate();
     const { stage } = this;
     if (!stage) return;
-    if (MOODS[this.season.day()]?.piece === 'year') stage.fireworks(5);
+    if (sceneryOf(this.season.day())?.piece === 'year') stage.fireworks(5);
     else stage.shake();
     // A handful of bells answer.
     this.zone.runOutsideAngular(() => [0, 4, 7, 9, 12].forEach((bell, i) => setTimeout(() => stage.ringBell(bell, .55), i * 85)));

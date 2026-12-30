@@ -1,6 +1,3 @@
-/** Presidential campaigning ends 24 hours before the vote on 16 January 2027, so the posters come down with it. */
-export const LAST_CAMPAIGN_DAY = '2027-01-14';
-
 /** Width of the buoy picture for one unit of height. */
 export const BUOY_SHAPE = 356 / 560;
 
@@ -31,7 +28,7 @@ export function buoyPlaces({ w, horizon, near, tree, words, margin, left, right 
   const moored = (x: number): Buoy => ({ x, line: tree, h: h * back });
   const beside = w - right > wide * back + 24;
   // First choice: the far left, before the words, well out on the water. The narrower that strip, the further out.
-  const k = Math.min(.55, (margin - 12) / wide);
+  const k = Math.min(.46, (margin - 12) / wide);
   if (k * wide >= 38) {
     const out: Buoy = { x: Math.max(margin * .46, k * wide / 2 + 5), line: horizon + (near - horizon) * k, h: h * k };
     return beside ? [out, moored((right + w - 8) / 2)] : [out];

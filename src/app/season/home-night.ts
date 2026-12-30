@@ -44,7 +44,7 @@ export function skyAtHour(hour: number): SkyNow {
   const sun = along(SUN, hour), night = hour < 6 || hour >= 18.75;
   return { sun, moon: along(MOON, hour < 12 ? hour + 24 : hour), light: Math.max(0, sun.alt / 21.6), night, name: night ? 'moonlight' : hour < 8 ? 'sunrise' : hour < 16.5 ? 'daylight' : 'sunset' };
 }
-export const hourOf = (now: Date): number => now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+export { hourOf } from './engine/hours';
 
 /** Runs at every full minute, until the returned function is called. */
 export function everyMinute(run: () => void): () => void {

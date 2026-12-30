@@ -2,7 +2,8 @@
 import {
   AfterViewInit, Component, DestroyRef, ElementRef, HostListener,
   NgZone, OnInit, ViewChild, inject, signal,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
+  computed
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -135,6 +136,8 @@ export class HomeComponent implements OnInit, AfterViewInit {
   private seoService = inject(SeoService);
   private zone = inject(NgZone);
   readonly season = inject(SeasonService);
+  /** The hero stands on the lagoon, or soon will. */
+  readonly dressed = computed(() => this.season.sceneReady() || this.season.sceneComing());
 
   @ViewChild('hero') private heroRef!: ElementRef<HTMLElement>;
   @ViewChild('heroText') private heroTextRef!: ElementRef<HTMLElement>;

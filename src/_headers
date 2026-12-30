@@ -34,3 +34,7 @@
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 /assets/styles/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# The festive scene and the lagoon. A changed picture may keep its name, so an hour, then a check in the background.
+/assets/season/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

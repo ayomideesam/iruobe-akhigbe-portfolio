@@ -16,7 +16,7 @@ const isHomeUrl = (url: string) => /^\/(home)?($|[?#])/.test(url);
 @Component({
   selector: 'app-root',
   template: `
-    <div class="app-shell" [class.festive-season]="season.active()" [class.on-lagoon]="season.active() || season.lagoon()" [class.after-season]="season.lagoon()" [class.over-scene]="season.sceneReady()">
+    <div class="app-shell" [class.festive-season]="season.active()" [class.on-lagoon]="season.active() || season.lagoon()" [class.after-season]="season.lagoon()" [class.over-scene]="season.sceneReady() || season.sceneComing() && isHome()">
       <app-spinner [isLoading]="isSpinner" [text]="loadingText"></app-spinner>
 
       <!-- Ambient background: aurora blobs + canvas letter-field + cursor spotlight -->

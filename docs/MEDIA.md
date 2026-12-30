@@ -88,6 +88,12 @@ In `raft.webp` and `raft-day.webp` the wheel chocks and lashing straps were gene
 
 `mullet.webp` (44 kB) is one leap of a flathead grey mullet in eight poses, a generated picture cut from its green background. `season/engine/mullet.ts` throws the fish: gravity, open water, how often. Loaded like the canoe, and not at all with reduced motion.
 
+`birds.webp` (cattle egret, yellow-billed kite, pied kingfisher, straw-coloured fruit bat) is one wingbeat of each in six poses, a generated picture cut from its green background; the last row is the kingfisher hovering, made from the row above it. `season/engine/birds.ts` flies them in metres: real sizes, speeds, wingbeats and heights, with their sources and what is only an estimate. Loaded like the canoe, and not at all with reduced motion.
+
+`small/` holds the same pictures for screens under 600 px, about a third lighter in all. Their scale is in `LIGHT` in `season/engine/stage.ts`: after changing a picture, make its small copy again at that scale.
+
+`soon-<plate>.webp` (12 to 22 kB each, one is fetched) and `soon-garland.webp` stand in for the scene from the first frame until it arrives. After changing a plate, make its `soon-` copy again (640×360) and check `SKY` in `season/season-soon.component.ts`.
+
 ## Footer objects (`src/assets/icons/`)
 
 `coffee-cup`, `gold-bell` and `ladybird` (the bug the "0" chases away) stay all year.

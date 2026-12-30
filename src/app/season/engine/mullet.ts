@@ -95,3 +95,18 @@ export function leapAt(at: number, x: number, line: number, metre: number, w: nu
 
 /** Seconds until the next run. Mullet leap by day; after dark one is a surprise. */
 export const wait = (night: number, random: () => number): number => (10 + random() * 9) * (1 + 3.6 * clamp(night));
+
+/** Far out, whole shoals leap: small, quick and close together. One leap each, and no two at the same moment. */
+export function shoal(at: number, water: Lagoon, random: () => number): Leap[] {
+  const { w, horizon, near, metre, taken } = water, depth = near - horizon, few = 2 + Math.floor(random() * 4);
+  for (let i = 0; i < 40; i++) {
+    const out = .2 + random() * .34, scale = metre * Math.max(.3, out), x = random() * w, way = random() < .5 ? 1 : -1;
+    const leaps = Array.from({ length: few }, (): Leap => ({
+      at: at + random() * 1.5, x: x + (random() - .5) * scale * 4.5, line: horizon + depth * (out + (random() - .5) * .05), metre: scale, way, up: 3.1 + random() * 1.1, along: 1.2 + random() * .9
+    }));
+    const boxes = leaps.map(l => room([l]));
+    if (boxes.every(a => a.x > 4 && a.x + a.w < w - 4 && taken.every(b => a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h))) return leaps;
+  }
+  return [];
+}
+export const shoalWait = (night: number, random: () => number): number => (3.5 + random() * 5) * (1 + 3 * clamp(night));

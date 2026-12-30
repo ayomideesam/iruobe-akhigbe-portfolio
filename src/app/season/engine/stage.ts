@@ -1,13 +1,14 @@
+import { Art, HORIZON, SMALL_BELOW, artFor, artUrl, fitPainting, garlandHeight, horizonAt } from './art';
+import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, gone, kindAt, pause, strikes } from './birds';
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
-import { Area, CLOSEST, Leap, MULLET, leapAt, mulletAt, openRun, surface, wait } from './mullet';
+import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
 import { GL, Picture, Program, Target, loadPicture } from './gl';
-import { Hour, LIT, Plate, hourAt, swell } from './hours';
+import { Hour, LIT, hourAt, swell } from './hours';
 import * as S from './shaders';
 
 /** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
 export type Centrepiece = 'tree' | 'clock' | 'year' | 'mug' | 'none';
-type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'flag' | 'canoe' | 'mullet' | 'bells' | 'garland';
 type RGB = readonly [number, number, number];
 
 /** All lengths are CSS pixels inside the canvas. */
@@ -66,8 +67,6 @@ export function bellPlaces(width: number, largest: number): { x: number[]; size:
 /** Order of the ten different bells in bells.webp. */
 const BELL_CELLS = 'AKHIGBERUO';
 
-/** Height of the horizon in the paintings, as a fraction from the top. */
-const HORIZON = .6268;
 /** How much of the drums of a raft is under water, as a fraction of its picture. */
 const DRAUGHT = .2;
 
@@ -86,6 +85,13 @@ interface Burst { x: number; y: number; at: number; size: number; c: RGB; shield
 interface Cell { ch: string; x: number; y: number; h: number; id: number }
 
 const MAX_BEADS = 360;
+/** Fish smaller than this many pixels a metre are far out: a flick and a dot of spray. */
+const FAR_FISH = 40;
+/** Size of each lighter copy. */
+const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
+  late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, raft: .72, 'raft-day': .72, float: .7,
+  buoy: .55, flag: .5, canoe: .5, mullet: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
+};
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
 const DEEP_RING = .5;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -120,6 +126,7 @@ export class Stage {
   private L: StageLayout | null = null;
   private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', campaign: false, fireworksEvery: 0 };
   private hour: Hour = hourAt(12);
+  private clockHour = 12;
   /** The shade behind the words: 0 is dark, for light words, and 1 is light haze, for dark ones. Below 0 before the first frame. */
   private haze = -1;
   private horizon = 0;
@@ -143,9 +150,18 @@ export class Stage {
   private setOut = -1;
   private leaps: Leap[] = [];
   private nextRun = -1;
+  /** Fish far out. They come and go whatever the near ones do. */
+  private shoals: Leap[] = [];
+  private nextShoal = -1;
+  private flock: Flyer[] = [];
+  private nextFlight = -1; private lastKind: Kind | null = null;
+  /** When the hour last moved by itself, and how long it has been in a hurry: a whole day is running past. */
+  private hourSet = -9; private hurry = 0;
+  /** The lighter copies of the pictures, for a phone. */
+  private small = false;
   private taps = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly base_: string, private readonly still: boolean) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly still: boolean) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
@@ -175,8 +191,9 @@ export class Stage {
     this.L = L;
     if (L.slot) {
       this.base = L.slot.y + L.slot.h;
-      this.horizon = this.base - Math.max(26, L.slot.h * .1);
+      this.horizon = horizonAt(this.base, L.slot.h);
     }
+    this.fitArt(L.w < SMALL_BELOW);
     this.hangBells(L);
     this.want();
   }
@@ -192,6 +209,9 @@ export class Stage {
   /** The visitor's own time of day, 0 to 24. Fetches the paintings that hour needs. */
   setHour(clock: number): void {
     const { from, to } = this.hour;
+    this.hurry = this.time - this.hourSet < .25 ? this.hurry + 1 : 0;
+    this.hourSet = this.time;
+    this.clockHour = clock;
     this.hour = hourAt(clock);
     if (from !== this.hour.from || to !== this.hour.to) this.want();
   }
@@ -219,7 +239,8 @@ export class Stage {
   async extras(): Promise<void> {
     if (this.L?.slot) await this.fetchArt('canoe');
     if (this.setOut < 0) this.setOut = this.time + DELAY;
-    if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) this.nextRun = this.time + 4; }
+    if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) { this.nextRun = this.time + 4; this.nextShoal = this.time + 1.5; } }
+    if (this.L?.slot && !this.still) { await this.fetchArt('birds'); if (this.nextFlight < 0) this.nextFlight = this.time + FIRST_FLIGHT; }
   }
 
   pointer(x: number, y: number, on: boolean): void {
@@ -395,33 +416,34 @@ export class Stage {
 
   // ─── Artwork ───
 
-  private needs(): Art[] {
-    const list: Art[] = this.bare ? [] : ['bells'];
-    if (!this.bare && !this.mood.office) list.push('garland');
-    if (this.L?.slot) {
-      const { piece, danfo } = this.mood;
-      const { from, to, lamps, moon } = this.hour, dressed = (name: 'tree' | 'raft') => { if (lamps > 0) list.push(name); if (lamps < 1) list.push(`${name}-day`); };
-      list.push(from, 'skyline');
-      if (!this.bare) list.push('float');
-      if (to !== from) list.push(to);
-      if (moon !== null) list.push('moon');
-      if (piece === 'tree') dressed('tree'); else if (piece !== 'none') list.push(piece === 'mug' ? 'mug' : 'digits');
-      if (danfo !== 'none') dressed('raft');
-      if (this.mood.campaign) list.push('buoy', 'flag');
-    }
-    return list;
-  }
+  private needs(): Art[] { return artFor(this.mood, this.hour, !!this.L?.slot); }
 
-  private want(): void { this.needs().forEach(a => void this.fetchArt(a).catch(() => undefined)); }
+  private want(): void { if (this.L) this.needs().forEach(a => void this.fetchArt(a).catch(() => undefined)); }
 
   private fetchArt(name: Art): Promise<void> {
     let job = this.loading.get(name);
     if (!job) {
-      job = loadPicture(this.gl, `${this.base_}${name}.webp`, this.abort.signal).then(pic => { this.art.set(name, pic); });
-      job.catch(() => this.loading.delete(name));
+      const { small } = this;
+      job = loadPicture(this.gl, artUrl(name, small), this.abort.signal, small ? LIGHT[name] : 1).then(pic => {
+        const old = this.art.get(name);
+        if (small && !this.small) { this.gl.deleteTexture(pic.texture); return; } // the screen has opened out since
+        this.art.set(name, pic);
+        if (old) this.gl.deleteTexture(old.texture);
+      });
+      job.catch(() => { if (this.loading.get(name) === job) this.loading.delete(name); });
       this.loading.set(name, job);
     }
     return job;
+  }
+
+  /** A phone gets the lighter copies. A foldable that opens, or a phone on its side, trades them for the full ones. */
+  private fitArt(small: boolean): void {
+    if (small === this.small) return;
+    const had = [...this.loading.keys()];
+    if (small && had.length) return; // the full pictures are here already
+    this.small = small;
+    this.loading.clear();
+    had.forEach(name => void this.fetchArt(name).catch(() => undefined));
   }
 
   // ─── Movement ───
@@ -450,7 +472,7 @@ export class Stage {
       raft.hopV += (-260 * raft.hop - 9 * raft.hopV) * dt; raft.hop += raft.hopV * dt;
       for (const k of this.knock) { k.v += (-22 * k.a - 1.5 * k.v) * dt; k.a += k.v * dt; }
       if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
-      if (L.slot) this.swim(L, dt);
+      if (L.slot) { this.swim(L, dt); this.fly(L, dt); }
       for (const b of this.beads) { b.vy += (b.g ?? 900) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.floor && b.vy > 0 && (!b.g || Math.random() < .12)) this.ripple(b.x, b.floor, .25 + b.r * .03); }
       this.beads = this.beads.filter(b => b.y <= b.floor || b.vy <= 0);
     } else if (this.mood.danfo !== 'none') raft.x = this.berth(L);
@@ -517,28 +539,94 @@ export class Stage {
     if (this.nextRun > 0 && this.time > this.nextRun) {
       this.nextRun = this.time + wait(this.hour.lamps, Math.random);
       if (!this.leaps.length) {
-        const s = L.slot as NonNullable<StageLayout['slot']>, d = this.dock(L), bus = this.danfo(), covers = L.covers?.() ?? [], taken: Area[] = [...covers];
-        if (d.w) taken.push({ x: d.x - d.w / 2, y: s.y, w: d.w, h: d.line + 6 - s.y, behind: this.raftBase });
-        if (bus) taken.push({ x: bus.x - bus.w / 2, y: bus.y, w: bus.w, h: this.raftBase + 8 - bus.y, behind: this.raftBase + 4 });
-        for (const b of this.buoys()) taken.push({ x: b.x - b.h * BUOY_SHAPE / 2, y: b.line - b.h, w: b.h * BUOY_SHAPE, h: b.h + 6 });
-        this.leaps = openRun(this.time, { w: L.w, horizon: this.horizon, near: this.raftBase, bottom: L.h - 70, metre: this.metre(this.raftBase), taken }, Math.random) ?? [];
+        this.leaps = openRun(this.time, this.water(L), Math.random) ?? [];
         if (!this.leaps.length) this.nextRun = this.time + 2; // the bus may have moved on by then
       }
     }
-    for (const leap of this.leaps) {
+    if (this.nextShoal > 0 && this.time > this.nextShoal) {
+      this.nextShoal = this.time + shoalWait(this.hour.lamps, Math.random);
+      if (this.shoals.length < 8) this.shoals.push(...shoal(this.time, this.water(L), Math.random));
+    }
+    for (const leap of [...this.leaps, ...this.shoals]) {
       const [out, back] = surface(leap), t = this.time - leap.at, now = mulletAt(t, leap), then = t - dt;
       if (!now) continue;
-      if (then < out && t >= out) this.spray(now.x, leap, 13, 1.5);
-      if (then < back && t >= back) this.spray(now.x, leap, 30, 2.3);
-      if (t > out && t < back * .6 && Math.random() < dt * 34) this.drop(now.x - leap.way * leap.metre * .2, now.y, leap, leap.way * leap.along * .5, 0); // water running off its tail
+      const far = leap.metre < FAR_FISH;
+      if (then < out && t >= out) this.spray(now.x, leap, far ? 3 : 13, 1.5);
+      if (then < back && t >= back) this.spray(now.x, leap, far ? 7 : 30, 2.3);
+      if (!far && t > out && t < back * .6 && Math.random() < dt * 34) this.drop(now.x - leap.way * leap.metre * .2, now.y, leap, leap.way * leap.along * .5, 0); // water running off its tail
     }
     this.leaps = this.leaps.filter(l => this.time < l.at + 2);
+    this.shoals = this.shoals.filter(l => this.time < l.at + 2);
+  }
+
+  /** The open water, and what a fish or a bird must not cross. */
+  private water(L: StageLayout): Lagoon {
+    const s = L.slot as NonNullable<StageLayout['slot']>, d = this.dock(L), bus = this.danfo(), taken: Area[] = [...L.covers?.() ?? []];
+    if (d.w) taken.push({ x: d.x - d.w / 2, y: s.y, w: d.w, h: d.line + 6 - s.y, behind: this.raftBase });
+    if (bus) taken.push({ x: bus.x - bus.w / 2, y: bus.y, w: bus.w, h: this.raftBase + 8 - bus.y, behind: this.raftBase + 4 });
+    for (const b of this.buoys()) taken.push({ x: b.x - b.h * BUOY_SHAPE / 2, y: b.line - b.h, w: b.h * BUOY_SHAPE, h: b.h + 6 });
+    return { w: L.w, horizon: this.horizon, near: this.raftBase, bottom: L.h - 70, metre: this.metre(this.raftBase), taken };
+  }
+
+  // ─── Birds ───
+
+  private fly(L: StageLayout, dt: number): void {
+    if (this.nextFlight < 0) return;
+    const kind = kindAt(this.clockHour), running = this.hurry > 6 && this.time - this.hourSet < .25;
+    // While a day runs past, every hour's animal shows up as its hour comes. Otherwise one flight after another, with empty sky in between.
+    if (kind && (running ? kind !== this.lastKind : !this.flock.length && this.time > this.nextFlight)) {
+      const s = L.slot as NonNullable<StageLayout['slot']>, sky = { w: L.w, horizon: this.horizon, top: this.beside ? this.top + L.bell * 2 : s.y + 8, eye: (this.raftBase - this.horizon) / this.metre(this.raftBase), scale: this.beside ? Math.min(1.25, Math.max(.85, L.w / 1440)) : .8 };
+      const line = mix(this.horizon, this.raftBase, .74), flock = flight(kind, this.time, sky, Math.random, running ? .22 : 0, kind === 'kingfisher' ? this.metre(line) : undefined);
+      if (kind === 'kingfisher') {
+        const spot = this.fishing(L, line, flock[0].y);
+        if (spot && spot.x > flock[0].x + 60) flock[0].fish = spot;
+      }
+      this.flock = [...this.flock.slice(-12), ...flock];
+    }
+    this.lastKind = kind;
+    for (const f of this.flock) {
+      const hit = strikes(f), t = this.time - f.at;
+      if (!hit || !f.fish) continue;
+      const at = { line: f.fish.line, metre: f.metre, way: 1, along: .4 } as Leap;
+      if (t - dt < hit[0] && t >= hit[0]) this.spray(f.fish.x, at, 12, 1.5);
+      if (t - dt < hit[1] && t >= hit[1]) this.spray(f.fish.x, at, 9, 1.3);
+    }
+    const before = this.flock.length;
+    this.flock = this.flock.filter(f => !gone(f, this.time - f.at, L.w));
+    if (before && !this.flock.length) this.nextFlight = this.time + pause(Math.random);
+  }
+
+  /** Open water a kingfisher can be seen to dive into: clear of the words and of everything afloat. */
+  private fishing(L: StageLayout, line: number, above: number): { x: number; line: number } | null {
+    const { taken } = this.water(L), w = L.w < SMALL_BELOW ? 18 : 30;
+    for (let i = 0; i < 40; i++) {
+      const x = L.w * (.12 + .8 * Math.random());
+      if (taken.every(b => x + w < b.x || x - w > b.x + b.w || line + 8 < b.y || above - 20 > b.y + b.h)) return { x, line };
+    }
+    return null;
+  }
+
+  private drawBirds(L: StageLayout, mirror: boolean, night: number): void {
+    const pic = this.art.get('birds'), { tint, bright } = this.hour, { w, h, headX, headY, body, columns } = BIRDS;
+    if (!pic || !this.flock.length) return;
+    for (const f of this.flock) {
+      if (mirror && f.kind !== 'kingfisher') continue; // the others are too high for the lagoon to show them
+      const now = flyerAt(f, this.time - f.at);
+      if (now.hidden || now.x < -f.size * 3) continue;
+      // Against the last light they are dark shapes, with a little of the city's glow from below.
+      const dim = f.kind === 'bat' ? (bright ? .7 : .62) : mix(1, .42, night), cos = Math.cos(now.angle), sin = Math.sin(now.angle), unit = f.size / body;
+      const p = this.sprite(L, mirror ? 1 : 0, f.fish?.line ?? this.horizon, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).f('uCut', now.dive && f.fish ? f.fish.line : 0)
+        .v3('uGrade', tint.map(c => c * dim) as [number, number, number]).v4('uA', [cos, sin, -sin, cos]).v2('uT', now.x, now.y);
+      const u = now.pose * w, v = (now.hovers ? HOVERING : HABITS[f.kind].row) * h, [ax, ay] = now.dive ? [w / 2, h / 2] : [headX - body / 2, headY];
+      this.quad(p, [-ax * unit, -ay * unit, (w - ax) * unit, (h - ay) * unit], [u / (columns * w), v / pic.h, (u + w) / (columns * w), (v + h) / pic.h]);
+      p.f('uCut', 0);
+    }
   }
 
   private drop(x: number, y: number, leap: Leap, vx: number, vy: number): void {
     if (this.beads.length >= MAX_BEADS) return;
     const m = leap.metre, light = mix(1, .42, this.hour.lamps);
-    this.beads.push({ x, y, vx: vx * m, vy: -vy * m, r: Math.max(.55, m * (.006 + .013 * Math.random() ** 2)), c: [.82 * light, .92 * light, light], floor: leap.line + (Math.random() - .3) * m * .12, g: 9.8 * m });
+    this.beads.push({ x, y, vx: vx * m, vy: -vy * m, r: Math.max(m < FAR_FISH ? .38 : .55, m * (.006 + .013 * Math.random() ** 2)), c: [.82 * light, .92 * light, light], floor: leap.line + (Math.random() - .3) * m * .12, g: 9.8 * m });
   }
 
   /** The surface breaks: drops go up and out, most of them the way the fish is going, and rings follow. */
@@ -547,14 +635,15 @@ export class Stage {
       const side = Math.random() * 2 - 1;
       this.drop(x + side * leap.metre * .13, leap.line, leap, side * .8 + leap.way * .35, speed * (.35 + .65 * Math.random()) * (1 - .45 * Math.abs(side)));
     }
-    const size = Math.max(.8, leap.metre / 60 * speed / 2.3);
-    this.ripple(x, leap.line, size); setTimeout(() => this.ripple(x, leap.line, size * .65), 210);
+    const size = Math.max(leap.metre < FAR_FISH ? .22 : .8, leap.metre / 60 * speed / 2.3);
+    this.ripple(x, leap.line, size);
+    if (leap.metre >= FAR_FISH) setTimeout(() => this.ripple(x, leap.line, size * .65), 210); // far out, one ring is all the eye can make out
   }
 
   private drawFish(L: StageLayout, mirror: boolean, night: number, front: boolean): void {
     const pic = this.art.get('mullet'), { tint } = this.hour, { w, h, columns, body, metres } = MULLET;
     if (!pic) return;
-    for (const leap of this.leaps) {
+    for (const leap of front ? this.leaps : [...this.shoals, ...this.leaps]) {
       const f = mulletAt(this.time - leap.at, leap);
       if (!f || leap.line >= this.raftBase !== front) continue;
       const unit = metres * leap.metre / body, u = f.pose % columns * w, v = Math.floor(f.pose / columns) * h, cos = Math.cos(f.angle), sin = Math.sin(f.angle);
@@ -600,7 +689,7 @@ export class Stage {
 
   private get bare(): boolean { return this.mood.piece === 'none'; }
   private get top(): number { return (this.L?.nav.bottom ?? 0) + (this.mood.office || this.bare ? -4 : this.garlandH * .42); }
-  private get garlandH(): number { return Math.min(58, Math.max(38, (this.L?.w ?? 0) * .042)); }
+  private get garlandH(): number { return garlandHeight(this.L?.w ?? 0); }
 
   private hangBells(L: StageLayout): void {
     const inset = L.w < 700 ? 0 : 10, left = L.nav.left + inset, width = L.nav.right - L.nav.left - inset * 2;
@@ -646,11 +735,13 @@ export class Stage {
     const h = this.garlandH, tile = h * garland.w / garland.h, span = Math.max(150, L.w / Math.round(L.w / 210)), step = 14;
     const sag = (x: number) => 7 * Math.abs(Math.sin(Math.PI * x / span)) ** 1.3;
     const lamps = L.slot ? this.hour.lamps : this.mood.dark ? 1 : 0, g = this.sprite(L, 0, 0, garland).f('uKind', 0).f('uGlow', mix(.12, .9, lamps)).f('uWave', Math.min(1, this.beat)).f('uFlash', mix(.04, -.12, lamps)).v3('uGrade', [1, 1, 1]);
-    for (let x = 0; x < L.w; x += step) {
-      const y = sag(x), slope = (sag(x + step) - y) / step, k = x / tile, n = Math.floor(k), a = k - n, b = a + step / tile;
+    for (let x = 0, end = 0; x < L.w; x = end) {
+      const n = Math.floor(x / tile + 1e-6);
+      end = Math.min(x + step, (n + 1) * tile); // a strip never reaches past its tile, or its last leaves would be smeared
+      const y = sag(x), slope = (sag(end) - y) / (end - x), a = Math.max(0, x / tile - n), b = end / tile - n;
       const flip = n % 2 === 1; // mirrored every other tile, so the seams meet
       g.v4('uA', [1, slope, 0, 1]).v2('uT', x, L.nav.bottom - h * .34 + y);
-      this.quad(g, [0, 0, step + .5, h], [flip ? 1 - a : a, 0, flip ? 1 - b : b, 1]);
+      this.quad(g, [0, 0, end - x + .5, h], [flip ? 1 - a : a, 0, flip ? 1 - b : b, 1]);
     }
   }
 
@@ -711,11 +802,8 @@ export class Stage {
 
   /** Fits the painting so its horizon sits on ours and it always covers the sky. */
   private frameOf(L: StageLayout, pic: Picture): number[] {
-    const wide = this.beside, slot = L.slot as NonNullable<StageLayout['slot']>;
-    const scale = Math.max(L.w * 1.02 / pic.w, this.horizon * (wide ? .82 : .5) / (HORIZON * pic.h));
-    const w = pic.w * scale, focus = slot.x + slot.w / 2 - (wide ? .73 : .8) * w;
-    const x = Math.max(L.w - w + 8, Math.min(-8, focus)) - this.ptr.cam * 7;
-    return [x, this.horizon - HORIZON * pic.h * scale, scale, this.horizon];
+    const slot = L.slot as NonNullable<StageLayout['slot']>, [x, y, scale] = fitPainting(L.w, this.horizon, slot.x + slot.w / 2, this.beside, pic);
+    return [x - this.ptr.cam * 7, y, scale, this.horizon];
   }
 
   private lagoon(L: StageLayout, mirror: Target, night: number): void {
@@ -728,7 +816,7 @@ export class Stage {
     const high = this.beside ? this.top + L.bell * 1.7 + size : slot.y + size * .8, raft = this.danfo(), dock = this.dock(L);
     this.p.lagoon.use().i('uTex', 0).i('uTex2', 1).i('uRefl', 2).i('uMask', 3).i('uMoon', 4).v2('uRes', L.w, L.h).v2('uPic', a.w, a.h)
       .v4('uMap', map).f('uTime', this.still ? 4 : this.time).f('uMix', k).f('uNight', night).f('uLamps', lamps ? 1 : 0).f('uDrift', this.still ? 0 : 1).f('uStir', 2.3)
-      .f('uFine', Math.max(0, Math.min(.9, -Math.log2(map[2] * 2 * mirror.w / L.w) - .15))) // thin cables on a small picture: a softer copy instead of a broken line
+      .f('uFine', Math.max(0, Math.min(.9, -Math.log2(map[2] * 2 * mirror.w / L.w / a.light) - .15))) // thin cables on a small picture: a softer copy instead of a broken line
       .v4('uSun', [map[0] + sun.x * a.w * map[2], map[1] + sun.y * a.h * map[2], size * .8, sun.power]).v3('uSunCol', [1, .86 - .3 * sun.low, .66 - .46 * sun.low])
       .v4('uMoonAt', [moonX - this.ptr.cam * 4, mix(this.horizon - size * .4, high, climb), size, face && moon !== null ? Math.min(1, climb * 5) : 0])
       .v3('uFloat[0]', [dock.x, dock.line, dock.w / 2]).v3('uFloat[1]', raft ? [raft.x, this.raftBase - 3, raft.w / 2] : [0, 0, 0]);
@@ -763,6 +851,7 @@ export class Stage {
     }
     gl.bindVertexArray(this.empty);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.drawBirds(L, mirror, night);
     this.drawCanoe(L, mirror, night);
     const buoys = this.buoys();
     this.drawBuoys(L, mirror, night, buoys, b => b.line < this.raftBase);
@@ -924,7 +1013,7 @@ export class Stage {
     for (const r of this.rings) {
       const k = (this.time - r.at) / 1.8, w = (8 + 74 * ease(k)) * r.size * (1 + (r.y - this.horizon) / 160), h = w * .24;
       if (r.y < this.horizon + 3 || r.size > DEEP_RING && L.slot) continue;
-      p.f('uAlpha', (1 - k) ** 2 * (night > .3 ? .3 : .5)).v2('uT', r.x, r.y);
+      p.f('uAlpha', (1 - k) ** 2 * (night > .3 ? .3 : .5) * Math.min(1, .2 + r.size)).v2('uT', r.x, r.y);
       this.quad(p, [-w, -h, w, h], [0, 0, 1, 1]);
     }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

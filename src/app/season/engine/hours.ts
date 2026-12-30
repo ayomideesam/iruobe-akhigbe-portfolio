@@ -88,3 +88,6 @@ export function swell(x: number, time: number): { lift: number; tilt: number } {
   const a = x * .0062 - time * 1.05, b = x * .0101 + time * .73 + 1.3, c = x * .019 - time * 1.71 + .4;
   return { lift: 3.1 * Math.sin(a) + 1.9 * Math.sin(b) + .8 * Math.sin(c), tilt: .011 * Math.cos(a) + .009 * Math.cos(b) + .005 * Math.cos(c) };
 }
+
+/** The hour of the day on a clock, 0 to 24. */
+export const hourOf = (now: Date): number => now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;

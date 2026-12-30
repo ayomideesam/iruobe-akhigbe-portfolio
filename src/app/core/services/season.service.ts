@@ -1,5 +1,6 @@
 import type { FieldMood } from '../ambient/letter-field';
 import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
+import { hourAt, hourOf } from '../../season/engine/hours';
 
 /** What the festive scene shows. `off` means the site is its ordinary self. */
 export type SeasonPhase = 'off' | 'freeze' | 'countdown' | 'newYear' | 'weekend' | 'workResumes';
@@ -94,8 +95,10 @@ export class SeasonService {
 
   /** Set by the scene once it has drawn a frame. Until then the page keeps its normal hero. */
   readonly sceneReady = signal(false);
+  /** The scene is on its way, so the hero dresses for it from its first frame. Turns false when it will not come after all. */
+  readonly sceneComing = signal(false);
   /** Whether it is light out on the lagoon. The words of the hero stand on it, so their ink follows this and not the theme. */
-  readonly sceneBright = signal(false);
+  readonly sceneBright = signal(hourAt(hourOf(this.wallClock())).bright);
   /** Requests from the page to the scene. Each bump is one request. */
   readonly plays = signal(0);
   readonly tunes = signal(0);
@@ -119,12 +122,23 @@ export class SeasonService {
 
   constructor() {
     if (!this.active() && !this.lagoon()) return;
+    this.expectScene();
     // Outside the zone, so a tick never re-checks the page. The signal only moves when the day does.
     const id = inject(NgZone).runOutsideAngular(() => setInterval(() => {
       const now = this.nowMs();
       if (lagosDay(now) !== this.day()) this.clock.set(now);
     }, 250));
     inject(DestroyRef).onDestroy(() => clearInterval(id));
+  }
+
+  /** Dresses the page for the scene from the first frame, and fetches the small picture that stands in for it. */
+  private expectScene(): void {
+    if (typeof window === 'undefined' || !('WebGL2RenderingContext' in window) || savesData()) return;
+    this.sceneComing.set(true);
+    if (!/^\/(home)?$/.test(window.location.pathname)) return;
+    const { from, to, mix } = hourAt(hourOf(this.wallClock()));
+    // Only this one: fetching the scene's own pictures early as well did not bring the scene sooner on a phone (30 Dec 2026, six loads).
+    document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', href: soonUrl(mix > .5 ? to : from), fetchPriority: 'high' }));
   }
 
   toggleMute(): void {
@@ -142,6 +156,12 @@ export class SeasonService {
     return Date.now() + this.offset;
   }
 }
+
+/** A few KB of the lagoon at one hour, shown from the first frame until the scene itself has arrived. */
+export const soonUrl = (plate: string): string => `assets/season/soon-${plate}.webp`;
+
+/** Someone who asked their browser to save data keeps the everyday hero. */
+export const savesData = (): boolean => !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
 function readMute(): boolean {
   try { return localStorage.getItem(MUTE_KEY) === 'true'; } catch { return false; }
