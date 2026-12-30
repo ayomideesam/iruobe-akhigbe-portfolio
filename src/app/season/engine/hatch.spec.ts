@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TAKE, flyAt, hatchAt, lull, mouthAt, openHatch, space } from './hatch';
-import { Lagoon, MULLET, mulletAt } from './mullet';
+import { Lagoon, MULLET, mulletAt, openRun } from './mullet';
 
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const many = Array.from({ length: 60 }, (_, i) => hatchAt(10, 700, 720, 90, 1, dice((i + 1) * 7919)));
@@ -77,6 +77,16 @@ describe('openHatch()', () => {
     ] };
     const found = Array.from({ length: 40 }, (_, i) => openHatch(0, fold, 120, dice((i + 1) * 104729))).filter(Boolean);
     expect(found.length).toBeGreaterThan(25);
+  });
+
+  it.each([[393, 703, 755, 771, 852, 72, 249], [360, 622, 666, 682, 780, 79, 202], [344, 717, 772, 788, 882, 37, 269], [412, 750, 806, 822, 923, 67, 277]])('should find the strip of water between the raft and the buttons on a phone %i wide', (w, horizon, near, buttons, fold, tree, wide) => {
+    const phone: Lagoon = { w, horizon, near, bottom: near + 209, metre: 60, taken: [
+      { x: 24, y: buttons, w: w - 121, h: 48 }, { x: 24, y: buttons + 66, w: w - 48, h: 153 }, { x: 0, y: fold, w, h: 1e5 }, { x: tree, y: near - 392, w: wide, h: 382, behind: near }
+    ] };
+    const all = Array.from({ length: 60 }, (_, i) => openHatch(0, phone, 120, dice((i + 1) * 104729))), runs = Array.from({ length: 60 }, (_, i) => openRun(0, phone, dice((i + 1) * 7919)));
+    for (const h of all) if (h) { const a = space(h); expect(a.y + a.h < buttons || a.x > w - 97 || a.y > buttons + 48).toBe(true); }
+    expect(all.filter(Boolean).length).toBeGreaterThan(30);
+    expect(runs.filter(Boolean).length).toBeGreaterThan(20);
   });
 
   it('should give up when there is no open water', () => {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NEW_YEAR, SeasonService } from '../core/services/season.service';
 import { AULD_LANG_SYNE, JINGLE_BELLS } from './engine/chimes';
 import { LETTERS } from './engine/stage';
-import { SeasonStageComponent, countdown } from './season-stage.component';
+import { SeasonStageComponent, boxed, countdown } from './season-stage.component';
 
 describe('SeasonStageComponent', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -25,6 +25,16 @@ describe('SeasonStageComponent', () => {
     expect(season.sceneReady()).toBe(false);
     expect(season.tunePlaying()).toBe(false);
     fixture.destroy();
+  });
+
+  it('should know the buttons on a phone, where the wrappers around them have no box', () => {
+    const hero = document.createElement('div');
+    hero.innerHTML = '<h1></h1><div class="row"><a></a><button></button></div>';
+    expect(boxed(hero)).toEqual([hero]);
+    for (const el of [hero, hero.querySelector<HTMLElement>('.row')!]) el.style.display = 'contents';
+    document.body.append(hero);
+    expect(boxed(hero).map(e => e.tagName)).toEqual(['H1', 'A', 'BUTTON']);
+    hero.remove();
   });
 
   it('should spell the owner\'s name and only use bells that exist', () => {

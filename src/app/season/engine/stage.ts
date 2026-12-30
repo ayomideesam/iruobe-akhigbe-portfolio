@@ -1,7 +1,6 @@
 import { Art, HORIZON, SMALL_BELOW, artFor, artUrl, fitPainting, garlandHeight, horizonAt } from './art';
 import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, gone, kindAt, pause, strikes } from './birds';
 import { Buoy, BUOY_SHAPE, buoyPlaces } from './buoys';
-import { Firefly, YELLOW_GREEN, firefly, fireflyAt, outAt, shown } from './fireflies';
 import { Hatch, TARPON, flyAt, lull, openHatch } from './hatch';
 import { Area, CLOSEST, Lagoon, Leap, MULLET, leapAt, mulletAt, openRun, shoal, shoalWait, surface, wait } from './mullet';
 import { CANOE, DELAY, canoeAt, canoeLength, canoePace } from './canoe';
@@ -86,7 +85,7 @@ interface Ring { x: number; y: number; at: number; size: number }
 interface Burst { x: number; y: number; at: number; size: number; c: RGB; shield: boolean; rise: number }
 interface Cell { ch: string; x: number; y: number; h: number; id: number }
 
-const MAX_BEADS = 360, MAX_INSECTS = 180;
+const MAX_BEADS = 360, MAX_INSECTS = 24;
 /** Fish smaller than this many pixels a metre are far out: a flick and a dot of spray. */
 const FAR_FISH = 40;
 /** Size of each lighter copy. */
@@ -160,9 +159,6 @@ export class Stage {
   /** After dark: flies over the water, and the fish that come up for them. */
   private hatch: Hatch | null = null;
   private nextHatch = -1;
-  private fireflies: Firefly[] = [];
-  /** The view the fireflies were given their places in, and what they keep off in it. */
-  private glade = ''; private words: Area[] = []; private lookedAt = -9;
   private flock: Flyer[] = [];
   private nextFlight = -1; private lastKind: Kind | null = null;
   /** When the hour last moved by itself, and how long it has been in a hurry: a whole day is running past. */
@@ -595,47 +591,14 @@ export class Stage {
     if (this.time > this.hatch.end && this.hatch.strikes.every(s => this.time > s.leap.at + 2)) { this.hatch = null; this.nextHatch = this.time + lull(Math.random); }
   }
 
-  /** Fireflies get their places when the view changes: low over the water and the near bank, clear of the words, and a few in the palms. */
-  private settle(L: StageLayout): void {
-    if (this.time - this.lookedAt > 2) { this.words = (L.covers?.() ?? []).filter(b => b.h < 1e4); this.lookedAt = this.time; }
-    const glade = `${Math.round(L.w)} ${Math.round(this.horizon)} ${Math.round(L.h)}`;
-    if (glade === this.glade) return;
-    this.glade = glade;
-    const depth = this.raftBase - this.horizon, count = L.w < SMALL_BELOW ? 46 : Math.min(110, Math.round(40 + L.w / 28)), last = L.h - Math.min(150, L.h * .14);
-    this.fireflies = [];
-    for (let i = 0, tries = 0; i < count && tries < count * 30; tries++) {
-      const line = Math.min(last, this.horizon + depth * (.45 + 3.2 * Math.random() ** 1.25)), f = firefly(L.w * Math.random(), line, Math.min(130, this.metre(line)), (i + .5) / count, false, Math.random);
-      if (this.clear(f.x, f.line - f.high * f.metre) < 1) continue;
-      this.fireflies.push(f); i++;
-    }
-    for (let i = 0; i < 5; i++) this.fireflies.push(firefly(.012 + .082 * Math.random(), .5 + .1 * Math.random(), 0, (i + .5) / 5, true, Math.random)); // these keep to the painting
-  }
-
-  /** 0 behind words and buttons, 1 well clear of them. */
-  private clear(x: number, y: number): number {
-    return Math.min(1, ...this.words.map(b => Math.max(b.x - x, x - b.x - b.w, b.y - y, y - b.y - b.h) / 26).map(k => Math.max(0, k)));
-  }
-
+  /** Lake flies, lit by the lamps of the city and of the tree. The beat of the wings is far too quick to see, so they are a shimmer. */
   private drawInsects(L: StageLayout, mirror: boolean, px: number, front: boolean): void {
-    const out = this.still || this.hour.lamps > 0 ? outAt(this.clockHour) * this.hour.lamps : 0, { hatch, insectData: data, gl } = this, dim = mix(.55, 1, this.hour.lamps);
+    const { hatch, insectData: data, gl } = this, dim = mix(.55, 1, this.hour.lamps);
+    if (!hatch || hatch.line >= this.raftBase !== front) return;
     let n = 0;
-    const add = (x: number, y: number, line: number, size: number, turn: number, colour: RGB, power: number) => {
-      if (n < MAX_INSECTS) data.set([x, mirror ? 2 * line - y : y, size, turn, colour[0], colour[1], colour[2], power], n++ * 8);
-    };
-    if (out > 0) {
-      if (!front && !mirror) this.settle(L);
-      const show = this.painting(), frame = show && this.frameOf(L, show.a), now = this.still ? 2 : this.time;
-      for (const f of this.fireflies) {
-        if (f.sits ? front || mirror || !frame || !show : f.line >= this.raftBase !== front) continue;
-        const at = fireflyAt(f, now), x = f.sits ? frame![0] + f.x * show!.a.w * frame![2] : at.x - this.ptr.cam * 22 * (f.line - this.horizon) / Math.max(1, this.raftBase - this.horizon);
-        const y = f.sits ? frame![1] + f.line * show!.a.h * frame![2] : at.y, power = at.light * shown(f, out) * this.clear(x, y);
-        if (power > .01) add(x, y, f.sits ? this.horizon : f.line, Math.max(24, .52 * f.metre), -1, YELLOW_GREEN, power);
-      }
-    }
-    if (hatch && hatch.line >= this.raftBase === front) for (let i = 0; i < hatch.flies.length; i++) {
+    for (let i = 0; i < hatch.flies.length && n < MAX_INSECTS; i++) {
       const fly = flyAt(hatch, i, this.time);
-      // Lit by the lamps of the city and of the tree. The beat of the wings is far too quick to see, so they are a shimmer.
-      if (fly && fly.seen > .01) add(fly.x, fly.y, hatch.line, Math.max(8, .075 * hatch.metre), .5 + .5 * Math.sin(this.time * 31 + i * 2.1), [.98 * dim, .9 * dim, .74 * dim], fly.seen);
+      if (fly && fly.seen > .01) data.set([fly.x, mirror ? 2 * hatch.line - fly.y : fly.y, Math.max(8, .075 * hatch.metre), .5 + .5 * Math.sin(this.time * 31 + i * 2.1), .98 * dim, .9 * dim, .74 * dim, fly.seen], n++ * 8);
     }
     if (!n) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.insects.buffer);

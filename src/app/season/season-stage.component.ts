@@ -25,6 +25,11 @@ export function countdown(now: number): string {
  * Hosts the festive scene. Standalone in an NgModule app because `@defer` only accepts standalone
  * dependencies, and deferring it is what keeps the season out of everyone's initial bundle.
  */
+/** The elements that have a box. On a phone the wrappers of the hero are `display: contents`, so it is what they hold that covers the water. */
+export function boxed(el: Element): Element[] {
+  return getComputedStyle(el).display === 'contents' ? Array.from(el.children).flatMap(boxed) : [el];
+}
+
 @Component({
   selector: 'app-season-stage',
   standalone: true,
@@ -203,7 +208,7 @@ export class SeasonStageComponent implements AfterViewInit {
       layout.h = Math.ceil(end.y + end.h + (poster ? 44 : 60));
       layout.slot = slot;
       const caption = document.querySelector('app-season-caption');
-      layout.covers = () => [hero.text, hero.foot, ...Array.from(document.querySelectorAll('.whatsapp-float')), ...(caption ? [caption, ...Array.from(caption.children)] : [])].map(local).filter(b => b.w > 0 && b.h > 0)
+      layout.covers = () => [...boxed(hero.text), hero.foot, ...Array.from(document.querySelectorAll('.whatsapp-float')), ...(caption ? [caption, ...Array.from(caption.children)] : [])].map(local).filter(b => b.w > 0 && b.h > 0)
         .concat({ x: 0, y: (innerHeight - shell.getBoundingClientRect().top) / z, w: layout.w, h: 1e5 }); // and nothing below the fold
       layout.text = { left: text.x, right: text.x + text.w, top: text.y, bottom: text.y + text.h };
     }

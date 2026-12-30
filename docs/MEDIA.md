@@ -88,7 +88,7 @@ In `raft.webp` and `raft-day.webp` the wheel chocks and lashing straps were gene
 
 `mullet.webp` (44 kB) is one leap of a flathead grey mullet in eight poses, a generated picture cut from its green background. `season/engine/mullet.ts` throws the fish: gravity, open water, how often. Loaded like the canoe, and not at all with reduced motion.
 
-`tarpon.webp` (56 kB) is a young Atlantic tarpon in eight poses laid out like `mullet.webp`, with the mouth wide open in the fourth; a generated picture cut from its green background. After dark it takes the mullet's place and eats the lake flies: `season/engine/hatch.ts`. The flies, and the fireflies of `season/engine/fireflies.ts`, are drawn in code and have no file. Fish never eat the fireflies, which are poisonous to them.
+`tarpon.webp` (56 kB) is a young Atlantic tarpon in eight poses laid out like `mullet.webp`, with the mouth wide open in the fourth; a generated picture cut from its green background. After dark it takes the mullet's place and eats the lake flies: `season/engine/hatch.ts`. The flies are drawn in code and have no file.
 
 `birds.webp` (cattle egret, yellow-billed kite, pied kingfisher, straw-coloured fruit bat) is one wingbeat of each in six poses, a generated picture cut from its green background; the last row is the kingfisher hovering, made from the row above it. `season/engine/birds.ts` flies them in metres: real sizes, speeds, wingbeats and heights, with their sources and what is only an estimate. Loaded like the canoe, and not at all with reduced motion.
 

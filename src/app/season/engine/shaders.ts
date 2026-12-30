@@ -186,7 +186,7 @@ export const RING_FS = `
 in vec2 vQ; in vec2 vUv; out vec4 o; uniform float uAlpha,uWave;
 void main(){ float d=length(vQ*2.-1.); float r=exp(-pow((d-.82)*13.,2.))+.5*exp(-pow((d-.5)*13.,2.)); o=vec4(vec3(1.,.82,.6)*r*uAlpha*step(d,1.),0.); }`;
 
-/** Fireflies (vKind below 0) and lake flies, each in a square of its own. aP: x, y, width, how the wings stand. aC: colour, strength. */
+/** Lake flies, each in a square of its own. aP: x, y, width, how the wings stand. aC: colour, strength. */
 export const INSECT_VS = PLACE + `
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; uniform float uPx; out vec4 vC; out float vKind;
 void main(){ gl_Position=place(aP.xy); gl_PointSize=max(aP.z*uPx,4.); vC=aC; vKind=aP.w; }`;
@@ -194,8 +194,6 @@ export const INSECT_FS = `
 in vec4 vC; in float vKind; out vec4 o;
 float spot(vec2 q,vec2 at,vec2 along,float len,float wide){ vec2 d=q-at; float a=dot(d,along)/len, b=dot(d,vec2(-along.y,along.x))/wide; return exp(-(a*a+b*b)*2.2); }
 void main(){ vec2 q=gl_PointCoord*2.-1.; float d=length(q); if(d>1.) discard;
-  if(vKind<0.){ // a lamp the size of a grain of rice, and the air it lights
-    float core=exp(-d*d*150.), air=exp(-d*5.)*(1.-d); o=vec4((mix(vC.rgb,vec3(1.,1.,.72),core*.6)*core*2.9+vC.rgb*air*.8)*vC.a,0.); return; }
   // A slim body with a long tail, and wings held up over it.
   float body=spot(q,vec2(0.,.12),normalize(vec2(.35,1.)),.34,.11), tail=spot(q,vec2(.2,.62),normalize(vec2(.35,1.)),.34,.05)*.6;
   float lean=mix(.16,.6,vKind); vec2 up=normalize(vec2(lean,-1.)), over=vec2(-up.x,up.y);

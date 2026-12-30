@@ -2,7 +2,7 @@ import { Area, Leap, Lagoon, mulletAt, room } from './mullet';
 
 /**
  * After dark. Pale lake flies dance over the water, one by one they come down to it, and young tarpon take them. Young tarpon
- * live in the Lagos lagoon, eat insects and hunt at night. They leave the fireflies alone: those are poisonous.
+ * live in the Lagos lagoon, eat insects and hunt at night.
  *
  * Their scales are mirrors, so at night they show the lamps of the city: `shine` is how much of that, in red, green and blue.
  * tarpon.webp has the eight poses in the same places as mullet.webp. The mouth is wide open in the fourth.
