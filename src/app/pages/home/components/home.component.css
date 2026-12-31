@@ -244,6 +244,18 @@ h2 {
   box-shadow: 0 14px 30px -12px rgba(var(--prr), 0.45);
 }
 
+/* The arrow leaves for the page, the download drops into its tray: on hover, and once by themselves on a touch screen. */
+.hero-ctas svg { overflow: visible; }
+.hero-ctas :is(.btn-primary, .btn-link):is(:hover, :focus-visible) svg { animation: goAway 1.4s ease-in-out infinite; }
+.hero-ctas .btn-cv:is(:hover, :focus-visible) .fall { animation: dropIn 1.2s ease-in infinite; }
+.hero-ctas :is(.btn-primary, .btn-cv):active, .hero-socials a:active { transform: scale(0.96); }
+@media (hover: none) {
+  .hero-ctas .btn-primary svg { animation: goOut 1.4s ease-in-out 1.6s 2; }
+  .hero-ctas .btn-cv .fall { animation: dropOnce 1.2s ease-in 3s 2; }
+}
+@keyframes dropIn { 0%, 30% { opacity: 1; transform: none; } 62% { opacity: 0; transform: translateY(7px); } 63% { opacity: 0; transform: translateY(-9px); } 100% { opacity: 1; transform: none; } }
+@keyframes dropOnce { 0%, 30% { opacity: 1; transform: none; } 62% { opacity: 0; transform: translateY(7px); } 63% { opacity: 0; transform: translateY(-9px); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-ctas :is(svg, .fall) { animation: none !important; } }
 .btn-cv:disabled { cursor: progress; opacity: 0.85; transform: none; }
 .btn-spinner {
   width: 15px; height: 15px;
@@ -362,6 +374,9 @@ h2 {
 .season-caption { display: none; }
 :host-context(.on-lagoon) .season-caption { width: min(360px, 100%); min-height: 133px; margin-top: 54px; display: grid; grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 820px) { :host-context(.on-lagoon) .season-caption { min-height: 153px; } }
+@media (min-width: 768px) and (max-width: 1024px) { :host-context(.on-lagoon) .season-caption { margin-top: 34px; } }
+/* Tablets held upright: the buttons under the scene stop above the sound button and the WhatsApp bubble. */
+@media (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) { :host-context(.on-lagoon) .orbit-slot { max-height: calc(100svh - 592px); } }
 @media (min-width: 1025px) and (max-height: 960px) { :host-context(.on-lagoon) .season-caption { margin-top: 28px; } }
 @media (min-width: 1025px) and (max-height: 880px) { :host-context(.on-lagoon) .season-caption { margin-top: 0; } }
 .scene-on .scroll-indicator { visibility: hidden; }
@@ -374,9 +389,6 @@ h2 {
   :host-context(.on-lagoon) .hero-grid { /* The third column is where the WhatsApp button floats. */
     grid-template-columns: repeat(2, minmax(0, 1fr)) 50px; gap: 0 10px; reading-flow: grid-order; }
   :host-context(.on-lagoon) .hero-col,
-@media (min-width: 768px) and (max-width: 1024px) { :host-context(.on-lagoon) .season-caption { margin-top: 34px; } }
-/* Tablets held upright: the buttons under the scene stop above the sound button and the WhatsApp bubble. */
-@media (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) { :host-context(.on-lagoon) .orbit-slot { max-height: calc(100svh - 592px); } }
   :host-context(.on-lagoon) .hero-ctas { display: contents; }
   :host-context(.on-lagoon) .hero-grid :is(.hero-head, .orbit-slot, .season-caption, .hero-copy, .btn-link, .hero-socials) { grid-column: 1 / -1; }
   :host-context(.on-lagoon) .status-pill { margin-bottom: 12px; padding: 5px 12px; font-size: 10.5px; letter-spacing: 0; text-wrap: balance; }
@@ -1642,6 +1654,9 @@ h2 {
   position: sticky;
   top: 96px;
 }
+/* A row that snaps moves every position written to it to the nearest whole card, so the glide came out as jumps of 400px. */
+.t-pin-wrap.t-pin-active .t-track { scroll-snap-type: none; }
+@media (max-height: 860px) { .t-pin-wrap.t-pin-active .section-head { margin-bottom: 14px; } }
 
 .carousel-nav { display: flex; gap: 9px; }
 .carousel-nav-btn {
@@ -1657,9 +1672,6 @@ h2 {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 6px 16px -8px rgba(0, 0, 0, 0.4);
   color: var(--pr);
   cursor: pointer;
-/* A row that snaps moves every position written to it to the nearest whole card, so the glide came out as jumps of 400px. */
-.t-pin-wrap.t-pin-active .t-track { scroll-snap-type: none; }
-@media (max-height: 860px) { .t-pin-wrap.t-pin-active .section-head { margin-bottom: 14px; } }
   transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s;
 }
 .carousel-nav-btn:hover {
@@ -1799,7 +1811,7 @@ h2 {
 
 /* Each button acts out what it opens: a note flies off, a year of commits lights up, a video plays.
    Once when the panel comes into view, which is all a touch screen gets, and again for as long as it is hovered. */
-.cta-buttons > a, .cta-buttons app-channel-card > a { isolation: isolate; overflow: hidden; }
+.cta-buttons :is(app-peek, app-channel-card) > a { isolation: isolate; overflow: hidden; }
 .cta-buttons .plane { position: absolute; left: 50%; top: 50%; margin: -15px; opacity: 0; pointer-events: none; }
 .cta-buttons.in-view .plane { animation: noteOff 1.5s cubic-bezier(0.4, 0, 0.5, 1) 0.6s; }
 .cta-buttons.in-view .go { animation: goOut 1.5s ease-in-out 0.6s; }
@@ -1961,7 +1973,6 @@ h2 {
   :host-context(.festive-season) .arc { padding-top: 0; }
   :host-context(.festive-season) #cta { --sky: 290px; --ledge: calc(var(--sky) + 48px); }
 }
-@media (prefers-reduced-motion: reduce) { :host-context(.festive-season) .t-card { transition: none; } }
 
 /* ─── Foldables and tablets: no card is left standing alone beside an empty half ─── */
 @media (min-width: 600px) and (max-width: 1080px) {

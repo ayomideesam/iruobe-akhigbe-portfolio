@@ -1,0 +1,75 @@
+:host { display: block; height: 100%; font: 400 13px/1.45 Sora, sans-serif; text-align: left; }
+p, figure, ol, ul, blockquote, h6 { margin: 0; padding: 0; list-style: none; }
+
+/* Projects: a hand of real screens. The one in front goes to the back of the hand. */
+.fan { position: relative; height: 100%; }
+figure { position: absolute; left: 32px; top: 44px; width: 280px; overflow: hidden; border-radius: 12px; background: #131a2c; color: #eef2ff; box-shadow: 0 22px 44px -16px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 255, 255, .14); transform-origin: 50% 130%; transform: rotate(calc(var(--p) * 5deg - 4deg)) translateY(calc(var(--p) * -9px)) scale(calc(1 - var(--p) * .035)); transition: transform .55s cubic-bezier(.3, 1.35, .5, 1); animation: deal .5s cubic-bezier(.2, 1.3, .4, 1) calc(var(--p) * 60ms) backwards; }
+figure.gone { animation: to-back .6s ease-in-out; }
+.bar { display: flex; gap: 4px; padding: 7px 10px; } .bar i { width: 6px; height: 6px; border-radius: 50%; background: #64708f; }
+picture, figure img { display: block; } figure img { width: 280px; height: 146px; object-fit: cover; object-position: 0 0; }
+figcaption { padding: 8px 12px 10px; font: 600 13px/1.2 Sora, sans-serif; }
+@keyframes deal { from { opacity: 0; transform: rotate(-24deg) translateY(70px); } }
+@keyframes to-back { 0% { transform: rotate(-4deg); } 45% { transform: translateX(64px) rotate(19deg) scale(.95); } }
+
+/* The CV: paper sliding out, and a marker going over what a recruiter looks for. */
+.desk { position: relative; height: 100%; }
+.sheet { position: absolute; left: 26px; top: 6px; box-sizing: border-box; width: 244px; height: 258px; padding: 18px 20px; background: #fffefb; color: #1b2233; border-radius: 3px; box-shadow: 0 22px 44px -16px rgba(0, 0, 0, .7), 0 0 0 1px rgba(20, 30, 50, .12); transform: rotate(-1.6deg); animation: slide-out .6s cubic-bezier(.2, 1.1, .4, 1) .05s backwards; }
+.sheet.two { transform: translate(9px, 4px) rotate(2.6deg); background: #f0ede4; animation-delay: 0s; }
+.sheet b { display: block; font: 700 18px/1.2 Outfit, sans-serif; } .sheet em { font: 500 11px/1.5 Sora, sans-serif; color: #4a5670; }
+.sheet p { margin-top: 9px; font: 400 11px/1.65 Sora, sans-serif; }
+.sheet h6 { margin: 11px 0 4px; padding-top: 8px; border-top: 1px solid #cfd5e1; color: #1b2233; font: 700 11px/1.3 Sora, sans-serif; }
+.sheet li { display: flex; justify-content: space-between; gap: 8px; font: 500 10.5px/1.8 Sora, sans-serif; white-space: nowrap; } .sheet small { font-size: 9.5px; color: #55607a; }
+mark { position: relative; z-index: 0; background: none; color: inherit; font-weight: 700; white-space: nowrap; }
+mark::before { content: ''; position: absolute; z-index: -1; inset: 1px -3px 0; border-radius: 4px 7px 3px 6px; background: #ffe45c; transform-origin: 0 50%; animation: marker .4s ease-out calc(.65s + var(--i) * .42s) backwards; pointer-events: none; }
+.pdf { position: absolute; right: 8px; bottom: 18px; padding: 7px 11px; border-radius: 7px; background: #c8102e; color: #fff; font: 700 13px/1 Sora, sans-serif; box-shadow: 0 8px 18px -6px rgba(0, 0, 0, .6); transform: rotate(5deg); animation: stamp .4s cubic-bezier(.3, 1.8, .5, 1) .5s backwards; }
+@keyframes slide-out { from { opacity: 0; transform: translateY(90px) rotate(0); } }
+@keyframes marker { from { transform: scaleX(0); } }
+@keyframes stamp { from { opacity: 0; transform: rotate(5deg) scale(1.9); } }
+
+/* Contact: someone at the other end. */
+.chat { position: relative; box-sizing: border-box; height: 100%; padding: 20px 16px 16px 116px; border: 1px solid var(--gbrd2); border-radius: 22px; background: var(--bg); box-shadow: 0 26px 60px -20px rgba(0, 0, 0, .7); }
+.face { position: absolute; left: 0; top: 0; bottom: 0; width: 102px; overflow: hidden; border-radius: 21px 0 0 21px; background: linear-gradient(#361c5b, #25143f); }
+.face img { position: absolute; left: -12px; bottom: 0; width: 128px; height: auto; transform-origin: 50% 100%; animation: pop .5s cubic-bezier(.2, 1.4, .4, 1) .05s backwards, nod 3s ease-in-out .6s infinite; }
+.bubble { width: fit-content; padding: 10px 14px; border-radius: 16px 16px 16px 5px; background: color-mix(in srgb, var(--pr) 20%, var(--bg)); color: var(--tx); font-size: 13.5px; animation: say .35s cubic-bezier(.3, 1.6, .5, 1) .25s backwards; transform-origin: 0 100%; }
+.bubble b { font-weight: 700; white-space: nowrap; }
+.next { position: relative; margin-top: 8px; animation-delay: .75s; }
+.said { animation: seen .2s linear 1.6s backwards; }
+.dots { position: absolute; left: 14px; top: 0; bottom: 0; display: flex; align-items: center; gap: 4px; opacity: 0; animation: typing .9s linear .75s; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: hop .6s ease-in-out infinite alternate; } .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes pop { from { opacity: 0; transform: translateY(60px); } }
+@keyframes nod { 0%, 100% { transform: none; } 50% { transform: rotate(-2deg); } }
+@keyframes say { from { opacity: 0; transform: scale(.5); } }
+@keyframes seen { from { opacity: 0; } to { opacity: 0; } }
+@keyframes typing { from { opacity: 1; } to { opacity: 1; } }
+@keyframes hop { from { transform: translateY(2px); } to { transform: translateY(-3px); } }
+
+/* GitHub: the real history of the page being read. */
+.log { box-sizing: border-box; height: 100%; padding: 16px 18px; border: 1px solid #30363d; border-radius: 16px; background: #0d1117; color: #e6edf3; box-shadow: 0 26px 60px -20px rgba(0, 0, 0, .8); }
+.head { display: flex; align-items: center; gap: 9px; font: 600 13px/1.3 Sora, sans-serif; } .head i { width: 9px; height: 9px; border-radius: 50%; background: #3fb950; animation: hop 1s ease-in-out infinite alternate; }
+.log ol { position: relative; margin-top: 12px; }
+.log ol::before { content: ''; position: absolute; left: 5px; top: 8px; bottom: 26px; width: 2px; background: #30363d; transform-origin: 50% 0; animation: grow .7s ease-out .1s backwards; pointer-events: none; }
+.log li { position: relative; height: 52px; padding-left: 24px; animation: say-in .4s ease-out calc(.12s + var(--i) * .13s) backwards; }
+.log li::before { content: ''; position: absolute; left: 0; top: 4px; width: 8px; height: 8px; border: 2px solid #3fb950; border-radius: 50%; background: #0d1117; pointer-events: none; }
+.log li span { display: block; overflow: hidden; font: 500 12.5px/1.45 Sora, sans-serif; text-overflow: ellipsis; white-space: nowrap; } .log li small { font-size: 11.5px; color: #9da7b3; }
+.blank span { width: 78%; height: 12px; margin-top: 4px; border-radius: 6px; background: #21262d; }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes say-in { from { opacity: 0; transform: translateX(-14px); } }
+
+/* LinkedIn: what colleagues wrote, one at a time. */
+.praise { box-sizing: border-box; height: 100%; padding: 18px 20px; border: 1px solid color-mix(in srgb, #0a66c2 45%, transparent); border-radius: 18px; background: var(--bg); box-shadow: 0 26px 60px -20px rgba(0, 0, 0, .7), 0 0 50px -24px #0a66c2; }
+.stars { color: #f5b301; font-size: 17px; line-height: 1; letter-spacing: 3px; }
+blockquote { display: flex; flex-direction: column; justify-content: space-between; height: 132px; margin-top: 12px; font: 500 16px/1.5 Sora, sans-serif; animation: say-in .45s cubic-bezier(.2, 1.1, .4, 1); }
+.praise footer { display: flex; align-items: center; gap: 11px; font: 400 12px/1.45 Sora, sans-serif; color: var(--tx2); } .praise footer b { display: block; color: var(--tx); font-weight: 600; }
+.praise footer i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: #fff; font: 700 13px/1 Sora, sans-serif; }
+
+/* Get in touch: the first line is already written. */
+.post { position: relative; height: 100%; }
+.post::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 114px; border-radius: 0 0 12px 12px; background: #cbb88f; box-shadow: 0 26px 50px -18px rgba(0, 0, 0, .75); pointer-events: none; }
+.paper { position: absolute; left: 20px; right: 20px; top: 6px; box-sizing: border-box; height: 190px; padding: 16px 20px; border-radius: 4px; background: #fffefb; color: #1b2233; box-shadow: 0 4px 16px -4px rgba(0, 0, 0, .4); animation: from-envelope .6s cubic-bezier(.2, 1.15, .4, 1) .08s backwards; }
+.paper small { color: #55607a; font-size: 11.5px; } .subject { min-height: 25px; font: 600 16px/1.55 Sora, sans-serif; white-space: nowrap; }
+.caret { display: inline-block; width: 2px; height: 17px; margin-left: 2px; vertical-align: -3px; background: #4f46e5; animation: blink .9s steps(1) infinite; }
+.rule { display: block; height: 1px; margin-top: 18px; background: #cfd5e1; }
+.front { position: absolute; left: 0; bottom: 0; } .addressed { position: absolute; left: 0; right: 0; bottom: 14px; color: #4a3b1c; font: 600 13px/1 Sora, sans-serif; text-align: center; }
+@keyframes from-envelope { from { transform: translateY(120px); } }
+@keyframes blink { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

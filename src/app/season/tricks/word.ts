@@ -12,7 +12,7 @@ export interface Word {
 
 const IN_WORD = /[\p{L}\p{N}'’+#.%&-]/u;
 /** Things with effects of their own, things people type in, and text that changes by itself. */
-export const LEAVE_ALONE = 'app-season, app-cv-live, input, textarea, select, option, canvas, video, iframe, svg, [contenteditable], [aria-live], [role="timer"], .touch-clock-row, .quick-links, .connect-link';
+export const LEAVE_ALONE = 'app-season, app-cv-live, app-peek, app-channel-card, input, textarea, select, option, canvas, video, iframe, svg, [contenteditable], [aria-live], [role="timer"], .touch-clock-row, .quick-links, .connect-link';
 
 /** Start and end of the word around this place in the text, without the punctuation at its ends, or null between words. */
 export function wordSpan(text: string, at: number): [number, number] | null {
