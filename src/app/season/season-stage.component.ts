@@ -11,6 +11,7 @@ import { FestiveMood, fieldMoodFor } from './field-moods';
 import { everyMinute } from './home-night';
 import { LAST_CAMPAIGN_DAY, sceneryOf } from './engine/art';
 import { moonTurn } from './engine/moon';
+import { canRush, rushAt } from './engine/rush';
 import { DAY_RUN, LIGHTS, clockOf, dayFrom, hourOf } from './engine/hours';
 import { Box, Crew, Stage, StageLayout } from './engine/stage';
 import { WaterSound } from './engine/water-sound';
@@ -127,6 +128,9 @@ export class SeasonStageComponent implements AfterViewInit {
   /** The next of the four lights, for someone who asked for less motion. -1 is the real hour. */
   private light = -1;
   private lightsLeft = 0;
+  /** Somebody has rushed the clock: when it began, and the last number that was counted. */
+  private rush: { from?: number; count: number } | null = null;
+  private toldFor?: ReturnType<typeof setTimeout>;
 
   constructor() {
     const destroy = inject(DestroyRef);
@@ -140,6 +144,7 @@ export class SeasonStageComponent implements AfterViewInit {
       this.season.sceneReady.set(false);
       this.season.fieldMood.set(null);
       this.endDay();
+      this.endRush();
     });
 
     effect(() => {
@@ -193,6 +198,7 @@ export class SeasonStageComponent implements AfterViewInit {
     const { stage } = this, scenery = sceneryOf(day);
     if (!stage) return;
     const midnight = isMidnight(this.lastDay, day);
+    if (day !== this.lastDay || !home) this.endRush();
     this.lastDay = day;
     stage.setMood({ ...scenery, dark });
     this.measure();
@@ -257,12 +263,36 @@ export class SeasonStageComponent implements AfterViewInit {
   /** Milliseconds to midnight in Lagos at the turn of the year. */
   private left(): number { return newYearAt(this.season.festive()?.year ?? 0) - this.season.nowMs(); }
 
+  /** The real countdown, or the joke that somebody has set off. */
+  private moveClock(stage: Stage, now: number): void {
+    const left = this.left(), rush = this.rush;
+    if (!rush) { stage.setClock(countdown(left)); return; }
+    const shown = canRush(left) ? rushAt(left, now - (rush.from ??= now)) : null;
+    if (shown?.act === 'count' && shown.left !== rush.count) stage.ringBell(9 - shown.left / 1000, .7); // a higher bell for each
+    if (shown?.act !== 'count' && rush.count) { stage.shake(); this.tellTooSoon(); }
+    rush.count = shown?.act === 'count' ? shown.left : 0;
+    stage.setClock(countdown(shown?.left ?? left), !!shown && shown.act !== 'count');
+    if (!shown) this.rush = null;
+  }
+
+  private tellTooSoon(): void {
+    clearTimeout(this.toldFor);
+    this.season.tooSoon.set(true);
+    this.toldFor = setTimeout(() => this.season.tooSoon.set(false), 7000);
+  }
+
+  private endRush(): void {
+    this.rush = null;
+    clearTimeout(this.toldFor);
+    this.season.tooSoon.set(false);
+  }
+
   private readonly loop = (now: number): void => {
     this.raf = 0;
     const { stage } = this;
     if (!stage) return;
     this.moveDay(now);
-    if (this.season.festive()?.chapter === 'eve') stage.setClock(countdown(this.left()));
+    if (this.season.festive()?.chapter === 'eve') this.moveClock(stage, now);
     const complete = stage.frame(now);
     if (complete && this.season.hero() && !this.season.sceneReady()) this.season.sceneReady.set(true);
     const d = stage.danfo();
@@ -451,7 +481,12 @@ export class SeasonStageComponent implements AfterViewInit {
     this.field?.celebrate();
     const { stage } = this;
     if (!stage) return;
-    if (sceneryOf(this.season.day()).piece === 'year') stage.fireworks(5);
+    const { piece } = sceneryOf(this.season.day());
+    if (piece === 'clock') {
+      if (this.rush) return; // it is on its way already
+      if (!this.still && canRush(this.left())) this.rush = { count: 0 };
+      else { stage.shake(); this.tellTooSoon(); }
+    } else if (piece === 'year') stage.fireworks(5);
     else stage.shake();
     // A handful of bells answer.
     this.zone.runOutsideAngular(() => [0, 4, 7, 9, 12].forEach((bell, i) => setTimeout(() => stage.ringBell(bell, .55), i * 85)));

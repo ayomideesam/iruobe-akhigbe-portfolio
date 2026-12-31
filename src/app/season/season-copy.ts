@@ -23,6 +23,9 @@ const DECEMBER: Record<number, (next: number) => SeasonCopy> = {
   31: next => ({ title: `Releasing ${next} tonight.`, note: 'No rollback plan. We go live at midnight, Lagos time.', action: 'Rush the clock' })
 };
 
+/** What the caption says when someone has rushed the clock and it has sprung back. */
+export const TOO_SOON = { title: 'Nice try.', note: 'Midnight ships on time, and not a second early.' } as const;
+
 function january(day: string, { chapter, year, last }: FestiveDay): SeasonCopy {
   if (chapter === 'workResumes') return { title: 'Work resumes today.', note: 'Change freeze lifted. So is the traffic.', action: 'Refill the mug' };
   if (chapter === 'newYear') return fireworks('Happy New Year.', `${year} is live in production.`);

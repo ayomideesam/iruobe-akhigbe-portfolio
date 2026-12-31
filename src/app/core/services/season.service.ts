@@ -60,6 +60,8 @@ export class SeasonService {
   readonly tunes = signal(0);
   readonly horns = signal(0);
   readonly tunePlaying = signal(false);
+  /** Someone has just tried to rush the last day of the year. */
+  readonly tooSoon = signal(false);
   /** Asks for a whole day on the lagoon, or for the end of the one that is running. */
   readonly days = signal(0);
   /** What the button for it says: the hour, while a day runs. */

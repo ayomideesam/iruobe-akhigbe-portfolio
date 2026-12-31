@@ -172,7 +172,7 @@ export class Stage {
 
   private bells: Bell[] = [];
   private readonly glyphs = new Map<number, Glyph>();
-  private clock = '000000';
+  private clock = '000000'; private blur = false;
   private beads: Bead[] = [];
   private rings: Ring[] = [];
   private bursts: Burst[] = [];
@@ -275,8 +275,8 @@ export class Stage {
   /** Whether the light behind the words is bright enough for dark ones. */
   get bright(): boolean { return this.hour.bright; }
 
-  /** HHMMSS left until midnight. */
-  setClock(hhmmss: string): void { this.clock = hhmmss; }
+  /** HHMMSS left until midnight. A blur of numerals neither turns, flashes nor drops beads. */
+  setClock(hhmmss: string, blur = false): void { this.clock = hhmmss; this.blur = blur; }
 
   /** Downloads whatever the current date and theme need. Rejects if a file is missing. */
   async ready(): Promise<void> {
@@ -1287,6 +1287,7 @@ export class Stage {
     for (const cell of this.digits(dock.tall, s.w)) {
       const g = this.glyphs.get(cell.id);
       if (!g) this.glyphs.set(cell.id, { ch: cell.ch, was: cell.ch, at: -9 });
+      else if (g.ch !== cell.ch && this.blur) { if (!mirror) { g.was = g.ch = cell.ch; g.at = -9; } }
       else if (g.ch !== cell.ch && !mirror) { g.was = g.ch; g.ch = cell.ch; g.at = this.time; this.spill(dock.x + cell.x, dock.foot - cell.y - cell.h * .5, cell.h); }
       const k = this.still || !g ? 1 : (this.time - g.at) / .34, first = k < .5;
       const flip = k >= 1 ? 1 : Math.max(.02, Math.abs(Math.cos(Math.PI * Math.min(1, k)))), ch = first && g ? g.was : cell.ch;

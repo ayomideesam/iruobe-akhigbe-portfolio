@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { SeasonService } from '../core/services/season.service';
-import { seasonCopy } from './season-copy';
+import { TOO_SOON, seasonCopy } from './season-copy';
 
 /** Each press of "More fireworks" on 1 January greets in the next language. */
 export const GREETINGS: readonly { text: string; lang: string }[] = [
@@ -21,9 +21,14 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
   host: { '[class.waiting]': 'season.lagoon() && !season.sceneReady()' },
   template: `
     @if (copy(); as copy) {
-      <div class="words" aria-live="polite">
-        <p class="title" [attr.lang]="greeting()?.lang">{{ greeting()?.text ?? copy.title }}</p>
-        <p class="note">{{ copy.note }}</p>
+      <div class="words told">
+        <div aria-live="polite">
+          <p class="title" [attr.lang]="greeting()?.lang">{{ greeting()?.text ?? copy.title }}</p>
+          <p class="note">{{ copy.note }}</p>
+        </div>
+        @if (usual(); as usual) {
+          <div class="room" aria-hidden="true"><p class="title">{{ usual.title }}</p><p class="note">{{ usual.note }}</p></div>
+        }
       </div>
       <ng-container [ngTemplateOutlet]="sound" />
       <div class="controls" [class.live]="season.sceneReady()">
@@ -59,6 +64,9 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
     .title { font: 700 20px/1.2 Outfit, sans-serif; color: var(--tx); text-wrap: balance; }
     .note { margin-top: 3px; font: 400 13.5px/1.45 Sora, sans-serif; color: var(--tx2); text-wrap: balance; }
     .words { flex: 1 1 150px; }
+    .told { display: grid; }
+    .told > * { grid-area: 1 / 1; }
+    .room { visibility: hidden; }
     .pair { display: flex; gap: 8px; width: 100%; }
     /* Without a scene (no WebGL, Data Saver) there is nothing to play with. The space stays reserved. */
     .controls { display: flex; gap: 6px; width: 100%; }
@@ -80,12 +88,18 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
 })
 export class SeasonCaptionComponent {
   protected readonly season = inject(SeasonService);
-  protected readonly copy = computed(() => seasonCopy(this.season.day()));
+  private readonly today = computed(() => seasonCopy(this.season.day()));
+  /** The words of the day while a joke stands in for them. They keep their room, so nothing below moves. */
+  protected readonly usual = computed(() => this.season.tooSoon() && this.season.festive()?.chapter === 'eve' ? this.today() : null);
+  protected readonly copy = computed(() => {
+    const usual = this.usual();
+    return usual ? { ...usual, ...TOO_SOON } : this.today();
+  });
   private readonly turn = signal(0);
   protected readonly greeting = computed(() => this.season.festive()?.chapter === 'newYear' ? GREETINGS[this.turn() % GREETINGS.length] : null);
 
   protected act(): void {
-    this.turn.update(n => n + 1);
+    if (this.season.festive()?.chapter === 'newYear') this.turn.update(n => n + 1);
     this.season.plays.update(n => n + 1);
   }
 
