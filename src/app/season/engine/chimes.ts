@@ -1,3 +1,5 @@
+import type { Horn } from './traffic';
+
 /**
  * Thirteen bells, one per letter of AKHIGBEIRUOBE, tuned G4 to E6 in C major. That range covers
  * both tunes, and both are long out of copyright: Jingle Bells (1857) and Auld Lang Syne (1788).
@@ -23,6 +25,18 @@ export const AULD_LANG_SYNE: readonly Note[] = [
 const PARTIALS: readonly (readonly [number, number, number])[] = [
   [.5, .16, 2.6], [1, .5, 2.1], [1.19, .12, 1.4], [2, .32, 1.3], [2.74, .14, .8], [4.1, .09, .5], [5.4, .05, .3]
 ];
+
+/**
+ * Horns of the traffic: a car sounds two notes at once, about a third apart, a small one higher than a big one. A truck has a long
+ * low blast, a bike one thin note. `beeps` are when each begins and how long it lasts, in seconds.
+ */
+const HORNS: Record<Horn, { notes: readonly number[]; beeps: readonly (readonly [at: number, long: number])[]; level: number }> = {
+  small: { notes: [466, 587], beeps: [[0, .09], [.17, .13]], level: .034 },
+  car: { notes: [415, 523], beeps: [[0, .11], [.2, .2]], level: .036 },
+  deep: { notes: [349, 440], beeps: [[0, .13], [.23, .26]], level: .04 },
+  truck: { notes: [185, 233, 277], beeps: [[0, .75]], level: .036 },
+  bike: { notes: [622], beeps: [[0, .06], [.12, .08]], level: .034 }
+};
 
 /** Synthesised bells: no audio files. Silent until the visitor's first press, as browsers require. */
 export class Chimes {
@@ -107,6 +121,30 @@ export class Chimes {
       osc.connect(env).connect(out);
       osc.start(t);
       osc.stop(t + .16);
+    }
+  }
+
+  /** Somebody on the road, some way off: the air takes the edge off it. `across` 0 to 1 from left to right. */
+  toot(horn: Horn, across: number): void {
+    const { ctx, out } = this;
+    if (!ctx || !out || this.muted) return;
+    if (ctx.state !== 'running') { this.soon(() => this.toot(horn, across)); return; }
+    const { notes, beeps, level } = HORNS[horn], air = ctx.createBiquadFilter(), pan = ctx.createStereoPanner(), tune = .97 + Math.random() * .06; // no two alike
+    air.type = 'lowpass';
+    air.frequency.value = 1900;
+    pan.pan.value = Math.max(-1, Math.min(1, across * 2 - 1)) * .6;
+    air.connect(pan).connect(out);
+    for (const note of notes) for (const [at, long] of beeps) {
+      const osc = ctx.createOscillator(), env = ctx.createGain(), t = ctx.currentTime + at;
+      osc.type = 'sawtooth';
+      osc.frequency.value = note * tune;
+      env.gain.setValueAtTime(.0001, t);
+      env.gain.linearRampToValueAtTime(level, t + .012);
+      env.gain.setValueAtTime(level, t + long);
+      env.gain.linearRampToValueAtTime(.0001, t + long + .05);
+      osc.connect(env).connect(air);
+      osc.start(t);
+      osc.stop(t + long + .07);
     }
   }
 

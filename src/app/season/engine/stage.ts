@@ -12,7 +12,7 @@ import { Hour, LIT, besideWords, hourAt, swell } from './hours';
 import { turnUniform } from './moon';
 import { HEAD_START, Landing, SHORE, beachClear, landingAt, setsOut, shoreAt, shoreTime } from './shore';
 import * as S from './shaders';
-import { trafficAt } from './traffic';
+import { Flow, Passing, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
 import { Heard } from './water-sound';
 
 /** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
@@ -111,7 +111,7 @@ const MAX_BEADS = 360, MAX_INSECTS = 24;
 const FAR_FISH = 40;
 /** Size of each lighter copy. */
 const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
-  late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, moon: .5, tree: .72, 'tree-day': .72, 'tree-bare': .72, 'tree-bare-day': .72, raft: .72, 'raft-day': .72, float: .7,
+  late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, cars: .5, moon: .5, tree: .72, 'tree-day': .72, 'tree-bare': .72, 'tree-bare-day': .72, raft: .72, 'raft-day': .72, float: .7,
   buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, fishers: .6, catch: .6, home: .6, shore: 1, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
 };
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
@@ -153,8 +153,11 @@ export class Stage {
   private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', campaign: false, tag: null, fireworksEvery: 0, year: '', hung: null };
   private hour: Hour = hourAt(12);
   private clockHour = 12;
+  private rest = false;
   /** Metres the traffic has driven. */
-  private road = 0;
+  private tooted = { seed: 0, id: 0, at: -9 };
+  /** Metres driven each way, and how far a slow patch holds the cars back. */
+  private readonly road = { ikoyi: 60, lekki: 60, in: 0, out: 0 };
   /** Things written for the date: the tag of the mug and the cards of the bus, with what they say. */
   private readonly written = new Map<string, { words: string; pic: Picture }>();
   /** The ornament of the day, by the picture of the tree it belongs to, and when it goes up. */
@@ -264,8 +267,9 @@ export class Stage {
     this.want();
   }
 
-  /** The visitor's own time of day, 0 to 24, and how far the moon of that date is from new. Fetches the paintings that hour needs. */
-  setHour(clock: number, turn: number): void {
+  /** The visitor's own time of day, 0 to 24, how far the moon of that date is from new, and whether people are off work. Fetches the paintings that hour needs. */
+  setHour(clock: number, turn: number, rest = false): void {
+    this.rest = rest;
     const { from, to } = this.hour;
     this.hurry = this.time - this.hourSet < .25 ? this.hurry + 1 : 0;
     this.hourSet = this.time;
@@ -392,6 +396,18 @@ export class Stage {
     return this.overPiece(x, y) && Math.abs(x - s.x - s.w / 2) < Math.min(s.w, s.h * .8) / 2 * taper;
   }
 
+  /** Behind what is really drawn there: the road shows between the numerals and the edge of the ground they stand on. */
+  private behindPiece(x: number, y: number): boolean {
+    const { L } = this, { piece } = this.mood;
+    if (!L?.slot || this.overDanfo(x, y)) return !!L?.slot;
+    if (this.bare) return false;
+    const dock = this.dock(L), off = x - dock.x;
+    if (Math.abs(off) < dock.w / 2 && y > dock.foot && y < dock.line + dock.h * DRAUGHT) return true;
+    if (piece === 'tree') return this.covered(x, y);
+    if (piece === 'mug') return this.overPiece(x, y) && Math.abs(off) < L.slot.w * .42;
+    return this.digits(dock.tall, L.slot.w).some(c => Math.abs(off - c.x) < c.h * .37 && y > dock.foot - c.y - c.h && y < dock.foot - c.y);
+  }
+
   /** A hand in the water. Below the scene the page goes on, and nothing there is wet. */
   splash(x: number, y: number): boolean {
     if (!this.L?.slot || y < this.horizon + 10 || y > this.L.h) return false;
@@ -463,6 +479,34 @@ export class Stage {
   get homeward(): boolean { return this.net.off > 0 || this.trip.doing === 'pack'; }
   /** What the teenagers last had in their net, as far as a visitor has seen. */
   get haul(): Luck | null { return this.time - this.net.from > throwsAt(this.net.steps) + NET_OUT ? this.luck.now : this.luck.last; }
+
+  private flow(): Flow {
+    const { ikoyi, lekki } = trafficAt(this.clockHour, this.rest), { road } = this;
+    return { ikoyi: road.ikoyi, lekki: road.lekki, full: [ikoyi.dense, lekki.dense], sway: [road.in, road.out], time: this.still ? 4 : this.time };
+  }
+  private roadMap(): { x: number; y: number; k: number } | null {
+    const { L } = this, show = L?.slot && this.art.has('cars') ? this.painting() : null;
+    if (!L || !show) return null;
+    const [x, y, scale] = this.frameOf(L, show.a);
+    return { x, y, k: scale * show.a.w / 1920 };
+  }
+
+  /** The vehicle under this point, unless the words or the centrepiece are in front of it. */
+  carAt(x: number, y: number, spare = 3): Passing | null {
+    const map = this.roadMap();
+    if (!map || this.behindPiece(x, y)) return null;
+    const car = vehicleAt((x - map.x) / map.k, (y - map.y) / map.k, this.flow(), spare / map.k);
+    return car && !this.L?.covers?.().some(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) ? car : null;
+  }
+
+  /** The driver sounds the horn. After dark the lamps flash with it. */
+  toot(car: Passing): void { this.tooted = { seed: car.seed, id: car.id, at: this.time }; }
+
+  /** Where the last one that sounded its horn is by now: over its roof. */
+  tooting(): { x: number; y: number } | null {
+    const map = this.roadMap(), { seed, id } = this.tooted, car = map && seed ? vehicleIn(seed, id, this.flow()) : null;
+    return map && car ? { x: map.x + car.x * map.k, y: map.y + car.top * map.k } : null;
+  }
 
   honk(): void { this.raft.hopV = -150; this.ripple(this.raft.x, this.raftBase, 1.6); }
 
@@ -621,7 +665,7 @@ export class Stage {
       if (L.slot) this.fish(L, dt);
       for (const k of this.knock) { k.v += (-22 * k.a - 1.5 * k.v) * dt; k.a += k.v * dt; }
       if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
-      if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); this.soar(L); this.road += trafficAt(this.clockHour).pace * dt; }
+      if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); this.soar(L); this.drive(dt); }
       for (const b of this.beads) { b.vy += (b.g ?? 900) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.floor && b.vy > 0 && (!b.g || Math.random() < .12)) this.ripple(b.x, b.floor, .25 + b.r * .03); }
       this.beads = this.beads.filter(b => b.y <= b.floor || b.vy <= 0);
     } else if (this.mood.danfo !== 'none') raft.x = this.berth(L);
@@ -1210,23 +1254,31 @@ export class Stage {
     return [x - this.ptr.cam * 7, y, scale, this.horizon];
   }
 
+  /** The cars go on. A queue forms and clears little by little, also when the day is being run through. */
+  private drive(dt: number): void {
+    const { ikoyi, lekki } = trafficAt(this.clockHour, this.rest), { road } = this, ease = road.ikoyi === 60 ? 1 : Math.min(1, dt * .5); // the queue is there already when the page opens
+    road.ikoyi += ikoyi.pace * dt; road.lekki += lekki.pace * dt;
+    road.in += ((this.hurry > 6 ? 0 : swayAt(ikoyi.pace)) - road.in) * ease; road.out += ((this.hurry > 6 ? 0 : swayAt(lekki.pace)) - road.out) * ease;
+  }
+
   private lagoon(L: StageLayout, mirror: Target, night: number): void {
     const { gl } = this, show = this.painting();
     if (!show) return;
     const { a, b, mix: k, lamps } = show, map = this.frameOf(L, a), { sun, moon } = this.hour, skyline = this.art.get('skyline'), face = this.art.get('moon');
-    const slot = L.slot as NonNullable<StageLayout['slot']>, size = Math.min(46, Math.max(26, L.w * .024)), climb = moon?.climb ?? 0, arc = (moon?.arc ?? 0) * Math.PI / 180, traffic = trafficAt(this.clockHour), { lamps: headlamps, tint } = this.hour;
+    const slot = L.slot as NonNullable<StageLayout['slot']>, size = Math.min(46, Math.max(26, L.w * .024)), climb = moon?.climb ?? 0, arc = (moon?.arc ?? 0) * Math.PI / 180, traffic = trafficAt(this.clockHour, this.rest), cars = this.art.get('cars'), { lamps: headlamps, tint } = this.hour;
     // The moon keeps to the gap between the words and the centrepiece, or above its shoulder on a phone.
     const moonX = this.beside && L.text ? Math.max(L.text.right + size, (L.text.right + slot.x + slot.w / 2 - slot.h * .24) / 2) : Math.min(L.w - size * 1.3, slot.x + slot.w / 2 + slot.h * .42);
     const high = this.beside ? this.top + L.bell * 1.7 + size : slot.y + size * .8, raft = this.danfo(), dock = this.dock(L);
     const across = map[0] + sun.x * a.w * map[2], sets = this.beside && L.text && sun.x < .5, disc = size * .8;
     this.sunX = sets && L.text ? besideWords(across, sun.low, L.text.left, disc) : across;
     this.sunset = sets ? [this.sunX, map[1] + sun.y * a.h * map[2], disc, sun.power * sun.low ** 4] : [0, 0, 1, 0];
-    this.p.lagoon.use().i('uTex', 0).i('uTex2', 1).i('uRefl', 2).i('uMask', 3).i('uMoon', 4).v2('uRes', L.w, L.h).v2('uPic', a.w, a.h)
+    this.p.lagoon.use().i('uTex', 0).i('uTex2', 1).i('uRefl', 2).i('uMask', 3).i('uMoon', 4).i('uCars', 5).v2('uRes', L.w, L.h).v2('uPic', a.w, a.h)
       .v4('uMap', map).f('uTime', this.still ? 4 : this.time).f('uMix', k).f('uNight', night).f('uLamps', lamps ? 1 : 0).f('uDrift', this.still ? 0 : 1).f('uStir', 2.3)
       .f('uFine', Math.max(0, Math.min(.9, -Math.log2(map[2] * 2 * mirror.w / L.w / a.light) - .15))) // thin cables on a small picture: a softer copy instead of a broken line
       .v4('uSun', [this.sunX, map[1] + sun.y * a.h * map[2], size * .8, sun.power]).v3('uSunCol', [1, .86 - .3 * sun.low, .66 - .46 * sun.low])
       .v4('uMoonAt', [moonX - this.ptr.cam * 4, mix(this.horizon - size * .4, high, climb), size, face && moon ? moon.power : 0]).v4('uMoonTurn', turnUniform([-Math.cos(arc), Math.sin(arc)], moon?.turn ?? 180)) // we look north: it goes from right to left
-      .v4('uRoad', [this.still ? 60 : this.road, traffic.dense, headlamps, 1920 / (a.w * map[2]) * L.w / mirror.w / 2]).v3('uDay', tint.map(c => c * mix(1, .2, headlamps)) as [number, number, number])
+      .v4('uFlow', cars ? [traffic.ikoyi.dense, traffic.lekki.dense, this.road.in, this.road.out] : [0, 0, 0, 0])
+      .v4('uRoad', [this.road.ikoyi, this.road.lekki, headlamps, 1920 / (a.w * map[2]) * L.w / mirror.w / 2]).v3('uHail', [this.tooted.seed, this.tooted.id, this.still ? 0 : Math.max(0, 1 - (this.time - this.tooted.at) / .5)]).v3('uDay', tint.map(c => c * mix(1, .2, headlamps)) as [number, number, number])
       .v3('uFloat[0]', [dock.x, dock.line, dock.w / 2]).v3('uFloat[1]', raft ? [raft.x, this.raftBase - 3, raft.w / 2] : [0, 0, 0]);
     const buoys = this.buoys();
     const canoe = this.canoe();
@@ -1239,7 +1291,7 @@ export class Stage {
       const r = deep[i], k = r ? (this.time - r.at) / 2.8 : 0;
       this.p.lagoon.v4(`uRing[${i}]`, r ? [r.x, r.y, (4 + 84 * k ** .8) * r.size * (1 + (r.y - this.horizon) / 160), .3 * (1 - k) ** 1.6 * Math.min(1, k * 14)] : [0, 0, 0, 0]);
     }
-    [a.texture, b.texture, mirror.texture, skyline?.texture ?? a.texture, (face ?? a).texture].forEach((tex, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); });
+    [a.texture, b.texture, mirror.texture, skyline?.texture ?? a.texture, (face ?? a).texture, (cars ?? a).texture].forEach((tex, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); });
     gl.activeTexture(gl.TEXTURE0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
