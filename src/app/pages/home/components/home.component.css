@@ -1654,6 +1654,9 @@ h2 {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 6px 16px -8px rgba(0, 0, 0, 0.4);
   color: var(--pr);
   cursor: pointer;
+/* A row that snaps moves every position written to it to the nearest whole card, so the glide came out as jumps of 400px. */
+.t-pin-wrap.t-pin-active .t-track { scroll-snap-type: none; }
+@media (max-height: 860px) { .t-pin-wrap.t-pin-active .section-head { margin-bottom: 14px; } }
   transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s;
 }
 .carousel-nav-btn:hover {

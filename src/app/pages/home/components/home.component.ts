@@ -16,7 +16,7 @@ import { AtsPdfService } from 'src/app/core/services/ats-pdf.service';
 import { ResumeDataService } from 'src/app/core/services/resume-data.service';
 import { LearningDataService } from 'src/app/core/services/learning-data.service';
 import { SeasonService } from 'src/app/core/services/season.service';
-import { uiScale } from 'src/app/core/utils/ui-scale';
+import { PinScroll, pinScroll } from './pin-scroll';
 
 type ProjectKey = 'nxp' | 'costaff' | 'trade' | 'fms' | 'cap' | 'tiger' | 'xpath';
 
@@ -606,7 +606,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
 
   scrollTestimonials(dir: number): void {
     const track = this.testimonialsTrack?.nativeElement as HTMLElement;
-    if (!track) return;
+    if (!track || this.pin?.step(dir)) return; // while the page drives the row, the page is what has to move
     const card = track.querySelector('.t-card') as HTMLElement;
     const gap = 22;
     const scrollAmount = card ? card.offsetWidth + gap : 400;
@@ -619,121 +619,21 @@ export class HomeComponent implements OnInit, AfterViewInit {
     this.canScrollNext = el.scrollLeft < (el.scrollWidth - el.clientWidth - 10);
   }
 
-  // Vertical page scroll drives the testimonials track's horizontal scrollLeft
-  // while the section is pinned (position: sticky). No preventDefault/wheel
-  // hijacking — the browser owns the scroll, we just read its progress each
-  // frame, so trackpads, keyboard PageDown, and scrollbar drag all just work.
-  // Desktop + fine-pointer + motion-allowed only: touch devices already swipe
-  // the track natively, and scroll-jacking a touchscreen fights the gesture.
-  //
-  // Motion is eased (lerp) rather than snapped 1:1 to scroll position, so the
-  // horizontal glide trails smoothly instead of feeling like a hard jump. As
-  // the eased position crosses each card boundary, the matching carousel-nav
-  // button gets a brief "pressed" flash — visual confirmation each card has
-  // been seen, echoing what clicking that button would look like.
-  private static readonly PIN_STICKY_TOP = 96;
-  private static readonly PIN_EASE = 0.15;
-  private static readonly CARD_GAP = 22;
+  // ─── Recommendations: the page's scroll moves the row (pin-scroll.ts) ───
   readonly pinScrollActive = signal(false);
+  /** The arrow that lights up as a card goes by. */
   readonly navBtnPulse = signal<'prev' | 'next' | null>(null);
+  private pin: PinScroll | null = null;
 
   private initTestimonialPinScroll(): void {
-    const wrap = this.tPinWrap?.nativeElement;
-    const inner = this.tPinInner?.nativeElement;
-    const track = this.testimonialsTrack?.nativeElement as HTMLElement;
-    if (!wrap || !inner || !track) return;
-
-    const canPin = () =>
-      window.matchMedia('(min-width: 1025px)').matches &&
-      window.matchMedia('(pointer: fine)').matches &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const measure = () => {
-      if (!canPin()) {
-        this.pinScrollActive.set(false);
-        wrap.style.height = '';
-        return;
-      }
-      this.pinScrollActive.set(true);
-      const runway = Math.min(
-        Math.max(track.scrollWidth - track.clientWidth, 300),
-        window.innerHeight / uiScale() * 1.3
-      );
-      wrap.style.height = `${inner.offsetHeight + runway}px`;
-    };
-
-    const cardStep = () => {
-      const card = track.querySelector('.t-card') as HTMLElement | null;
-      return (card ? card.offsetWidth : 380) + HomeComponent.CARD_GAP;
-    };
-
-    let targetProgress = 0;
-    let currentScrollLeft = 0;
-    let lastCardIndex = 0;
-    let easeRafId: number | null = null;
-    let pulseTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const triggerPulse = (dir: 'prev' | 'next') => {
-      this.navBtnPulse.set(dir);
-      if (pulseTimer) clearTimeout(pulseTimer);
-      pulseTimer = setTimeout(() => this.navBtnPulse.set(null), 220);
-    };
-
-    const ease = () => {
-      easeRafId = null;
-      if (!this.pinScrollActive()) return;
-      const maxScroll = track.scrollWidth - track.clientWidth;
-      const diff = targetProgress * maxScroll - currentScrollLeft;
-      if (Math.abs(diff) < 0.5) return;
-
-      currentScrollLeft += diff * HomeComponent.PIN_EASE;
-      track.scrollLeft = currentScrollLeft;
-
-      const cardIndex = Math.round(currentScrollLeft / cardStep());
-      if (cardIndex !== lastCardIndex) {
-        triggerPulse(cardIndex > lastCardIndex ? 'next' : 'prev');
-        lastCardIndex = cardIndex;
-      }
-
-      easeRafId = requestAnimationFrame(ease);
-    };
-
-    let scrollRafId: number | null = null;
-    const onScroll = () => {
-      if (scrollRafId !== null) return;
-      scrollRafId = requestAnimationFrame(() => {
-        scrollRafId = null;
-        if (!this.pinScrollActive()) return;
-        // rect is in visual px, offsetHeight in layout px: put both in visual px
-        // so the glide still ends with the last card on zoomed large displays.
-        const z = uiScale();
-        const rect = wrap.getBoundingClientRect();
-        const runway = (wrap.offsetHeight - inner.offsetHeight) * z;
-        if (runway <= 0) return;
-        targetProgress = Math.min(Math.max((HomeComponent.PIN_STICKY_TOP * z - rect.top) / runway, 0), 1);
-        if (easeRafId === null) easeRafId = requestAnimationFrame(ease);
-      });
-    };
-
-    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
-    const onResize = () => {
-      if (resizeTimer) clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(measure, 120);
-    };
-
-    measure();
-    document.fonts?.ready?.then(measure).catch(() => {});
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize);
-
-    this.destroyRef.onDestroy(() => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
-      if (resizeTimer) clearTimeout(resizeTimer);
-      if (pulseTimer) clearTimeout(pulseTimer);
-      if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
-      if (easeRafId !== null) cancelAnimationFrame(easeRafId);
-    });
+    const wrap = this.tPinWrap?.nativeElement, inner = this.tPinInner?.nativeElement, track = this.testimonialsTrack?.nativeElement as HTMLElement;
+    if (!wrap || !inner || !track || typeof ResizeObserver === 'undefined') return;
+    let pulse: ReturnType<typeof setTimeout> | undefined;
+    this.pin = this.zone.runOutsideAngular(() => pinScroll(wrap, inner, track, {
+      active: yes => this.pinScrollActive.set(yes),
+      passed: dir => { this.navBtnPulse.set(dir); clearTimeout(pulse); pulse = setTimeout(() => this.navBtnPulse.set(null), 220); }
+    }));
+    this.destroyRef.onDestroy(() => { this.pin?.destroy(); clearTimeout(pulse); });
   }
 
   // ─── Lifecycle ───
