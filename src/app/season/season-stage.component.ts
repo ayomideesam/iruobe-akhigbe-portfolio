@@ -174,7 +174,7 @@ export class SeasonStageComponent implements AfterViewInit {
         this.season.sceneComing.set(false); // No WebGL2: the page keeps its everyday hero.
         return;
       }
-      this.stage.onRing = (bell, velocity) => this.chimes.ring(bell, velocity);
+      this.stage.onRing = (bell, velocity) => { if (this.chimes.audio && !this.season.muted() && !this.season.heard()) this.season.heard.set(true); this.chimes.ring(bell, velocity); };
       // Fish leap whether or not anyone is playing. They are only heard while the water is.
       this.stage.onSound = (what, across, near) => { if (what !== 'fish' || this.water.awake) this.water.play(what, across, near); };
       this.tellTime();
@@ -293,6 +293,7 @@ export class SeasonStageComponent implements AfterViewInit {
     if (!stage) return;
     this.moveDay(now);
     if (this.season.festive()?.chapter === 'eve') this.moveClock(stage, now);
+    if (this.water.awake && !this.season.heard()) this.season.heard.set(true);
     const complete = stage.frame(now);
     if (complete && this.season.hero() && !this.season.sceneReady()) this.season.sceneReady.set(true);
     const d = stage.danfo();
@@ -359,7 +360,7 @@ export class SeasonStageComponent implements AfterViewInit {
     }, on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.water.hush(.3); this.draw(); }, on);
 
-    const seen = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; if (!this.onScreen) this.water.hush(1.5); this.draw(); });
+    const seen = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.season.sceneInView.set(this.onScreen); if (!this.onScreen) this.water.hush(1.5); this.draw(); });
     seen.observe(canvas);
     let frame = 0;
     const resized = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { this.measure(); this.draw(); }); });

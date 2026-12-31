@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { SeasonService } from '../core/services/season.service';
 import { TOO_SOON, seasonCopy } from './season-copy';
 
@@ -16,7 +15,6 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
 @Component({
   selector: 'app-season-caption',
   standalone: true,
-  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.waiting]': 'season.lagoon() && !season.sceneReady()' },
   template: `
@@ -30,7 +28,6 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
           <div class="room" aria-hidden="true"><p class="title">{{ usual.title }}</p><p class="note">{{ usual.note }}</p></div>
         }
       </div>
-      <ng-container [ngTemplateOutlet]="sound" />
       <div class="controls" [class.live]="season.sceneReady()">
         <button type="button" class="act" (click)="act()">{{ copy.action }}</button>
         <button type="button" (click)="tune()">{{ season.tunePlaying() ? 'Stop the bells' : 'Play the bells' }}</button>
@@ -43,17 +40,8 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
       </div>
       <div class="pair">
         <button type="button" class="act day" (click)="day()" [attr.aria-label]="season.dayRunning() ? 'Stop the day' : null">{{ season.dayLabel() }}</button>
-        <ng-container [ngTemplateOutlet]="sound" />
       </div>
     }
-    <ng-template #sound>
-      <button type="button" class="mute" [class.live]="season.sceneReady()" (click)="season.toggleMute()" [attr.aria-pressed]="season.muted()" aria-label="Mute the sounds">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M11 5 6 9H3v6h3l5 4z" />
-          @if (season.muted()) { <path d="m16 9 6 6M22 9l-6 6" /> } @else { <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> }
-        </svg>
-      </button>
-    </ng-template>
   `,
   styles: `
     :host { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 16px 14px 20px;
@@ -70,15 +58,14 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
     .pair { display: flex; gap: 8px; width: 100%; }
     /* Without a scene (no WebGL, Data Saver) there is nothing to play with. The space stays reserved. */
     .controls { display: flex; gap: 6px; width: 100%; }
-    .controls, .mute { visibility: hidden; }
-    .controls.live, .mute.live { visibility: visible; }
+    .controls { visibility: hidden; }
+    .controls.live { visibility: visible; }
     button { min-height: 44px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--gbrd2, var(--gbrd)); background: transparent; color: var(--tx);
       font: 600 12.5px/1.2 Sora, sans-serif; cursor: pointer; transition: transform .2s; }
     button:hover { transform: translateY(-2px); }
     button:active { transform: translateY(0) scale(.97); }
     button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
     .act { border-color: transparent; background: #ffc94d; color: #241600; }
-    .mute { display: grid; place-items: center; flex: none; width: 44px; padding: 0; }
     .controls button { flex: 1 1 auto; }
     /* The hour runs through it, so its width must not follow the digits. */
     .day, .controls .day { flex: none; width: 92px; padding: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }

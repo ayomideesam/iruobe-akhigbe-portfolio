@@ -17,7 +17,7 @@ describe('SeasonCaptionComponent', () => {
   };
 
   beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); localStorage.removeItem('iru-season-muted'); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('should greet in the next language on every press on 1 January', async () => {
     const f = await at('2027-01-01T10:00:00+01:00');
@@ -69,7 +69,7 @@ describe('SeasonCaptionComponent', () => {
   it('should speak of the lagoon after the season, and only once there is water to tap', async () => {
     const f = await at('2027-01-05T08:00:00+01:00'), host = f.nativeElement as HTMLElement;
     expect(text(f, '.title')).toBe('The Lagos lagoon, on your time');
-    expect([...host.querySelectorAll('button')].map(b => b.getAttribute('aria-label') ?? b.textContent?.trim())).toEqual(['Run the day', 'Mute the sounds']);
+    expect([...host.querySelectorAll('button')].map(b => b.getAttribute('aria-label') ?? b.textContent?.trim())).toEqual(['Run the day']);
     expect(host.classList).toContain('waiting');
     TestBed.inject(SeasonService).sceneReady.set(true);
     f.detectChanges();
@@ -96,12 +96,6 @@ describe('SeasonCaptionComponent', () => {
     expect(text(f, '.controls button:nth-child(2)')).toBe('Stop the bells');
   });
 
-  it('should expose the mute state to assistive technology', async () => {
-    const f = await at('2026-12-30T08:00:00+01:00');
-    press(f, '.mute');
-    expect((f.nativeElement as HTMLElement).querySelector('.mute')?.getAttribute('aria-pressed')).toBe('true');
-  });
-
   it('should offer the controls only while there is a scene to play with', async () => {
     const f = await at('2026-12-30T08:00:00+01:00');
     const controls = (f.nativeElement as HTMLElement).querySelector('.controls') as HTMLElement;
@@ -114,13 +108,5 @@ describe('SeasonCaptionComponent', () => {
   it('should put the bells and the tree away once the season is over', async () => {
     const f = await at('2027-01-05T00:00:00+01:00');
     expect((f.nativeElement as HTMLElement).querySelector('.controls')).toBeNull();
-  });
-
-  it('should still silence the water after the season', async () => {
-    const f = await at('2027-02-01T10:00:00+01:00'), season = TestBed.inject(SeasonService);
-    press(f, '.mute');
-    expect(season.muted()).toBe(true);
-    press(f, '.mute');
-    expect(season.muted()).toBe(false);
   });
 });

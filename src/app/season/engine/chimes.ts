@@ -28,7 +28,15 @@ const PARTIALS: readonly (readonly [number, number, number])[] = [
 export class Chimes {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
-  muted = false;
+  /** Everything passes here last, so that a mute also ends what is still ringing. */
+  private door: GainNode | null = null;
+  private off = false;
+
+  get muted(): boolean { return this.off; }
+  set muted(off: boolean) {
+    this.off = off;
+    if (this.ctx && this.door) this.door.gain.setTargetAtTime(off ? 0 : 1, this.ctx.currentTime, .03);
+  }
 
   /** What a press has unlocked, for anything else that sounds here: phones allow a page only a few of these. */
   get audio(): AudioContext | null { return this.ctx; }
@@ -38,16 +46,17 @@ export class Chimes {
     if (!this.ctx) {
       let ctx: AudioContext;
       try { ctx = this.ctx = new AudioContext(); } catch { return; }
-      const out = this.out = ctx.createGain();
+      const out = this.out = ctx.createGain(), door = this.door = ctx.createGain();
       out.gain.value = .5;
-      out.connect(ctx.destination);
+      door.gain.value = this.off ? 0 : 1;
+      out.connect(door).connect(ctx.destination);
       // The echo takes longer to build than the bell itself, so it joins just after the press.
       setTimeout(() => {
         if (ctx.state === 'closed') return;
         const wet = ctx.createGain(), room = ctx.createConvolver();
         wet.gain.value = .22;
         room.buffer = this.roomTone(ctx);
-        out.connect(room).connect(wet).connect(ctx.destination);
+        out.connect(room).connect(wet).connect(door);
       }, 120);
     }
     void this.ctx.resume();

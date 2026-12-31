@@ -374,6 +374,9 @@ h2 {
   :host-context(.on-lagoon) .hero-grid { /* The third column is where the WhatsApp button floats. */
     grid-template-columns: repeat(2, minmax(0, 1fr)) 50px; gap: 0 10px; reading-flow: grid-order; }
   :host-context(.on-lagoon) .hero-col,
+@media (min-width: 768px) and (max-width: 1024px) { :host-context(.on-lagoon) .season-caption { margin-top: 34px; } }
+/* Tablets held upright: the buttons under the scene stop above the sound button and the WhatsApp bubble. */
+@media (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) { :host-context(.on-lagoon) .orbit-slot { max-height: calc(100svh - 592px); } }
   :host-context(.on-lagoon) .hero-ctas { display: contents; }
   :host-context(.on-lagoon) .hero-grid :is(.hero-head, .orbit-slot, .season-caption, .hero-copy, .btn-link, .hero-socials) { grid-column: 1 / -1; }
   :host-context(.on-lagoon) .status-pill { margin-bottom: 12px; padding: 5px 12px; font-size: 10.5px; letter-spacing: 0; text-wrap: balance; }
@@ -412,12 +415,12 @@ h2 {
   :host-context(.on-lagoon) .hero-copy { margin-bottom: 26px; font-size: 14px; }
   :host-context(.on-lagoon) .hero-line2 { text-wrap: balance; }
   :host-context(.on-lagoon) .hero-ctas { gap: 12px; }
-  /* Its buttons stop above the WhatsApp bubble. */
-  :host-context(.on-lagoon) .orbit-slot { height: clamp(290px, calc(100svh - 510px), 560px); }
+  /* Its buttons stop above the sound button and the WhatsApp bubble. */
+  :host-context(.on-lagoon) .orbit-slot { height: clamp(270px, calc(100svh - 536px), 560px); }
   :host-context(.on-lagoon) .season-caption { margin-top: 16px; }
 }
 /* Just past a phone the bells still hang in two rows. */
-@media (min-width: 600px) and (max-width: 640px) { :host-context(.on-lagoon) .hero { padding-top: 284px; } }
+@media (min-width: 600px) and (max-width: 640px) { :host-context(.on-lagoon) .hero { padding-top: 284px; } :host-context(.on-lagoon) .orbit-slot { height: clamp(270px, calc(100svh - 600px), 560px); } }
 
 @media (max-width: 409px) and (orientation: portrait) { :host-context(.on-lagoon) .hero :is(.btn-primary, .btn-cv) svg { display: none; } }
 

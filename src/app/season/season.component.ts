@@ -21,6 +21,7 @@ import { SeasonHaltComponent, SeasonRouteComponent } from './season-route.compon
 import { SeasonRuleComponent } from './season-rule.component';
 import { SeasonSentComponent } from './season-sent.component';
 import { SeasonSkyComponent } from './season-sky.component';
+import { SeasonSoundComponent } from './season-sound.component';
 import { SeasonSoonComponent } from './season-soon.component';
 import { SeasonSparksComponent } from './season-sparks.component';
 import { SeasonStageComponent } from './season-stage.component';
@@ -45,7 +46,7 @@ import { SeasonWrapComponent } from './season-wrap.component';
 @Component({
   selector: 'app-season',
   standalone: true,
-  imports: [SeasonFallComponent, SeasonFrameComponent, SeasonStageComponent, SeasonSoonComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent, SeasonStampComponent, SeasonRuleComponent, SeasonGlowComponent, SeasonNightComponent, SeasonWindowsComponent, SeasonPowerComponent, SeasonLockComponent, SeasonToolboxComponent, SeasonToolComponent, SeasonLanternComponent, SeasonLineComponent, SeasonPegsComponent, SeasonTrainComponent, SeasonMorningComponent, SeasonHaltComponent, SeasonRouteComponent, SeasonSocialComponent, SeasonRocketComponent, SeasonYearComponent, SeasonTricksComponent],
+  imports: [SeasonFallComponent, SeasonFrameComponent, SeasonStageComponent, SeasonSoonComponent, SeasonSoundComponent, SeasonCaptionComponent, SeasonHatComponent, SeasonLightsComponent, SeasonSparksComponent, SeasonRoadComponent, SeasonHamperComponent, SeasonBuntingComponent, SeasonFuseComponent, SeasonFinaleComponent, SeasonDustComponent, SeasonParcelComponent, SeasonWrapComponent, SeasonLightComponent, SeasonCalendarComponent, SeasonChannelComponent, SeasonPostComponent, SeasonSkyComponent, SeasonSentComponent, SeasonOrnamentComponent, SeasonStampComponent, SeasonRuleComponent, SeasonGlowComponent, SeasonNightComponent, SeasonWindowsComponent, SeasonPowerComponent, SeasonLockComponent, SeasonToolboxComponent, SeasonToolComponent, SeasonLanternComponent, SeasonLineComponent, SeasonPegsComponent, SeasonTrainComponent, SeasonMorningComponent, SeasonHaltComponent, SeasonRouteComponent, SeasonSocialComponent, SeasonRocketComponent, SeasonYearComponent, SeasonTricksComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: contents; }
@@ -62,6 +63,7 @@ import { SeasonWrapComponent } from './season-wrap.component';
       @switch (part()) {
         @case ('stage') { @if (season.sceneComing() && season.hero()) { <app-season-soon /> } @defer (on immediate) { <app-season-stage /> } }
         @case ('caption') { @defer (on immediate) { <app-season-caption /> } }
+        @case ('sound') { @defer (on idle) { <app-season-sound /> } }
         @case ('hat') { @defer (on immediate) { <app-season-hat /> } }
         @case ('lights') { @defer (on immediate) { <app-season-lights /> } }
         @case ('sparks') { @defer (on idle) { <app-season-sparks /> } }
@@ -120,13 +122,14 @@ import { SeasonWrapComponent } from './season-wrap.component';
     } @else if (season.lagoon()) {
       @switch (part()) {
         @case ('stage') { @if (season.sceneComing() && season.hero()) { <app-season-soon /> } @if (seen()) { @defer (on immediate) { <app-season-stage /> } } }
+        @case ('sound') { @defer (on idle) { <app-season-sound /> } }
         @case ('caption') { @defer (on immediate) { <app-season-caption /> } }
       }
     }
   `
 })
 export class SeasonComponent {
-  readonly part = input.required<'stage' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'stamp' | 'rule' | 'glow' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper' | 'night' | 'windows' | 'power' | 'lock' | 'toolbox' | 'tool' | 'lantern' | 'line' | 'pegs' | 'engine' | 'wagon' | 'van' | 'whistle' | 'morning' | 'halt' | 'route' | 'social' | 'rocket' | 'year' | 'tricks' | 'frame' | 'fall'>();
+  readonly part = input.required<'stage' | 'sound' | 'caption' | 'hat' | 'lights' | 'sparks' | 'road' | 'hamper' | 'bunting' | 'fuse' | 'finale' | 'dust' | 'parcel' | 'wrap' | 'light' | 'calendar' | 'channel' | 'edge' | 'lamp' | 'seal' | 'sky' | 'sent' | 'stamp' | 'rule' | 'glow' | 'dangle' | 'perch' | 'tucked' | 'peek' | 'snow' | 'bow' | 'cap' | 'bauble' | 'bulb' | 'topper' | 'night' | 'windows' | 'power' | 'lock' | 'toolbox' | 'tool' | 'lantern' | 'line' | 'pegs' | 'engine' | 'wagon' | 'van' | 'whistle' | 'morning' | 'halt' | 'route' | 'social' | 'rocket' | 'year' | 'tricks' | 'frame' | 'fall'>();
   /** Place in a repeated row. */
   readonly at = input(0);
   /** Lights a lamp, or drops the seal. */
