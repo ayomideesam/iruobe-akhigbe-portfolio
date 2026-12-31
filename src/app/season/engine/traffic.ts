@@ -145,6 +145,8 @@ export function vehicleAt(x: number, y: number, flow: Flow, spare = 0): Passing 
 
 /** Metres across the bright part of a lamp, small enough to sit on its glass. */
 export const LAMP_SPOT = .26;
+/** How strong a tail lamp is: burning at night, and with a foot on the brake by night and by day, when the sun leaves little of it. */
+export const BRAKE = { tail: .7, night: 1.9, day: .85 } as const;
 /** GLSL that turns a chance `h` into a number, each as often as its share says. */
 const pickGlsl = (shares: readonly number[]): string => shares.map((share, i) => `if((h-=${share.toFixed(3)})<0.) return ${i};`).join(' ');
 
@@ -196,11 +198,12 @@ vec3 lane(vec3 c,float s,float v,float go,float gone,float fill,float sway,int s
     c=c*(1.-car.a)+car.rgb*(uDay+street)+car.a*dark*vec3(.022,.016,.010);
   }
   float late=roll(id,salt+${FOR.lamps})*.65, on=smoothstep(late,late+.35,dark); // off by day; as it gets dark one driver after another puts them on
-  if(on>0.){ vec4 l=LAMP[row]; float wide=max(${LAMP_SPOT.toFixed(2)},px*.8), a=length(vec2(u-l.x,v-l.y))/wide, b=kind==8?99.:length(vec2(u-l.z,v-l.w))/wide;
+  float slows=go<0.&&sway>.5?smoothstep(.15,.7,dot(vec2(cos(turn),sin(turn)),vec2(-.77,-.64))+(roll(id,salt+${FOR.gap})-.5)*.3)*min(sway/6.,1.):0.; // a foot on the brake
+  if(max(on,slows)>0.){ vec4 l=LAMP[row]; float wide=max(${LAMP_SPOT.toFixed(2)},px*.8), a=length(vec2(u-l.x,v-l.y))/wide, b=kind==8?99.:length(vec2(u-l.z,v-l.w))/wide;
     float edge=smoothstep(0.,.5,end-abs(at)), spot=exp(-a*a*1.5)+.8*exp(-b*b*1.5), glow=exp(-a*1.1)+.7*exp(-b*1.1);
-    float slows=sway>.5?smoothstep(.15,.7,dot(vec2(cos(turn),sin(turn)),vec2(-.77,-.64))+(roll(id,salt+${FOR.gap})-.5)*.3)*min(sway/6.,1.):0.; // a foot on the brake
     float flash=1.+1.6*uHail.z*step(abs(uHail.x-float(seed))+abs(uHail.y-place),.5); // it answers with its lamps as well
-    c+=on*edge*flash*(go>0.?vec3(1.,.95,.82)*(1.7*spot+.20*glow):vec3(1.,.09,.04)*(mix(.7,1.9,slows)*spot+mix(.07,.24,slows)*glow)); }
+    c+=on*edge*flash*(go>0.?vec3(1.,.95,.82)*(1.7*spot+.20*glow):vec3(1.,.09,.04)*(mix(${BRAKE.tail},${BRAKE.night},slows)*spot+mix(.07,.24,slows)*glow));
+    c=mix(c,vec3(.93,.07,.04),min(${BRAKE.day}*spot+.10*glow,.9)*slows*edge*(1.-on)); } // in daylight it colours the glass instead of lighting up the road
   return c;
 }
 /** How far up the painted cars and their lights reach, in pixels of the painting. */

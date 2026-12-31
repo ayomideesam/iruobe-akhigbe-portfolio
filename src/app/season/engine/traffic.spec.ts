@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CABLES, DANFO, DECK, LAMP_SPOT, PAINTS, Flow, LANES, PLACE, Passing, SHEET, Side, TRAFFIC_GLSL, VEHICLES, WAVE, deckAt, hornOf, restDay, roll, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
+import { BRAKE, CABLES, DANFO, DECK, LAMP_SPOT, PAINTS, Flow, LANES, PLACE, Passing, SHEET, Side, TRAFFIC_GLSL, VEHICLES, WAVE, deckAt, hornOf, restDay, roll, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
 
 const both = (hour: number, rest = false): Side[] => { const { ikoyi, lekki } = trafficAt(hour, rest); return [ikoyi, lekki]; };
 
@@ -33,6 +33,15 @@ describe('the traffic', () => {
       const place = PLACE / 2 / (1 + swayAt(pace) * WAVE.bend);
       for (const { half, name } of VEHICLES) expect(half, `${name} at ${h}`).toBeLessThan(place);
     }
+  });
+  it('should show a foot on the brake by day as well, weaker than at night, and only from behind', () => {
+    expect(BRAKE.day).toBeGreaterThan(.5);
+    expect(BRAKE.day).toBeLessThan(BRAKE.night / 2);
+    expect(TRAFFIC_GLSL).toMatch(/slows=go<0\.&&sway/); // those who come towards us show their headlamps
+    expect(TRAFFIC_GLSL).toContain('if(max(on,slows)>0.)'); // not only when the lamps are on
+    expect(TRAFFIC_GLSL).toMatch(/\*slows\*edge\*\(1\.-on\)/); // and it hands over to the night one as they come on
+    expect(swayAt(trafficAt(8).ikoyi.pace)).toBeGreaterThan(6); // the morning queue brakes in full
+    expect(swayAt(trafficAt(12).ikoyi.pace)).toBe(0); // no queue at noon, nobody brakes
   });
   it('should carry each cable down to the road on its own side of the tower', () => {
     for (const [x, lean] of CABLES) { expect(Math.sign(lean)).toBe(x < 1722 ? 1 : -1); expect(x).toBeGreaterThan(DECK[0][0]); }
