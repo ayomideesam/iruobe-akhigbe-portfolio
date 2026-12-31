@@ -388,9 +388,9 @@ export class Stage {
     return this.overPiece(x, y) && Math.abs(x - s.x - s.w / 2) < Math.min(s.w, s.h * .8) / 2 * taper;
   }
 
-  /** A hand in the water. */
+  /** A hand in the water. Below the scene the page goes on, and nothing there is wet. */
   splash(x: number, y: number): boolean {
-    if (!this.L?.slot || y < this.horizon + 10) return false;
+    if (!this.L?.slot || y < this.horizon + 10 || y > this.L.h) return false;
     const near = Math.min(1.5, .35 + (y - this.horizon) / 150);
     this.ripple(x, y, near); setTimeout(() => this.ripple(x, y, near * .6), 190);
     this.hear('splash', x, near / 1.5);
