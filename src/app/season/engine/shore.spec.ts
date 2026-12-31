@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Landing, Piece, SHORE, beachClear, landingAt, setsOut, shoreAt, shoreTime } from './shore';
+import { ALONE, CLIMB, Landing, Piece, SHORE, ashoreAt, ashoreTime, beachClear, landingAt, peopleAt, setsOut, shoreAt, shoreTime } from './shore';
 
 const EDGES = [-260, -60, 0];
 const times = (edge: number) => Array.from({ length: Math.floor(shoreTime(edge) * 24) }, (_, i) => i / 24 + 1e-6);
-const inFile = ({ cell, one }: Piece) => one ? cell >= 0 && cell < 47 : cell >= 0 && cell < 114;
+const inFile = ({ cell, one, climb }: Piece) => climb ? cell >= 0 && cell < CLIMB.frames : one ? cell >= 0 && cell < 47 : cell >= 0 && cell < 114;
 
 describe('shoreAt()', () => {
   it.each(EDGES)('should only show pictures that are in the file, with the screen starting at %i', edge => {
@@ -41,6 +41,52 @@ describe('shoreAt()', () => {
   it('should be over in about half a minute, or a visitor would have gone', () => expect(shoreTime(-60)).toBeLessThan(35));
 });
 
+describe('shoreAt() with the pictures of them getting in', () => {
+  it('should follow on from the loaded canoe and end when both sit', () => {
+    const t0 = shoreTime(-60), all: number[] = [];
+    for (let t = t0 + 1e-6; t < shoreTime(-60, true); t += 1 / 60) { const [p] = shoreAt(t, -60, true)!; expect(p.climb).toBe(true); if (p.cell !== all.at(-1)) all.push(p.cell); }
+    expect(all).toEqual(Array.from({ length: CLIMB.frames }, (_, i) => i));
+    expect(shoreAt(shoreTime(-60, true) + .05, -60, true)).toBeNull();
+  });
+});
+
+describe('ashoreAt()', () => {
+  const home = (edge: number) => Array.from({ length: Math.floor(ashoreTime(edge) * 60) }, (_, i) => i / 60 + 1e-6);
+
+  it.each(EDGES)('should only show pictures that are in the file, with the screen starting at %i', edge => {
+    for (const t of home(edge)) expect(ashoreAt(t, edge)!.every(inFile), `${t}`).toBe(true);
+    expect(ashoreAt(ashoreTime(edge) + .05, edge)).toBeNull();
+  });
+
+  it.each(EDGES)('should have nobody pop up, vanish or leap, starting at %i', edge => {
+    let was: Piece[] = [];
+    for (const t of home(edge)) {
+      const now = ashoreAt(t, edge)!.filter(p => p.one);
+      if (now.length === was.length) now.forEach((p, i) => expect(Math.abs((p.body as number) - (was[i].body as number)), `${t}`).toBeLessThan(9));
+      else if (now.length > was.length && was.length === 0 && t > 13) for (const p of now) expect(p.body as number, `${t}`).toBeLessThan(edge + 230);
+      was = now;
+    }
+  });
+
+  it('should take the full bowl home and come back for the canoe with empty hands', () => {
+    const edge = -60, alone = home(edge).filter(t => ashoreAt(t, edge)!.length === 1 && ashoreAt(t, edge)![0].cell === ALONE);
+    expect(alone.length / 60).toBeGreaterThan(2.5);
+    const [before, after] = [ashoreAt(alone[0] - .1, edge)!, ashoreAt(alone.at(-1)! + .1, edge)!];
+    expect(before.some(p => p.fish)).toBe(true);
+    expect(after.some(p => p.fish)).toBe(false);
+    for (const p of [...before, ...after].filter(q => q.one)) expect(p.x, 'out of sight').toBeLessThan(edge + 12);
+  });
+
+  it('should end with the canoe carried off beyond the edge of the screen', () => {
+    const edge = -60, [last] = ashoreAt(ashoreTime(edge) - .01, edge)!;
+    expect(last.flip).toBe(true);
+    const stern = last.x + (SHORE.both.w - 27 - 3.6 * last.cell) * SHORE.scale; // in a picture seen in the mirror; the canoe moves on by 3.6 pixels in each
+    expect(stern).toBeLessThan(edge + 16);
+  });
+
+  it('should be over in about half a minute', () => { expect(ashoreTime(-60)).toBeGreaterThan(20); expect(ashoreTime(-60)).toBeLessThan(45); });
+});
+
 describe('landingAt()', () => {
   const metre = () => 12;
   it('should set the canoe down on the sand, with room for the buoy beside it', () => {
@@ -67,5 +113,15 @@ describe('setsOut()', () => {
   it('should not have them set out before sunrise, or so late that they would have to turn back', () => {
     expect([6, 16.5, 17.8, 21].some(setsOut)).toBe(false);
     expect([7.5, 12, 15.5].every(setsOut)).toBe(true);
+  });
+});
+
+describe('peopleAt()', () => {
+  const land = { x: 62, ground: 728, water: 733, hull: 66, right: 95 };
+
+  it('should not be there to be tapped before they have walked into view', () => {
+    const edge = SHORE.middle - (land.x + 8) * SHORE.hull / land.hull, where = Array.from({ length: 200 }, (_, i) => peopleAt(shoreAt(i / 10, edge, true) ?? [], land));
+    expect(where[1]).toBeNull();
+    expect(where.some(w => w && Math.abs(w.x - land.x) < 25)).toBe(true);
   });
 });

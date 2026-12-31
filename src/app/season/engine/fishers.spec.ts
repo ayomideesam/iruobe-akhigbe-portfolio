@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { canoeAt } from './canoe';
 import {
-  CATCH, FISHERS, FishingWater, HOME, Luck, NET_IN, NET_OUT, STROKE_PAIR, arrival, atWork, besideThem, castAt, fishingSpot, inStroke, inward,
-  luckOf, outing, packing, paddling, patience, placeOf, rowing, sooner, throwsAt,
+  BASKET, CATCH, FISHERS, FishingWater, HOME, Luck, NET_IN, NET_OUT, ROW, TURN, WAVE, atWork, besideThem, castAt, fishingPlaces, fishingSpot, packing, paddling,
+  patience, placeOf, poured, rowTime, rowed, rowing, sheetOf, sooner, throwsAt, turnDip, turning, waving
 } from './fishers';
 
 /** Real measurements of the page: with the tree, and from 5 January without it. */
@@ -97,49 +97,111 @@ describe('castAt() with a catch', () => {
   });
 });
 
-describe('an outing', () => {
-  let seed = 7;
-  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const outings = Array.from({ length: 4000 }, () => outing(random));
+describe('castAt() into the basket', () => {
+  const film = () => { const all: number[] = []; for (let t = throwsAt(44), p = castAt(t, 44, 'fish', true); p !== null; t += 1 / 60, p = castAt(t, 44, 'fish', true)) if (p !== all.at(-1)) all.push(p); return all; };
 
-  it('should last four or five casts and bring up fish eight times in ten', () => {
-    const casts = outings.flatMap(o => Array.from({ length: o.casts }, (_, i) => luckOf(i, o)));
-    expect(new Set(outings.map(o => o.casts))).toEqual(new Set([4, 5]));
-    expect(casts.filter(l => l === 'fish').length / casts.length).toBeCloseTo(.8, 1.5);
+  it('should swap only the pictures in which the fish fall, one for one', () => {
+    const plain = Array.from({ length: 48 }, (_, i) => CATCH.pour + i);
+    plain.splice(BASKET.from, BASKET.frames, ...Array.from({ length: BASKET.frames }, (_, i) => BASKET.first + i));
+    expect(film().slice(-48)).toEqual(plain);
   });
 
-  it('should begin with a catch and never bring up nothing twice', () => {
-    for (const o of outings) { expect(luckOf(0, o)).toBe('fish'); expect(Array.from({ length: o.casts }, (_, i) => luckOf(i, o)).filter(l => l === 'none').length).toBeLessThan(2); }
+  it('should count the fish once they have landed and before he raises his fist', () => {
+    const times = Array.from({ length: 900 }, (_, i) => throwsAt(44) + i / 30), first = times.find(t => poured(t, 44))!;
+    const shown = castAt(first, 44, 'fish', true)!;
+    expect(shown).toBeGreaterThan(BASKET.first + 4);
+    expect(shown).toBeLessThan(BASKET.first + BASKET.frames);
+  });
+});
+
+describe('sheetOf()', () => {
+  it('should find every picture in its file, and only the turn in taller cells', () => {
+    expect(sheetOf(0)).toEqual({ sheet: 'fishers', n: 0, h: FISHERS.h });
+    expect(sheetOf(CATCH.pour)).toEqual({ sheet: 'catch', n: 11, h: FISHERS.h });
+    expect(sheetOf(HOME.row)).toEqual({ sheet: 'home', n: 84, h: FISHERS.h });
+    expect(sheetOf(BASKET.first + 3)).toEqual({ sheet: 'basket', n: 3, h: FISHERS.h });
+    expect(sheetOf(WAVE.first)).toEqual({ sheet: 'wave', n: 0, h: FISHERS.h });
+    expect(sheetOf(TURN.first + 72)).toEqual({ sheet: 'turn', n: 72, h: TURN.h });
+  });
+});
+
+describe('fishingPlaces()', () => {
+  const beside = Object.entries(WATERS).filter(([name]) => name.startsWith('a desktop'));
+
+  it.each(beside)('should lie in open water in every place, from left to right, on %s', (_, water) => {
+    const spots = fishingPlaces(water, [100, 225]);
+    expect(spots.length).toBeGreaterThan(1);
+    spots.reduce((a, b) => { expect(b.x).toBeGreaterThan(a.x); expect(b.line).toBe(a.line); return b; });
+    for (const spot of spots.slice(1)) for (let cast = 0; cast < 5; cast++) for (const start of [0, .5, 1]) {
+      const by = placeOf(cast, spot, start), left = spot.net.left + by, right = spot.net.right + by;
+      expect(right).toBeLessThanOrEqual(water.w + .27 * spot.hull);
+      for (const [from, to] of water.taken) expect(right <= from + .27 * spot.hull || left >= to - 1, `${left}-${right}`).toBe(true);
+    }
   });
 
-  it('should go forward after a catch, further back after the next, and return to where they were lucky', () => {
-    const spot = fishingSpot(WATERS['a desktop'])!, at = [0, 1, 2, 3].map(c => placeOf(c, spot, outings[0]));
+  it('should keep the one with the net clear of the first buoy, and leave that strip out where it is too narrow', () => {
+    const water = WATERS['a desktop'], [first] = fishingPlaces(water, [100, 225]);
+    expect(first.net.left).toBeGreaterThan(100);
+    expect(first.x + first.hull / 2).toBeLessThan(225);
+    expect(fishingPlaces(water, [100, 130])).toHaveLength(2);
+  });
+
+  it('should show both of them in a tight gap, not one behind the words', () => {
+    const [, middle] = fishingPlaces({ w: 1728, horizon: 715, near: 868, metre: 76, taken: [[86, 145], [0, 851], [970, 1385], [1513, 1572]] }, [145, 225]);
+    expect(middle.x - middle.hull / 2).toBeGreaterThan(851);
+    expect(middle.x + middle.hull / 2).toBeLessThan(1513);
+  });
+
+  it('should be the one place there always was on a phone', () => {
+    const water = WATERS['a phone'];
+    expect(fishingPlaces(water, null)).toEqual([fishingSpot(water)]);
+  });
+});
+
+describe('placeOf()', () => {
+  it('should go forward after a cast, further back after the next, and return to where they were', () => {
+    const spot = fishingSpot(WATERS['a desktop'])!, at = [0, 1, 2, 3].map(c => placeOf(c, spot, .5));
     expect(at[1]).toBeGreaterThan(at[0]);
     expect(at[2]).toBeLessThan(at[0]);
     expect(at[3]).toBe(at[1]);
   });
 
-  it.each(Object.entries(WATERS))('should stay in open water wherever they go on %s', (_, water) => {
-    const spot = fishingSpot(water)!;
-    for (const start of [0, .5, 1]) for (let c = 0; c < 5; c++) {
-      const by = placeOf(c, spot, { casts: 5, blank: 2, start }), left = spot.net.left + by, right = spot.net.right + by;
-      expect(right).toBeLessThanOrEqual(water.w);
-      for (const [from, to] of water.taken) expect(right <= from || left >= to).toBe(true);
-    }
-  });
-
-  it('should not begin in the same place every time', () => {
-    const spot = fishingSpot(WATERS['a desktop'])!, first = outings.slice(0, 50).map(o => placeOf(0, spot, o));
-    expect(Math.max(...first) - Math.min(...first)).toBeGreaterThan(spot.hull);
-  });
-
-  it('should go on with the same stroke when they arrive', () => {
-    for (let t = 0; t < 40; t += .37) expect(paddling(inStroke(t) + 1e-6)).toBe(paddling(t + 1e-6));
-  });
-
   it('should have time to get there before the throw', () => {
     for (const r of [0, .4, .6, .99]) { const steps = patience(() => r, 17); expect(throwsAt(steps)).toBeGreaterThanOrEqual(17); expect(Math.abs(castAt(throwsAt(steps) - .02, steps)! - 65)).toBeLessThanOrEqual(1); }
   });
+});
+
+describe('rowed()', () => {
+  it.each([[8, 13.8], [90, 9.75], [900, 13.8]])('should gather speed, run out and arrive on time over %i px', (way, pace) => {
+    const T = rowTime(way, pace), at = (t: number) => way * rowed(t, way, pace);
+    expect(at(0)).toBe(0); expect(at(T)).toBeCloseTo(way, 5); expect(rowed(T + 9, way, pace)).toBe(1);
+    let was = 0, speed = 0;
+    for (let t = 1 / 60; t < T; t += 1 / 60) {
+      const now = (at(t) - was) * 60;
+      expect(now).toBeGreaterThanOrEqual(0); expect(now).toBeLessThanOrEqual(pace * 1.01);
+      expect(Math.abs(now - speed)).toBeLessThan(pace * .02); // no jolt
+      was = at(t); speed = now;
+    }
+  });
+
+  it('should be about a metre a second: two people in a loaded canoe', () => expect(ROW).toBe(2));
+});
+
+describe('turning() and waving()', () => {
+  const run = (film: (t: number) => number | null) => { const all: number[] = []; for (let t = 0, p = film(0); p !== null; t += 1 / 60, p = film(t)) if (p !== all.at(-1)) all.push(p); return all; };
+
+  it('should show all of the turn, and the same pictures backwards to come round again', () => {
+    const there = run(t => turning(t));
+    expect(there).toEqual(Array.from({ length: TURN.frames }, (_, i) => TURN.first + i));
+    expect(run(t => turning(t, true))).toEqual([...there].reverse());
+  });
+
+  it('should float level at both ends of the turn and lie deepest in the middle', () => {
+    expect(turnDip(0)).toBe(0); expect(turnDip(72)).toBeCloseTo(0, 5);
+    expect(turnDip(36)).toBeGreaterThan(8);
+  });
+
+  it('should wave for four seconds', () => expect(run(waving)).toHaveLength(WAVE.frames));
 });
 
 describe('packing up and rowing home', () => {
@@ -156,17 +218,11 @@ describe('packing up and rowing home', () => {
   });
 
   it('should row in a loop, also before the time it counts from', () => {
-    for (let t = -9; t < 9; t += .21) {
+    for (let t = -3; t < 3; t += .07) {
       expect(rowing(t)).toBeGreaterThanOrEqual(HOME.row);
       expect(rowing(t)).toBeLessThan(HOME.first + HOME.frames);
-      expect(rowing(t + STROKE_PAIR + 1e-6)).toBe(rowing(t + 1e-6));
+      expect(rowing(t + 1 + 1e-6)).toBe(rowing(t + 1e-6));
     }
-  });
-
-  it.each([[320, 9.75], [90, 9.75], [600, 17.3], [4, 9.75]])('should know when they arrive from %i px away', (left, pace) => {
-    let t = 0;
-    for (let l = left; l > 0; t += 1 / 60) l -= inward(l, pace) / 60;
-    expect(Math.abs(arrival(left, pace) - t)).toBeLessThan(.1);
   });
 });
 

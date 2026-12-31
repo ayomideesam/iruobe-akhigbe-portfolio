@@ -14,17 +14,20 @@ import { moonTurn } from './engine/moon';
 import { canRush, rushAt } from './engine/rush';
 import { DAY_RUN, LIGHTS, clockOf, dayFrom, hourOf } from './engine/hours';
 import { Box, Crew, Stage, StageLayout } from './engine/stage';
+import { exchange, saying } from './engine/talk';
 import { Passing, VEHICLES, hornOf, restDay } from './engine/traffic';
 import { WaterSound } from './engine/water-sound';
 import { Anchor, ElectionCardComponent } from './election-card.component';
 
-/** Anything the visitor may be trying to use. The scene never steals its clicks. */
 /** What is called back from each boat. */
 const GREETING: Record<Crew, string> = { canoe: 'How far!', fishers: 'Fish dey o!' };
-/** From the teenagers after an empty net. */
+/** From the teenagers before the first net of the day is out. */
+const GOING_OUT = 'We dey go fish!';
+/** From them after an empty net. */
 const NO_FISH = 'Ah! No fish.';
 /** And when they have packed up. */
 const GOING_HOME = 'We dey go house!';
+/** Anything the visitor may be trying to use. The scene never steals its clicks. */
 const CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [tabindex="0"], .nav-pill';
 
 /** The year has just turned in front of the visitor. */
@@ -105,6 +108,10 @@ export class SeasonStageComponent implements AfterViewInit {
   protected readonly greeting = signal('');
   protected called = GREETING.canoe;
   private greetUntil = 0;
+  /** Where the bubble hangs: over their heads, or moved to one side of what has to be read. */
+  private shift = 0;
+  /** How often the two boats have met, and how much has been said without a question. */
+  private met = 0; private said = 0; private firstTo: Crew = 'fishers'; private overheard = false; private heardIt = false;
   /** Who says it: somebody in a boat, or a horn on the road. */
   protected readonly onRoad = signal(false);
   /** The vehicle the pointer was last on, and when a horn last sounded: a hand that sweeps over a queue does not set off all of it. */
@@ -182,6 +189,13 @@ export class SeasonStageComponent implements AfterViewInit {
         this.season.sceneComing.set(false); // No WebGL2: the page keeps its everyday hero.
         return;
       }
+      this.stage.onTalk = (who, what) => {
+        if (what === 'greet') this.firstTo = who;
+        const [greet, answer] = exchange(this.firstTo, this.met, hourOf(this.season.wallClock()));
+        if (what === 'greet') this.heardIt = this.overhear(greet);
+        else if (what === 'answer') { if (this.heardIt) this.overhear(answer); this.met++; } // nobody answers a question that was not to be seen
+        else this.overhear(saying(what, this.said++));
+      };
       this.stage.onRing = (bell, velocity) => { if (this.chimes.audio && !this.season.muted() && !this.season.heard()) this.season.heard.set(true); this.chimes.ring(bell, velocity); };
       // Fish leap whether or not anyone is playing. They are only heard while the water is.
       this.stage.onSound = (what, across, near) => { if (what !== 'fish' || this.water.awake) this.water.play(what, across, near); };
@@ -209,6 +223,7 @@ export class SeasonStageComponent implements AfterViewInit {
     if (day !== this.lastDay || !home) this.endRush();
     this.lastDay = day;
     stage.setMood({ ...scenery, dark });
+    stage.date = Date.parse(day) / 86_400_000;
     this.measure();
     if (!home) { this.season.sceneReady.set(false); this.endDay(); this.water.hush(.6); }
     this.draw();
@@ -311,7 +326,7 @@ export class SeasonStageComponent implements AfterViewInit {
     const greets = now < this.greetUntil, crew = greets ? this.onRoad() ? stage.tooting() : stage.crew() : null;
     const says = crew ? this.called : '';
     if (says !== this.greeting()) this.greeting.set(says);
-    if (crew) this.hello().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - this.called.length * 9 - 26, crew.x - 12))}px, ${crew.y - (this.onRoad() ? 24 : 34)}px)`;
+    if (crew) this.hello().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - this.called.length * 9 - 26, crew.x - 12 - this.shift))}px, ${crew.y - (this.onRoad() ? 24 : 34)}px)`;
     if (!this.still || greets) this.draw();
   };
 
@@ -365,7 +380,7 @@ export class SeasonStageComponent implements AfterViewInit {
       else if (stage.overPiece(x, y)) this.play();
       else if (stage.boatAt(x, y, touch ? 14 : 6)) {
         const crew = stage.boatAt(x, y, touch ? 14 : 6) as Crew;
-        this.water.wake(); stage.hail(crew); this.onRoad.set(false); this.called = crew === 'canoe' ? GREETING.canoe : stage.homeward ? GOING_HOME : stage.haul === 'none' ? NO_FISH : GREETING.fishers; this.greetUntil = performance.now() + 2400; this.learnt();
+        this.water.wake(); stage.hail(crew); this.onRoad.set(false); this.shift = 0; this.overheard = false; this.called = crew === 'canoe' ? GREETING.canoe : stage.homeward ? GOING_HOME : stage.haul === 'none' ? NO_FISH : stage.haul ? GREETING.fishers : GOING_OUT; this.greetUntil = performance.now() + 2400; this.learnt();
       }
       else if (stage.carAt(x, y)) this.toot(stage.carAt(x, y) as Passing, x);
       else if (stage.splash(x, y)) { this.water.wake(); this.learnt(); }
@@ -393,12 +408,22 @@ export class SeasonStageComponent implements AfterViewInit {
     if (car) this.toot(car, x);
   }
 
+  /** Two people on the water talk to each other. It is only shown where it covers nothing, and never over an answer to the visitor. */
+  private overhear(words: string): boolean {
+    const { stage } = this, now = performance.now(), crew = stage?.crew(), wide = words.length * 9 + 26;
+    if (!stage || !crew || now < this.greetUntil && !this.overheard) return false;
+    const shift = [0, wide - 24, -28, -60].find(s => crew.x - 12 - s > 4 && crew.x - 12 - s + wide < this.box.w - 4 && stage.clearOf(crew.x - 12 - s, crew.y - 36, wide, 34));
+    if (shift === undefined) return false;
+    this.shift = shift; this.called = words; this.onRoad.set(false); this.overheard = true; this.greetUntil = now + 2200;
+    return true;
+  }
+
   private toot(car: Passing, x: number): void {
     const now = this.hornAt = performance.now();
     this.stage?.toot(car);
     this.chimes.toot(VEHICLES[car.vehicle].horn, x / this.box.w);
     if (this.chimes.audio?.state === 'running' && !this.season.muted()) this.season.heard.set(true); // and the button that mutes it says so
-    this.called = hornOf(car); this.onRoad.set(true); this.greetUntil = now + 1300;
+    this.called = hornOf(car); this.shift = 0; this.overheard = false; this.onRoad.set(true); this.greetUntil = now + 1300;
     this.draw();
   }
 

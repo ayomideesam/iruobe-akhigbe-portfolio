@@ -9,6 +9,9 @@ export const CANOE = {
   lamp: [.462, .588]
 } as const;
 
+/** greet.webp, cut to the same size: both stop work and wave, from picture 0 of the stroke and back to it. */
+export const GREET = { frames: 48, rate: 12 } as const;
+
 export interface Crossing {
   w: number; horizon: number;
   /** The waterline of whatever floats nearest the viewer. */

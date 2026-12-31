@@ -93,13 +93,26 @@ off, on the same canvas; `float.webp` is the raft under the centrepiece. The wat
 
 In `raft.webp` and `raft-day.webp` the wheel chocks and lashing straps were generated onto a copy of the day picture, and only those parts were laid over both originals. The driver is the owner's own 3D character in the Santa hat from the logo (`hat-santa.webp`), fitted by hand.
 
-`fishers.webp` (251 kB) is one cast of a net by two teenagers, made the same way from its own film (480p): 60 pictures of the cast and twelve of the paddle, in rows of nine. In frames 32 to 39 the net ran off the top of the film; its rim was fitted to an ellipse and completed from the net below it. `season/engine/fishers.ts` finds them open water and gives them their day: out from 7:00 to 18:30, home before dark. Loaded after the canoe; with reduced motion they stand still.
+`fishers.webp` (251 kB) is one cast of a net by two teenagers, made the same way from its own film (480p): 60 pictures of the cast and twelve of the paddle, in rows of nine. In frames 32 to 39 the net ran off the top of the film; its rim was fitted to an ellipse and completed from the net below it. `season/engine/fishers.ts` finds them open water, `season/engine/fishing-day.ts` gives them their day: out from 7:00 to 18:30, home before dark. Loaded after the canoe; with reduced motion they stand still.
 
-`catch.webp` (380 kB) is what comes of that cast, from two more films cut to the same size and place: 11 pictures of the haul with fish laid into the net, 48 of the fish tipped into the bowl, 48 of the empty net. `outing()` in `season/engine/fishers.ts` brings up fish eight times in ten and never nothing twice running. It is loaded after `fishers.webp`; until it is there one cast simply follows the other, and with reduced motion it is not fetched.
+`catch.webp` (380 kB) is what comes of that cast, from two more films cut to the same size and place: 11 pictures of the haul with fish laid into the net, 48 of the fish tipped into the bowl, 48 of the empty net. `DAYS` in `season/engine/fishing-day.ts` says which casts bring up fish on which day. It is loaded after `fishers.webp`; until it is there one cast simply follows the other, and with reduced motion it is not fetched.
 
 `home.webp` (448 kB, 287 kB small) is how their day begins and ends, from two films cut to the same size and place: 84 pictures of both standing up, folding the net into the basket and sitting down to their paddles, and 48 of two strokes of both rowing. They unpack with the same pictures backwards. It is loaded before `fishers.webp`, so that they row in seated; without it, and with reduced motion, they stay out as before.
 
 `shore.webp` (394 kB) is how the teenagers' day begins, from two more generated films: they carry the canoe down on their heads, set it down, walk off, come back with the basket, the net, the bowl and the paddles, and load it. Half the size of the film, 114 pictures of both in rows of ten and one row of 47 of each walking alone. The second film had slips (the bowl floated out of a hand, a paddle grew out of the bow); they were put right by hand in the cut. `season/engine/shore.ts` holds the timeline and decides where there is room: from about 1,500 px wide, where the strip before the words takes the canoe and the buoy side by side. It is fetched only there, only between 7:00 and 16:00, and never on a phone or with reduced motion. The five paintings have a sandy landing worked into the rocks at the far left for it.
+
+Six more sheets, cut the same way from generated films, make it one whole day. None of them is waited for: until one is there, that part of the day is left out.
+
+| File | What it holds | Fetched |
+|---|---|---|
+| `climb.webp` (237 kB) | the two climbing into the loaded canoe on the sand | with `shore.webp`, wide screens only |
+| `basket.webp` (76 kB, 49 kB small) | the catch tipped into the basket instead of the bowl | with `catch.webp` |
+| `heap.webp` (1.4 kB) | the fish lying in the basket and the bowl, drawn over their rims as they fill | with `catch.webp` |
+| `turn.webp` (203 kB) | the boat coming round for home; without it, it is not turned in view | wide screens only |
+| `wave.webp` (141 kB, 94 kB small) | the boy in the bow greeting the canoe while both row | after the catch |
+| `greet.webp` (150 kB, 85 kB small) | the couple in the canoe greeting back | after the catch |
+
+`season/engine/fishing-day.ts` is the order of the day (beach, three places, turn, home, beach) and what each day brings: three good casts fill the basket, two more the bowl. `season/engine/talk.ts` holds the words they call.
 
 `cars.webp` (83 kB, 35 kB on phones) holds the traffic: nine vehicles, each coming and going, in eight paints, at 16 pixels a metre. Two generated sheets of silver-white vehicles on green were cut out and painted by script, so a new colour costs nothing. A cell is 7 by 3.25 metres; `season/engine/traffic.ts` holds each vehicle's share of the road and where its lamps are. The bridge is the Lekki-Ikoyi Link Bridge, which bars danfos, okadas, kekes and heavy trucks, so the yellow danfo (the red minibus cell) only drives along the shore. The rush hours are the ones Lagos State used for its toll-free trial; which way the queue points, and thinner nights and weekends, are our own reading, not a count. Pointing at a vehicle, or tapping it, sounds its horn (`HORNS` in `season/engine/chimes.ts`, worked out in the browser, no recording); the page and the graphics card throw the same dice, so the one that answers is the one under the pointer.
 
