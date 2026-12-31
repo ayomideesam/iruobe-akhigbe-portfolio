@@ -24,7 +24,7 @@ function moodOf({ chapter, date }: FestiveDay): Omit<Scenery, 'campaign' | 'tag'
     case 'eve': return { ...LAGOON, piece: 'clock' };
     case 'newYear': return { ...LAGOON, piece: 'year', fireworksEvery: 1.7 };
     case 'holiday': return { ...LAGOON, piece: 'year', fireworksEvery: date === 2 ? 5 : 9 };
-    case 'workResumes': return { ...LAGOON, piece: 'mug', office: true };
+    case 'workResumes': case 'secondDay': return { ...LAGOON, piece: 'mug', office: true };
   }
 }
 

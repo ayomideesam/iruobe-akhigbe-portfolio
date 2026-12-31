@@ -1,5 +1,5 @@
 import { seasonCopy } from './season-copy';
-import { festiveDay, lagosDay, newYearAt, resumptionDay } from './season-days';
+import { Chapter, festiveDay, lagosDay, lastFestiveDay, newYearAt, resumptionDay } from './season-days';
 import { hamperCopy } from './hamper';
 import { calendarFrom } from './season-calendar.component';
 import { ORNAMENTS } from './engine/ornaments';
@@ -24,9 +24,23 @@ describe('the festive year', () => {
   it.each([[2027, '2027-01-04'], [2028, '2028-01-04'], [2029, '2029-01-02'], [2030, '2030-01-02'], [2032, '2032-01-02'], [2034, '2034-01-03'], [2038, '2038-01-04']])('should resume work in %i on %s', (year, day) => {
     expect(resumptionDay(year)).toBe(day);
     expect(festiveDay(day)!.chapter).toBe('workResumes');
-    const after = new Date(Date.parse(day) + 864e5).toISOString().slice(0, 10);
-    expect(festiveDay(after)).toBeNull();
     expect([0, 6]).not.toContain(new Date(day).getUTCDay());
+  });
+
+  it.each([[2027, '2027-01-04'], [2028, '2028-01-05'], [2029, '2029-01-03'], [2030, '2030-01-03'], [2032, '2032-01-05'], [2038, '2038-01-05']])('should take the decorations down in %i after %s', (year, day) => {
+    expect(lastFestiveDay(year)).toBe(day);
+    expect(festiveDay(day)!.chapter).toBe(year === 2027 ? 'workResumes' : 'secondDay');
+    expect(festiveDay(daysFrom(day, 2)[1])).toBeNull();
+  });
+  it('should keep a weekend between the two working days free', () => {
+    const days = daysFrom('2032-01-01', 5); // a Thursday
+    expect(chapters(days)).toEqual(['newYear', 'workResumes', 'holiday', 'holiday', 'secondDay'] satisfies Chapter[]);
+    expect(seasonCopy(days[3])!.title).toBe('Last free Sunday.');
+  });
+  it('should say on the second day that the season ends', () => {
+    expect(seasonCopy('2028-01-05')).toEqual({ title: 'Second day, second coffee.', note: 'The decorations come down tonight. See you on 1 December.', action: 'Refill the mug' });
+    expect([sceneryOf('2028-01-05').piece, sceneryOf('2028-01-05').tag]).toEqual(['mug', expect.anything()]);
+    expect(trimsFor('2028-01-05')!.bus).toBe('office');
   });
 
   it('should strike midnight in Lagos, an hour before UTC, in any year', () => {

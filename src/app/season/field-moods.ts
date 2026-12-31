@@ -150,7 +150,7 @@ export function fieldMoodFor(day: string, left: () => number): FestiveMood | nul
     case 'eve': return new Harmattan(() => left() < 60_000); // everyone in place for the last minute
     case 'newYear': return new Confetti(80);
     case 'holiday': return new Confetti(26);
-    case 'workResumes': return new Office();
+    case 'workResumes': case 'secondDay': return new Office();
     default: return null;
   }
 }

@@ -17,6 +17,7 @@ const noteFor = (day: string): string => {
     case 'newYear': return 'Happy New Year';
     case 'holiday': return festive?.last ? 'Iron the shirt' : 'Leftover rice';
     case 'workResumes': return 'Work resumes';
+    case 'secondDay': return 'Second coffee';
     default: return DECEMBER[festive!.date - 1];
   }
 };

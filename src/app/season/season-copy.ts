@@ -28,6 +28,7 @@ export const TOO_SOON = { title: 'Nice try.', note: 'Midnight ships on time, and
 
 function january(day: string, { chapter, year, last }: FestiveDay): SeasonCopy {
   if (chapter === 'workResumes') return { title: 'Work resumes today.', note: 'Change freeze lifted. So is the traffic.', action: 'Refill the mug' };
+  if (chapter === 'secondDay') return { title: 'Second day, second coffee.', note: 'The decorations come down tonight. See you on 1 December.', action: 'Refill the mug' };
   if (chapter === 'newYear') return fireworks('Happy New Year.', `${year} is live in production.`);
   return last ? fireworks(`Last free ${weekdayName(day) === 'Sunday' ? 'Sunday' : 'day'}.`, 'Iron the shirt. Charge the laptop.') : fireworks(`${year} is stable.`, 'No incidents so far. Nobody touch anything.');
 }

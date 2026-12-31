@@ -43,13 +43,14 @@ const CALLS: Record<Chapter, (year: number) => string> = {
   eve: year => `Next stop, ${year}!`,
   newYear: year => `${year}! We don reach!`,
   holiday: year => `${year}! We don reach!`,
-  workResumes: () => 'Office! Office straight!'
+  workResumes: () => 'Office! Office straight!',
+  secondDay: () => 'Office again! Enter!'
 };
 
 export function trimsFor(day: string): Trims | null {
   const festive = festiveDay(day);
   if (!festive) return null;
-  const { chapter, year } = festive, look = chapter === 'workResumes' ? FOR_WORK : day.slice(5, 7) === '12' && chapter !== 'eve' ? FOR_CHRISTMAS : FOR_NEW_YEAR;
+  const { chapter, year } = festive, look = chapter === 'workResumes' || chapter === 'secondDay' ? FOR_WORK : day.slice(5, 7) === '12' && chapter !== 'eve' ? FOR_CHRISTMAS : FOR_NEW_YEAR;
   return { ...look, call: CALLS[chapter](year), year: String(year), weekday: weekdayName(day) };
 }
 

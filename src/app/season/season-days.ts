@@ -1,9 +1,11 @@
+import { isWorkingDay, nextWorkingDay } from './holidays';
+
 /**
- * The festive year. It opens on 1 December and closes on the first working day of January, every year,
+ * The festive year. It opens on 1 December and closes on the second working day of January, every year (in 2027 on the first),
  * and everything dated on the site is worked out from here. Nothing else may write a date by hand,
  * except the one-off election of January 2027.
  */
-export type Chapter = 'trimming' | 'christmas' | 'lastBus' | 'eve' | 'newYear' | 'holiday' | 'workResumes';
+export type Chapter = 'trimming' | 'christmas' | 'lastBus' | 'eve' | 'newYear' | 'holiday' | 'workResumes' | 'secondDay';
 
 export interface FestiveDay {
   chapter: Chapter;
@@ -34,16 +36,15 @@ const weekdayOf = (day: string): number => new Date(day).getUTCDay();
 export const weekdayName = (day: string): string => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekdayOf(day)];
 
 /** The first working day of a year. When 1 January falls on a weekend the Monday is given for it, as in 2022 and 2023. */
-export function resumptionDay(year: number): string {
-  const first = `${year}-01-01`, falls = weekdayOf(first);
-  return dayAfter(first, falls === 6 ? 3 : falls === 0 ? 2 : falls === 5 ? 3 : 1);
-}
+export const resumptionDay = (year: number): string => nextWorkingDay(`${year}-01-01`);
+/** The day the decorations come down: 2027 closed on its first working day, every year after it on the second. */
+export const lastFestiveDay = (year: number): string => year < 2028 ? resumptionDay(year) : nextWorkingDay(resumptionDay(year));
 
 /** What a day in Lagos is in the festive year, or null when there is only the lagoon. */
 export function festiveDay(day: string): FestiveDay | null {
   const [y, month, date] = day.split('-').map(Number);
   if (month === 12) return { chapter: date <= TRIMMED ? 'trimming' : date <= 26 ? 'christmas' : date <= 30 ? 'lastBus' : 'eve', year: y + 1, date, last: false };
-  const back = month === 1 ? resumptionDay(y) : '';
-  if (day > back) return null;
-  return { chapter: day === back ? 'workResumes' : date === 1 ? 'newYear' : 'holiday', year: y, date, last: dayAfter(day) === back };
+  if (month !== 1 || day > lastFestiveDay(y)) return null;
+  const back = resumptionDay(y), chapter = day === back ? 'workResumes' : date === 1 ? 'newYear' : day > back && isWorkingDay(day) ? 'secondDay' : 'holiday';
+  return { chapter, year: y, date, last: chapter !== 'workResumes' && isWorkingDay(dayAfter(day)) && !isWorkingDay(day) };
 }

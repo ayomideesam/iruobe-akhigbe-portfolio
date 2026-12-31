@@ -34,7 +34,7 @@ export interface HamperCopy { title: string; note: string }
 export function hamperCopy(day: string): HamperCopy {
   const festive = festiveDay(day), untie = 'Ten services, packed as provisions. Untie the bow and take one out.';
   switch (festive?.chapter) {
-    case 'workResumes': return { title: 'Back to work, with a hamper.', note: 'Ten services, packed as provisions. Take one out and let us get it moving.' };
+    case 'workResumes': case 'secondDay': return { title: 'Back to work, with a hamper.', note: 'Ten services, packed as provisions. Take one out and let us get it moving.' };
     case 'newYear': case 'holiday': return { title: 'A New Year hamper for your business.', note: untie };
     case 'eve': return { title: `One last hamper for ${festive.year - 1}.`, note: untie };
     default: return { title: 'Your Christmas hamper has arrived.', note: untie };
