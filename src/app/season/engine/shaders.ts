@@ -78,12 +78,13 @@ void main(){
   vec2 px=vec2(vUv.x*uRes.x,(1.-vUv.y)*uRes.y); float below=px.y-uMap.w, bank=rocks((px.x-uMap.x)/uMap.z/uPic.x)*uMap.z*uPic.y; vec3 c;
   if(below<=bank){
     vec2 q=(px-uMap.xy)/uMap.z/uPic*vec2(1920.,1080.);
+    vec2 here=px;
     if(q.x>1197.&&q.y>500.&&q.y<662.&&!leg(q)){ // the cars in the painting stand still: what is just above them covers them, and traffic() drives over it
-      float over=deck(q.x)-q.y, tall=covered(q.x); if(over>0.&&over<tall) px.y-=2.*(tall-over)*uMap.z*uPic.y/1080.;
+      float over=deck(q.x)-q.y, tall=covered(q.x); if(over>0.&&over<tall) px+=(tall-over)*vec2((1722.-q.x)/(205.+.78*abs(1722.-q.x)),-1.)*uMap.z*uPic.y/1080.; // along the cables, which fan out from the tower, so that they run on down to the road
     }
     c=view(px,uFine);
     if(uNight>0.&&q.x>1197.&&!leg(q)){ // after dark the painting has a trail of lamps along the edge of the deck that never moves: clean parapet from below goes over it
-      float under=q.y-deck(q.x); if(under>-1.&&under<TRAIL) c=mix(c,view(vec2(px.x,px.y+2.*(TRAIL-max(under,0.))*uMap.z*uPic.y/1080.),uFine),uNight*smoothstep(-1.,.3,under)*smoothstep(TRAIL,TRAIL-.8,under));
+      float under=q.y-deck(q.x); if(under>-1.&&under<TRAIL) c=mix(c,view(vec2(here.x,here.y+2.*(TRAIL-max(under,0.))*uMap.z*uPic.y/1080.),uFine),uNight*smoothstep(-1.,.3,under)*smoothstep(TRAIL,TRAIL-.8,under));
     }
     vec2 uv=(px-uMap.xy)/uMap.z/uPic; vec3 lit=textureLod(uTex2,uv,uFine).rgb, around=textureLod(uTex2,clamp(uv,.002,.998),5.).rgb;
     // Only small lamps flicker. What is a lamp is read from the painting that has them lit: a sunset sky is brighter than that whole painting.

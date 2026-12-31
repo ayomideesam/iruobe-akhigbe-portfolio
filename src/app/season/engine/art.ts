@@ -2,7 +2,7 @@ import type { Hour, Plate } from './hours';
 import type { StageMood } from './stage';
 import { FestiveDay, festiveDay } from '../season-days';
 
-export type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'tree-bare' | 'tree-bare-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'buoy-plain' | 'aircraft' | 'flag' | 'canoe' | 'fishers' | 'catch' | 'home' | 'mullet' | 'tarpon' | 'birds' | 'bells' | 'garland';
+export type Art = Plate | 'skyline' | 'cars' | 'moon' | 'tree' | 'tree-day' | 'tree-bare' | 'tree-bare-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'buoy-plain' | 'aircraft' | 'flag' | 'canoe' | 'fishers' | 'catch' | 'home' | 'mullet' | 'tarpon' | 'birds' | 'bells' | 'garland';
 export type Scenery = Omit<StageMood, 'dark'>;
 
 /** Presidential campaigning ends 24 hours before the vote on 16 January 2027, so the posters come down with it. */
@@ -39,7 +39,7 @@ export function artFor({ piece, office, danfo, campaign }: Scenery, { from, to, 
   const list: Art[] = piece === 'none' ? [] : office ? ['bells'] : ['bells', 'garland'];
   if (!home) return list;
   const dressed = (name: 'tree' | 'raft') => { if (lamps > 0) list.push(name); if (lamps < 1) list.push(`${name}-day`); };
-  list.push(from, 'skyline');
+  list.push(from, 'skyline', 'cars');
   if (piece !== 'none') list.push('float');
   if (to !== from) list.push(to);
   if (moon !== null) list.push('moon');

@@ -14,6 +14,7 @@ import { moonTurn } from './engine/moon';
 import { canRush, rushAt } from './engine/rush';
 import { DAY_RUN, LIGHTS, clockOf, dayFrom, hourOf } from './engine/hours';
 import { Box, Crew, Stage, StageLayout } from './engine/stage';
+import { restDay } from './engine/traffic';
 import { WaterSound } from './engine/water-sound';
 import { Anchor, ElectionCardComponent } from './election-card.component';
 
@@ -226,7 +227,7 @@ export class SeasonStageComponent implements AfterViewInit {
 
   private setHour(hour: number): void {
     const stage = this.stage as Stage;
-    stage.setHour(hour, moonTurn(this.season.wallClock()));
+    stage.setHour(hour, moonTurn(this.season.wallClock()), restDay(this.season.day()));
     if (stage.bright !== this.season.sceneBright()) this.season.sceneBright.set(stage.bright);
   }
 
