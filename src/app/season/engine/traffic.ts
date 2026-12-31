@@ -13,6 +13,14 @@ export function deckAt(x: number): number {
   return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
 }
 
+/** The bridge comes towards us: a metre of it grows by this much with every pixel to the right. The shore keeps its distance. */
+const NEAR = .005, SHORE_METRE = 1.4;
+
+/** Where the cables meet the road, and how far each leans for a pixel of height. The lamp posts between them stand straight. */
+export const CABLES: readonly (readonly [x: number, lean: number])[] = [
+  [1465, .64], [1496.5, .6], [1530, .55], [1562, .5], [1593, .46], [1625.5, .4], [1823, -.36], [1855.5, -.46], [1899, -.79], [1929.5, -.72]
+];
+
 export interface Side { dense: number; pace: number; }
 /**
  * Hour, then how many of the places on the road are taken and the speed in metres a second: to Ikoyi, and to Lekki.
@@ -41,34 +49,108 @@ export const swayAt = (pace: number): number => .85 * pace / WAVE.turn * Math.ma
 
 /** The sheet: a row for each vehicle coming and one for it going, a column for each paint. A cell is 7 by 3.25 metres. */
 export const SHEET = { wide: 7, tall: 3.25, paints: 8 } as const;
+export type Horn = 'small' | 'car' | 'deep' | 'truck' | 'bike';
 export interface Vehicle {
-  name: string;
+  name: string; horn: Horn;
   /** The part of the traffic it is on the bridge, and along the shore. */
   bridge: number; shore: number;
+  tall: number;
   /** Half of what we see of its length, in metres. */
   half: number;
   /** Where its two headlamps and its two tail lamps are, from the middle of the cell and above the road. */
   head: readonly [number, number, number, number]; tail: readonly [number, number, number, number];
 }
 export const VEHICLES: readonly Vehicle[] = [
-  { name: 'compact saloon', bridge: .24, shore: .22, half: 2.05, head: [1.19, .71, 1.95, .67], tail: [1.02, .89, 1.81, .91] },
-  { name: 'saloon', bridge: .18, shore: .15, half: 2.13, head: [1.17, .72, 1.99, .68], tail: [.94, .88, 1.85, .88] },
-  { name: 'crossover', bridge: .16, shore: .10, half: 2.05, head: [1.06, .98, 1.93, .93], tail: [.82, 1.14, 1.69, 1.15] },
-  { name: 'SUV', bridge: .13, shore: .07, half: 2.17, head: [1.14, 1.09, 2.01, 1.07], tail: [.71, 1.34, 1.77, 1.28] },
-  { name: 'pick-up', bridge: .08, shore: .06, half: 2.28, head: [1.27, 1.07, 2.16, 1.05], tail: [.88, 1.08, 2, 1.10] },
-  { name: 'family van', bridge: .08, shore: .06, half: 2.15, head: [1.02, .95, 1.98, .90], tail: [.76, 1.08, 1.77, 1.08] },
-  { name: 'minibus', bridge: .05, shore: .24, half: 2.32, head: [1.30, .97, 2.22, .97], tail: [.88, 1.04, 1.98, 1.11] },
-  { name: 'light truck', bridge: .04, shore: .06, half: 2.6, head: [1.64, .97, 2.51, .97], tail: [1.06, .72, 1.98, .74] },
-  { name: 'power bike', bridge: .04, shore: .04, half: .92, head: [.62, .78, .62, .78], tail: [.64, .85, .64, .85] }
+  { name: 'compact saloon', horn: 'small', tall: 1.46, bridge: .24, shore: .22, half: 2.05, head: [1.19, .71, 1.95, .67], tail: [1.02, .89, 1.81, .91] },
+  { name: 'saloon', horn: 'car', tall: 1.45, bridge: .18, shore: .15, half: 2.13, head: [1.17, .72, 1.99, .68], tail: [.94, .88, 1.85, .88] },
+  { name: 'crossover', horn: 'car', tall: 1.69, bridge: .16, shore: .10, half: 2.05, head: [1.06, .98, 1.93, .93], tail: [.82, 1.14, 1.69, 1.15] },
+  { name: 'SUV', horn: 'deep', tall: 1.88, bridge: .13, shore: .07, half: 2.17, head: [1.14, 1.09, 2.01, 1.07], tail: [.71, 1.34, 1.77, 1.28] },
+  { name: 'pick-up', horn: 'deep', tall: 1.82, bridge: .08, shore: .06, half: 2.28, head: [1.27, 1.07, 2.16, 1.05], tail: [.88, 1.08, 2, 1.10] },
+  { name: 'family van', horn: 'car', tall: 1.74, bridge: .08, shore: .06, half: 2.15, head: [1.02, .95, 1.98, .90], tail: [.76, 1.08, 1.77, 1.08] },
+  { name: 'minibus', horn: 'deep', tall: 2.29, bridge: .05, shore: .24, half: 2.32, head: [1.30, .97, 2.22, .97], tail: [.88, 1.04, 1.98, 1.11] },
+  { name: 'light truck', horn: 'truck', tall: 2.85, bridge: .04, shore: .06, half: 2.6, head: [1.64, .97, 2.51, .97], tail: [1.06, .72, 1.98, .74] },
+  { name: 'power bike', horn: 'bike', tall: 1.38, bridge: .04, shore: .04, half: .92, head: [.62, .78, .62, .78], tail: [.64, .85, .64, .85] }
 ];
 /** White, silver, black, grey, wine, blue, gold, red. The red minibus is a danfo instead, yellow with its two black lines. */
 export const PAINTS = [.20, .20, .17, .14, .07, .07, .11, .04] as const;
 export const DANFO = { vehicle: 6, paint: 7 } as const;
 
+/** A lane: which way it goes, how much lower it lies behind the parapet, in metres, and how quick it is. From the far side to ours. */
+export interface Lane { seed: number; go: 1 | -1; low: number; quick: number; shore: boolean; }
+export const LANES: readonly Lane[] = [
+  { seed: 2, go: -1, low: .24, quick: 1.13, shore: false }, { seed: 5, go: -1, low: .16, quick: .94, shore: false },
+  { seed: 1, go: 1, low: .09, quick: 1.08, shore: false }, { seed: 4, go: 1, low: 0, quick: .9, shore: false },
+  { seed: 7, go: -1, low: -.35, quick: 1.05, shore: true }, { seed: 8, go: 1, low: 0, quick: .92, shore: true }
+];
+
+/**
+ * The dice that decide who drives by. The picture is made on the graphics card and a pointer is answered here, so both throw the
+ * same ones, a hair off the round numbers so that neither side has a tie to break: two short rows of 61 and 64 numbers, which only come round together after 3,904 places, or 26 kilometres.
+ */
+const DICE = [.108,.464,.014,.322,.406,.904,.183,.180,.595,.277,.687,.077,.660,.302,.255,.751,.936,.857,.425,.228,.734,.338,.346,.219,.454,.164,.791,.374,.737,.315,.843,.770,.882,.860,.062,.476,.525,.273,.997,.414,.568,.759,.273,.072,.803,.612,.747,.503,.068,.230,.035,.303,.630,.507,.090,.028,.627,.610,.337,.014,.028,.628,.635,.513,.501,.822,.463,.824,.380,.186,.478,.240,.025,.700,.260,.639,.588,.153,.361,.661,.231,.784,.312,.429,.668,.444,.972,.987,.710,.428,.947,.242,.574,.411,.653,.867,.742,.465,.653,.834,.860,.151,.591,.205,.358,.583,.612,.255,.293,.270,.841,.103,.252,.086,.466,.761,.139,.402,.583,.310,.872,.531,.125,.084,.962];
+const at = (n: number, size: number) => (n % size + size) % size;
+export const roll = (id: number, salt: number): number => (DICE[at(id + salt * 7, 61)] + DICE[61 + at(id + salt * 13, 64)] + .0005) % 1;
+/** What each throw is for. The salt of a lane is its seed times ten, plus this. */
+const FOR = { place: 0, group: 1, vehicle: 2, paint: 3, gap: 4, lamps: 5 } as const;
+
+/** What the scene shows at a moment: metres driven, how full each side is, how far the slow patches hold the cars back, and the time. */
+export interface Flow { ikoyi: number; lekki: number; full: readonly [ikoyi: number, lekki: number]; sway: readonly [ikoyi: number, lekki: number]; time: number; }
+/** A vehicle on the road, in pixels of the painting: its middle, the top of its roof and the road under it, and how many make a metre. */
+export interface Passing { seed: number; id: number; vehicle: number; danfo: boolean; x: number; top: number; base: number; half: number; metre: number; }
+
+const pickOf = (h: number, shares: readonly number[]): number => { let left = h; const i = shares.findIndex(share => (left -= share) < 0); return i < 0 ? 0 : i; };
+/** Kept in step with `lane` below. */
+function sideOf(lane: Lane, flow: Flow): { gone: number; fill: number; sway: number } {
+  const i = lane.go < 0 ? 0 : 1, fill = lane.shore ? (flow.full[0] + flow.full[1]) * .45 : flow.full[i] * (i ? .94 : 1);
+  return { gone: (i ? flow.lekki : flow.ikoyi) * lane.quick, fill, sway: lane.shore ? 0 : flow.sway[i] };
+}
+const metreAt = (x: number) => 1.6 + NEAR * (x - 1196);
+/** Along the bridge, or the shore, in metres, and back. */
+const along = (x: number, shore: boolean) => shore ? x / SHORE_METRE : Math.log(metreAt(x) / 1.6) / NEAR;
+const across = (s: number, shore: boolean) => shore ? s * SHORE_METRE : 1196 + 1.6 * (Math.exp(s * NEAR) - 1) / NEAR;
+
+/** The vehicle in one place of a lane, or null while that place is empty or out of sight. */
+export function vehicleIn(seed: number, id: number, flow: Flow): Passing | null {
+  const lane = LANES.find(l => l.seed === seed) as Lane, { gone, fill, sway } = sideOf(lane, flow), salt = seed * 10, g = id * .19, i = Math.floor(g), f = g - i;
+  const group = roll(i, salt + FOR.group) + (roll(i + 1, salt + FOR.group) - roll(i, salt + FOR.group)) * f * f * (3 - 2 * f);
+  if (roll(id, salt + FOR.place) > fill * (.72 + .5 * group + (1.05 - .72 - .5 * group) * fill ** 3)) return null;
+  const vehicle = pickOf(roll(id, salt + FOR.vehicle), VEHICLES.map(v => lane.shore ? v.shore : v.bridge)), { half, tall } = VEHICLES[vehicle];
+  const to = (id + .5) * PLACE + gone - seed * 37, turn = (x: number) => flow.time * WAVE.turn + x * WAVE.bend + seed * 2.1;
+  let x = to;
+  for (let n = 0; n < 9; n++) x = to - sway * Math.cos(turn(x));
+  const room = Math.max(PLACE / 2 / (1 + sway * WAVE.bend) - half - .12, 0), s = (x + (roll(id, salt + FOR.gap) - .5) * 2 * room) * lane.go, px = across(s, lane.shore);
+  if (lane.shore ? px < 400 || px > 1188 : px < 1210 || px > 1920) return null;
+  const metre = lane.shore ? SHORE_METRE : metreAt(px), base = lane.shore ? 670.4 + lane.low * metre : deckAt(px) + (lane.low + .32) * metre;
+  return { seed, id, vehicle, danfo: lane.shore && vehicle === DANFO.vehicle, x: px, top: base - tall * metre, base, half: half * metre, metre };
+}
+/** How the horn looks on the page. A danfo has a conductor, and he calls where they are going. */
+const HORN_SAYS: Record<Horn, string> = { small: 'Pim pim!', car: 'Peem peem!', deep: 'Paam paam!', truck: 'Pooooom!', bike: 'Pip pip!' };
+export const hornOf = (car: Passing): string => car.danfo ? 'Obalende! CMS!' : HORN_SAYS[VEHICLES[car.vehicle].horn];
+
+/** The vehicle at a point of the painting, the nearest lane first, with so many pixels to spare round it. */
+export function vehicleAt(x: number, y: number, flow: Flow, spare = 0): Passing | null {
+  let best: Passing | null = null, off = Infinity;
+  for (const lane of [...LANES].reverse()) {
+    const { gone } = sideOf(lane, flow), s = along(Math.max(lane.shore ? 0 : 1196, x), lane.shore), id = Math.floor((s * lane.go - gone + lane.seed * 37) / PLACE), reach = 3 + Math.ceil(spare / 8);
+    for (let n = id - reach; n <= id + reach; n++) {
+      const v = vehicleIn(lane.seed, n, flow);
+      if (!v || y < v.top - spare || y > v.base + spare) continue;
+      const beside = Math.max(0, Math.abs(x - v.x) - v.half);
+      if (beside <= spare && beside < off) { best = v; off = beside; }
+    }
+    if (off === 0) break;
+  }
+  return best;
+}
+
 /** Metres across the bright part of a lamp, small enough to sit on its glass. */
 export const LAMP_SPOT = .26;
 /** GLSL that turns a chance `h` into a number, each as often as its share says. */
 const pickGlsl = (shares: readonly number[]): string => shares.map((share, i) => `if((h-=${share.toFixed(3)})<0.) return ${i};`).join(' ');
+
+const num = (n: number): string => Number.isInteger(n) ? `${n}.` : String(n);
+const laneGlsl = ({ seed, go, low, quick, shore }: Lane): string =>
+  `k=lane(k,${shore ? `q.x/${num(SHORE_METRE)}` : 's'},v+${num(low)},${num(go)},uRoad.${go < 0 ? 'x' : 'y'}*${num(quick)},${shore ? 'full,0.' : go < 0 ? 'uFlow.x,uFlow.z' : 'uFlow.y*.94,uFlow.w'},${seed},px,${shore});`;
 
 /**
  * The painted cars stand still, so what is behind them is drawn over them and the ones that move come on top. Nigeria drives on the
@@ -77,9 +159,12 @@ const pickGlsl = (shares: readonly number[]): string => shares.map((share, i) =>
  * uFlow: how full the road is to Ikoyi and to Lekki, and how far the slow patches hold them back. uDay: the daylight on them.
  */
 export const TRAFFIC_GLSL = `
-uniform vec4 uRoad,uFlow; uniform vec3 uDay; uniform sampler2D uCars;
+uniform vec4 uRoad,uFlow; uniform vec3 uDay,uHail; uniform sampler2D uCars;
 const vec2 DECK[${DECK.length}]=vec2[${DECK.length}](${DECK.map(([x, y]) => `vec2(${x.toFixed(1)},${y.toFixed(1)})`).join(',')});
-const float NEAR_M=.005, TRAIL=4.5; // how far down the painted lamps reach
+const float DICE[125]=float[125](${DICE.map(d => d.toFixed(3)).join(',')});
+int wrap(int n,int size){ int k=n%size; return k<0?k+size:k; }
+float roll(int id,int salt){ return fract(DICE[wrap(id+salt*7,61)]+DICE[61+wrap(id+salt*13,64)]+.0005); }
+const float NEAR_M=${NEAR}, TRAIL=4.5; // how far down the painted lamps reach
 /** Pixels in a metre along the bridge, which comes towards us. */
 float metre(float x){ return 1.6+NEAR_M*(x-1196.); }
 float deck(float x){ float y=DECK[0].y; for(int i=1;i<${DECK.length};i++){ vec2 a=DECK[i-1], b=DECK[i]; if(x>=a.x) y=mix(a.y,b.y,(x-a.x)/(b.x-a.x)); } return y; }
@@ -97,39 +182,49 @@ int paintOf(int kind,float h,bool shore){
  * One lane. s and v: metres along the road and above it. go: 1 to the right, -1 to the left. gone: metres driven. fill: how full it is.
  * sway: how far a slow patch holds the cars back. px: metres in one pixel. The cars close up where they are slow and spread out where they are quick.
  */
-vec3 lane(vec3 c,float s,float v,float go,float gone,float fill,float sway,float seed,float px,bool shore){
-  float x=s*go, turn=uTime*${WAVE.turn}+x*${WAVE.bend}+seed*2.1, near=1.-sway*${WAVE.bend}*sin(turn);
-  float road=x-gone+sway*cos(turn)+seed*37., id=floor(road/${PLACE}), pick=h1(vec2(id,seed));
-  if(pick>fill*mix(.72+.5*vn(vec2(id*.19,seed)),1.05,fill*fill*fill)) return c; // in groups, until the road is full
-  int kind=vehicleOf(h1(vec2(id+.5,seed*3.1)),shore), row=kind*2+(go<0.?1:0); float end=${PLACE / 2}/near, at=(road-(id+.5)*${PLACE})/near;
-  float room=max(${PLACE / 2}/(1.+sway*${WAVE.bend})-HALF[kind]-.12,0.), u=(at-(h1(vec2(id*1.3,seed+2.))-.5)*2.*room)*go; // nobody keeps his distance exactly
+vec3 lane(vec3 c,float s,float v,float go,float gone,float fill,float sway,int seed,float px,bool shore){
+  float x=s*go, turn=uTime*${WAVE.turn}+x*${WAVE.bend}+float(seed)*2.1, near=1.-sway*${WAVE.bend}*sin(turn);
+  float road=x-gone+sway*cos(turn)+float(seed)*37., place=floor(road/${PLACE}); int id=int(place), salt=seed*10;
+  float g=place*.19, f=fract(g); int i=int(floor(g)); f=f*f*(3.-2.*f);
+  if(roll(id,salt)>fill*mix(.72+.5*mix(roll(i,salt+${FOR.group}),roll(i+1,salt+${FOR.group}),f),1.05,fill*fill*fill)) return c; // in groups, until the road is full
+  int kind=vehicleOf(roll(id,salt+${FOR.vehicle}),shore), row=kind*2+(go<0.?1:0); float end=${PLACE / 2}/near, at=(road-(place+.5)*${PLACE})/near;
+  float room=max(${PLACE / 2}/(1.+sway*${WAVE.bend})-HALF[kind]-.12,0.), u=(at-(roll(id,salt+${FOR.gap})-.5)*2.*room)*go; // nobody keeps his distance exactly
   float dark=uRoad.z; vec3 street=dark*vec3(.43,.35,.26); // after dark the street lamps are on them
   if(abs(u)<3.4&&v>0.&&v<3.2){
     float fine=clamp(log2(px*float(textureSize(uCars,0).x)/${(SHEET.wide * SHEET.paints).toFixed(1)})-.35,0.,2.);
-    vec4 car=textureLod(uCars,vec2((float(paintOf(kind,h1(vec2(id*1.7,seed+9.)),shore))+u/${SHEET.wide.toFixed(1)}+.5)/${SHEET.paints.toFixed(1)},(float(row)+1.-v/${SHEET.tall})/${(VEHICLES.length * 2).toFixed(1)}),fine);
+    vec4 car=textureLod(uCars,vec2((float(paintOf(kind,roll(id,salt+${FOR.paint}),shore))+u/${SHEET.wide.toFixed(1)}+.5)/${SHEET.paints.toFixed(1)},(float(row)+1.-v/${SHEET.tall})/${(VEHICLES.length * 2).toFixed(1)}),fine);
     c=c*(1.-car.a)+car.rgb*(uDay+street)+car.a*dark*vec3(.022,.016,.010);
   }
-  float late=h1(vec2(id+.25,seed+4.))*.65, on=smoothstep(late,late+.35,dark); // off by day; as it gets dark one driver after another puts them on
+  float late=roll(id,salt+${FOR.lamps})*.65, on=smoothstep(late,late+.35,dark); // off by day; as it gets dark one driver after another puts them on
   if(on>0.){ vec4 l=LAMP[row]; float wide=max(${LAMP_SPOT.toFixed(2)},px*.8), a=length(vec2(u-l.x,v-l.y))/wide, b=kind==8?99.:length(vec2(u-l.z,v-l.w))/wide;
     float edge=smoothstep(0.,.5,end-abs(at)), spot=exp(-a*a*1.5)+.8*exp(-b*b*1.5), glow=exp(-a*1.1)+.7*exp(-b*1.1);
-    float slows=sway>.5?smoothstep(.15,.7,dot(vec2(cos(turn),sin(turn)),vec2(-.77,-.64))+(pick-.5)*.3)*min(sway/6.,1.):0.; // a foot on the brake
-    c+=on*edge*(go>0.?vec3(1.,.95,.82)*(1.7*spot+.20*glow):vec3(1.,.09,.04)*(mix(.7,1.9,slows)*spot+mix(.07,.24,slows)*glow)); }
+    float slows=sway>.5?smoothstep(.15,.7,dot(vec2(cos(turn),sin(turn)),vec2(-.77,-.64))+(roll(id,salt+${FOR.gap})-.5)*.3)*min(sway/6.,1.):0.; // a foot on the brake
+    float flash=1.+1.6*uHail.z*step(abs(uHail.x-float(seed))+abs(uHail.y-place),.5); // it answers with its lamps as well
+    c+=on*edge*flash*(go>0.?vec3(1.,.95,.82)*(1.7*spot+.20*glow):vec3(1.,.09,.04)*(mix(.7,1.9,slows)*spot+mix(.07,.24,slows)*glow)); }
   return c;
 }
 /** How far up the painted cars and their lights reach, in pixels of the painting. */
 float covered(float x){ return 5.2+1.35*metre(x); }
+const vec2 CABLES[${CABLES.length}]=vec2[${CABLES.length}](${CABLES.map(([x, lean]) => `vec2(${x.toFixed(1)},${lean})`).join(',')});
+/** What covers the painted cars is the row just above them, drawn down to the road. A post comes straight down, a cable along its own line: how far to the side to look for it. */
+float aside(float x,float over,float tall){
+  for(int i=0;i<${CABLES.length};i++){ vec2 k=CABLES[i];
+    if(abs(x-k.x-k.y*over)<3.) return k.y*(tall-over); // on the cable itself
+    float off=x-k.x-k.y*tall; if(abs(off)<4.) return (off<0.?-1.:1.)*(8.-2.*abs(off)); // under where it leaves the row above: the sky beside it
+  }
+  return 0.;
+}
 vec3 traffic(vec3 c,vec2 q){
   if(q.x>1197.&&q.y>500.&&q.y<662.&&!leg(q)){
     float m=metre(q.x), v=(deck(q.x)-q.y)/m+.32; float px=uRoad.w/m; if(v<.32-px||v>4.5) return c;
     float s=log(m/1.6)/NEAR_M, on=smoothstep(1197.,1222.,q.x)*smoothstep(.32-px*.7,.32+px*.7,v); vec3 k=c;
-    k=lane(k,s,v+.2,-1.,uRoad.x*1.13,uFlow.x,uFlow.z,2.,px,false); k=lane(k,s,v+.12,-1.,uRoad.x*.94,uFlow.x,uFlow.z,5.,px,false);
-    k=lane(k,s,v,1.,uRoad.y*1.08,uFlow.y*.94,uFlow.w,1.,px,false); k=lane(k,s,v,1.,uRoad.y*.9,uFlow.y*.94,uFlow.w,4.,px,false);
+    ${LANES.filter(l => !l.shore).map(laneGlsl).join(' ')}
     return mix(c,k,on);
   }
   if(q.x>388.&&q.x<1200.&&q.y>655.&&q.y<671.2){ // the road along the shore, seen from the side
     float v=(670.4-q.y)/1.4, px=uRoad.w/1.4, on=smoothstep(388.,412.,q.x)*(1.-smoothstep(1176.,1200.,q.x)); vec3 k=c;
     float full=(uFlow.x+uFlow.y)*.45;
-    k=lane(k,q.x/1.4,v-.35,-1.,uRoad.x*1.05,full,0.,7.,px,true); k=lane(k,q.x/1.4,v,1.,uRoad.y*.92,full,0.,8.,px,true);
+    ${LANES.filter(l => l.shore).map(laneGlsl).join(' ')}
     return mix(c,k,on);
   }
   return c;

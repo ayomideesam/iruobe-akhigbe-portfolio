@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DANFO, DECK, LAMP_SPOT, PAINTS, PLACE, SHEET, Side, TRAFFIC_GLSL, VEHICLES, WAVE, deckAt, restDay, swayAt, trafficAt } from './traffic';
+import { CABLES, DANFO, DECK, LAMP_SPOT, PAINTS, Flow, LANES, PLACE, Passing, SHEET, Side, TRAFFIC_GLSL, VEHICLES, WAVE, deckAt, hornOf, restDay, roll, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
 
 const both = (hour: number, rest = false): Side[] => { const { ikoyi, lekki } = trafficAt(hour, rest); return [ikoyi, lekki]; };
 
@@ -34,9 +34,46 @@ describe('the traffic', () => {
       for (const { half, name } of VEHICLES) expect(half, `${name} at ${h}`).toBeLessThan(place);
     }
   });
+  it('should carry each cable down to the road on its own side of the tower', () => {
+    for (const [x, lean] of CABLES) { expect(Math.sign(lean)).toBe(x < 1722 ? 1 : -1); expect(x).toBeGreaterThan(DECK[0][0]); }
+    for (let i = 1; i < CABLES.length; i++) expect(CABLES[i][0] - CABLES[i - 1][0]).toBeGreaterThan(20); // or two would share a foot
+  });
   it('should drive on the deck, which climbs to the right', () => {
     for (let i = 1; i < DECK.length; i++) { expect(DECK[i][0]).toBeGreaterThan(DECK[i - 1][0]); expect(DECK[i][1]).toBeLessThan(DECK[i - 1][1]); }
     expect(deckAt(1604)).toBeCloseTo(575 - 10 * 4 / 66, 0);
+  });
+});
+
+describe('pointing at the traffic', () => {
+  const rush: Flow = { ikoyi: 812.4, lekki: 655.1, full: [.42, .97], sway: [0, swayAt(4.5)], time: 41.3 };
+  const road = (flow: Flow): Passing[] => LANES.flatMap(({ seed }) => Array.from({ length: 700 }, (_, i) => vehicleIn(seed, i - 350, flow)).filter(v => v !== null));
+
+  it('should find the vehicle that is drawn there, and nobody above the roofs or below the road', () => {
+    const cars = road(rush);
+    expect(cars.length).toBeGreaterThan(40);
+    for (const car of cars) {
+      const found = vehicleAt(car.x, (car.top + car.base) / 2, rush);
+      expect(found).not.toBeNull();
+      if (found) expect(Math.abs(found.x - car.x)).toBeLessThanOrEqual(found.half); // itself, or whoever is in front of it
+      expect(vehicleAt(car.x, car.top - 40, rush)).toBeNull();
+      expect(vehicleAt(car.x, car.base + 25, rush)).toBeNull();
+    }
+  });
+  it('should keep the same vehicle under its number while it drives on', () => {
+    for (const car of road(rush)) {
+      const later = vehicleIn(car.seed, car.id, { ...rush, ikoyi: rush.ikoyi + .5, lekki: rush.lekki + .5, time: rush.time + .1 });
+      if (later) { expect(later.vehicle).toBe(car.vehicle); expect(Math.abs(later.x - car.x)).toBeLessThan(6); }
+    }
+  });
+  it('should find more of them in the rush than at 3 AM, and danfos only along the shore', () => {
+    expect(road(rush).length).toBeGreaterThan(road({ ...rush, full: [.09, .09], sway: [0, 0] }).length * 3);
+    const danfos = Array.from({ length: 40 }, (_, i) => road({ ...rush, ikoyi: i * 211, lekki: i * 173 })).flat().filter(v => v.danfo);
+    expect(danfos.length).toBeGreaterThan(20);
+    expect(danfos.every(v => v.x < 1196 && hornOf(v) === 'Obalende! CMS!')).toBe(true);
+  });
+  it('should throw fair dice', () => {
+    const throws = Array.from({ length: 3904 }, (_, i) => roll(i - 2000, 42));
+    for (let tenth = 0; tenth < 10; tenth++) { const share = throws.filter(v => Math.floor(v * 10) === tenth).length / 3904; expect(share).toBeGreaterThan(.07); expect(share).toBeLessThan(.13); }
   });
 });
 

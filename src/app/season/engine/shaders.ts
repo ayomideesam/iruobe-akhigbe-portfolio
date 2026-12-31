@@ -80,7 +80,7 @@ void main(){
     vec2 q=(px-uMap.xy)/uMap.z/uPic*vec2(1920.,1080.);
     vec2 here=px;
     if(q.x>1197.&&q.y>500.&&q.y<662.&&!leg(q)){ // the cars in the painting stand still: what is just above them covers them, and traffic() drives over it
-      float over=deck(q.x)-q.y, tall=covered(q.x); if(over>0.&&over<tall) px+=(tall-over)*vec2((1722.-q.x)/(205.+.78*abs(1722.-q.x)),-1.)*uMap.z*uPic.y/1080.; // along the cables, which fan out from the tower, so that they run on down to the road
+      float over=deck(q.x)-q.y, tall=covered(q.x); if(over>0.&&over<tall) px+=vec2(aside(q.x,over,tall)*uPic.x/1920.,(over-tall)*uPic.y/1080.)*uMap.z;
     }
     c=view(px,uFine);
     if(uNight>0.&&q.x>1197.&&!leg(q)){ // after dark the painting has a trail of lamps along the edge of the deck that never moves: clean parapet from below goes over it
