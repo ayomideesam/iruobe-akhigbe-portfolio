@@ -13,11 +13,16 @@ export interface Water {
   margin: number;
   /** What already floats there, in pixels from the left. */
   left: number; right: number;
+  /** Right end of the canoe on the beach at the far left, where the strip before the words is wide enough for it. */
+  shore?: number;
 }
 export interface Buoy { x: number; line: number; h: number; }
 
+/** A buoy any narrower than this is not worth mooring. */
+export const NARROWEST = 38;
+
 /** Free water for the buoys: one close by and, where there is room, one further out. The nearest comes last. */
-export function buoyPlaces({ w, horizon, near, tree, words, margin, left, right }: Water): Buoy[] {
+export function buoyPlaces({ w, horizon, near, tree, words, margin, left, right, shore }: Water): Buoy[] {
   // Nobody moors a buoy where a boat has to pass: it lies in line with the tree, and the bus goes by in front of it.
   const back = (tree - horizon) / (near - horizon);
   if (words === null) { // a phone or an upright tablet: one buoy, at the raft's left end
@@ -28,9 +33,10 @@ export function buoyPlaces({ w, horizon, near, tree, words, margin, left, right 
   const moored = (x: number): Buoy => ({ x, line: tree, h: h * back });
   const beside = w - right > wide * back + 24;
   // First choice: the far left, before the words, well out on the water. The narrower that strip, the further out.
-  const k = Math.min(.46, (margin - 12) / wide);
-  if (k * wide >= 38) {
-    const out: Buoy = { x: Math.max(margin * .46, k * wide / 2 + 5), line: horizon + (near - horizon) * k, h: h * k };
+  // Where a canoe is carried down to the water there, it lies just past the landing.
+  const from = shore === undefined ? 0 : shore + 6, k = Math.min(.46, (margin - 12 - from) / wide);
+  if (k * wide >= NARROWEST) {
+    const out: Buoy = { x: Math.max(margin * .46, from + k * wide / 2 + 5), line: horizon + (near - horizon) * k, h: h * k };
     return beside ? [out, moored((right + w - 8) / 2)] : [out];
   }
   // Where the parked bus fills the right-hand side, the near buoy takes the water before the tree.

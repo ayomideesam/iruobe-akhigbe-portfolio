@@ -24,6 +24,14 @@ describe('buoyPlaces', () => {
     expect(list[0].line).toBe(laptop.tree);
   });
 
+  it('should lie past the beach where a canoe is carried down to the water, still before the words', () => {
+    for (const [margin, shore] of [[148, 86], [230, 95], [340, 110]]) {
+      const [out] = buoyPlaces({ ...laptop, margin, shore }), half = out.h * BUOY_SHAPE / 2;
+      expect(out.x - half).toBeGreaterThan(shore);
+      expect(out.x + half).toBeLessThan(margin);
+    }
+  });
+
   it('should put a buoy in the open water left of the words when it fits there', () => {
     for (const margin of [62, 99, 340]) {
       const [out] = buoyPlaces({ ...laptop, margin, right: 1393 }), half = out.h * BUOY_SHAPE / 2;

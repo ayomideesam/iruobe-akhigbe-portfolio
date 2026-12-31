@@ -2,7 +2,7 @@ import type { Hour, Plate } from './hours';
 import type { StageMood } from './stage';
 import { FestiveDay, festiveDay } from '../season-days';
 
-export type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'tree-bare' | 'tree-bare-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'buoy-plain' | 'aircraft' | 'flag' | 'canoe' | 'fishers' | 'catch' | 'home' | 'mullet' | 'tarpon' | 'birds' | 'bells' | 'garland';
+export type Art = Plate | 'skyline' | 'moon' | 'tree' | 'tree-day' | 'tree-bare' | 'tree-bare-day' | 'digits' | 'mug' | 'raft' | 'raft-day' | 'float' | 'buoy' | 'buoy-plain' | 'aircraft' | 'flag' | 'canoe' | 'fishers' | 'catch' | 'home' | 'shore' | 'mullet' | 'tarpon' | 'birds' | 'bells' | 'garland';
 export type Scenery = Omit<StageMood, 'dark'>;
 
 /** Presidential campaigning ends 24 hours before the vote on 16 January 2027, so the posters come down with it. */
