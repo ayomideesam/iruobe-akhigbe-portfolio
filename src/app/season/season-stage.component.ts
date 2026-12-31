@@ -360,7 +360,7 @@ export class SeasonStageComponent implements AfterViewInit {
     }, on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.water.hush(.3); this.draw(); }, on);
 
-    const seen = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.season.sceneInView.set(this.onScreen); if (!this.onScreen) this.water.hush(1.5); this.draw(); });
+    const seen = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; if (!this.onScreen) this.water.hush(1.5); this.draw(); });
     seen.observe(canvas);
     let frame = 0;
     const resized = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { this.measure(); this.draw(); }); });

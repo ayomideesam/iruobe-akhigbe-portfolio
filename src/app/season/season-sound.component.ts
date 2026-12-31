@@ -5,8 +5,8 @@ import { SeasonService } from '../core/services/season.service';
 const SAYS_MS = 5000;
 
 /**
- * The one switch for every sound on the site: bells, water, birds, the train. It floats above the WhatsApp button, on the
- * first screen of every device, and is there wherever something can sound. The choice is remembered.
+ * The one switch for every sound on the site: bells, water, birds, the train. It floats above the WhatsApp button
+ * from the first screen down to the footer. The choice is remembered.
  */
 @Component({
   selector: 'app-season-sound',
@@ -50,8 +50,8 @@ const SAYS_MS = 5000;
 export class SeasonSoundComponent {
   protected readonly season = inject(SeasonService);
   private readonly told = signal(false);
-  /** In the season something can sound anywhere on the page. The rest of the year only the lagoon does. */
-  protected readonly useful = computed(() => this.season.sceneReady() && (this.season.active() || this.season.sceneInView()) || this.season.active() && this.season.heard());
+  /** All down the Home page, whatever the day: whoever has just heard the water looks for the switch wherever they have got to. In the season other pages sound too. */
+  protected readonly useful = computed(() => this.season.sceneReady() || this.season.active() && this.season.heard());
   protected readonly telling = computed(() => this.season.heard() && !this.told());
 
   constructor() {

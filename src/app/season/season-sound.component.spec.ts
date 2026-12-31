@@ -26,23 +26,20 @@ describe('SeasonSoundComponent', () => {
     expect(season.muted()).toBe(false);
   });
 
-  it('should be there all down the page in the season, and only beside the water after it', () => {
-    const during = at('2026-12-31T13:00:00+01:00');
-    expect(during.host.classList).not.toContain('on'); // nothing can sound yet
-    during.season.sceneReady.set(true);
-    during.season.sceneInView.set(false);
-    during.f.detectChanges();
-    expect(during.host.classList).toContain('on');
-    TestBed.resetTestingModule();
+  it.each([['in the season', '2026-12-31T13:00:00+01:00'], ['after it', '2027-02-01T13:00:00+01:00']])('should stay in reach all down the Home page %s', (_, day) => {
+    const { f, host, season } = at(day);
+    expect(host.classList).not.toContain('on'); // nothing can sound yet
+    season.sceneReady.set(true);
+    f.detectChanges();
+    expect(host.classList).toContain('on');
+  });
 
-    const after = at('2027-02-01T13:00:00+01:00');
-    after.season.sceneReady.set(true);
-    after.season.sceneInView.set(true);
-    after.f.detectChanges();
-    expect(after.host.classList).toContain('on');
-    after.season.sceneInView.set(false);
-    after.f.detectChanges();
-    expect(after.host.classList).not.toContain('on');
+  it('should leave the other pages alone after the season, where nothing can sound', () => {
+    const { f, host, season } = at('2027-02-01T13:00:00+01:00');
+    season.heard.set(true);
+    season.sceneReady.set(false);
+    f.detectChanges();
+    expect(host.classList).not.toContain('on');
   });
 
   it('should say what it is for the first time something is heard, and then leave it', () => {

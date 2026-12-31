@@ -297,6 +297,9 @@
 @media (max-width: 359px) {
   .touch-clock-row { flex-wrap: wrap; row-gap: 2px; }
   .bottom-bar { padding-bottom: 68px; }
+  /* Room for the sound switch over the WhatsApp button. */
+  .bottom-right { column-gap: 8px; }
+  .coffee-pill { padding-inline: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .coffee-icon, .subscribe-icon, .subscribe-bell, .back-to-top svg { animation: none !important; transition: none; }

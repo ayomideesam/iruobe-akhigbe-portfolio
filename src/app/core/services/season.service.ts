@@ -64,7 +64,6 @@ export class SeasonService {
   readonly tooSoon = signal(false);
   /** Something has sounded on this visit. */
   readonly heard = signal(false);
-  readonly sceneInView = signal(true);
   /** Asks for a whole day on the lagoon, or for the end of the one that is running. */
   readonly days = signal(0);
   /** What the button for it says: the hour, while a day runs. */
