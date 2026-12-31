@@ -1,4 +1,4 @@
-import { Craft, FIRST_CRAFT, Flight, SHEET, craftAt, craftFor, craftGone, lampsAt, launch, quiet } from './aircraft';
+import { CRAFT, Craft, FIRST_CRAFT, FIRST_LANDING, Flight, SHEET, craftAt, craftFor, craftGone, lampsAt, launch, quiet } from './aircraft';
 import { Art, HORIZON, SMALL_BELOW, artFor, artUrl, fitPainting, garlandHeight, horizonAt } from './art';
 import { BIRDS, FIRST_FLIGHT, Flyer, HABITS, HOVERING, Kind, flight, flyerAt, gone, kindAt, pause, startle, strikes } from './birds';
 import { Buoy, BUOY_SHAPE, NARROWEST, buoyPlaces } from './buoys';
@@ -14,6 +14,7 @@ import { turnUniform } from './moon';
 import { HEAD_START, Landing, SHORE, beachClear, landingAt, peopleAt, setsOut, shoreTime } from './shore';
 import * as S from './shaders';
 import { Flow, Passing, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
+import { DECK, HELI, PADS, Pad, Pose, ROOF_METRE, Visit, headingAt, landingHour, passenger, poseAt, turnOf, visitOver } from './rooftop';
 import { Heard } from './water-sound';
 
 /** `none` is the lagoon after the season: open water, and nothing hangs from the nav. */
@@ -113,10 +114,11 @@ const FAR_FISH = 40;
 /** Size of each lighter copy. */
 const PLATE = 2 / 3, LIGHT: Record<Art, number> = {
   late: PLATE, morning: PLATE, noon: PLATE, gold: PLATE, night: PLATE, skyline: .5, cars: .5, moon: .5, tree: .72, 'tree-day': .72, 'tree-bare': .72, 'tree-bare-day': .72, raft: .72, 'raft-day': .72, float: .7,
-  buoy: .55, 'buoy-plain': .55, aircraft: 1, flag: .5, canoe: .5, fishers: .6, catch: .6, home: .6, basket: .6, wave: .6, turn: 1, heap: 1, shore: 1, climb: 1, greet: .5, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
+  buoy: .55, 'buoy-plain': .55, aircraft: 1, helicopter: 1, flag: .5, canoe: .5, fishers: .6, catch: .6, home: .6, basket: .6, wave: .6, turn: 1, heap: 1, shore: 1, climb: 1, greet: .5, mullet: .7, tarpon: .7, birds: .7, bells: .72, garland: .72, digits: .5, mug: .6
 };
 /** Rings larger than this move the water itself; the small ones are only drawn on it. */
 const DEEP_RING = .5;
+interface Roof { x: number; y: number; metre: number }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => { const t = Math.max(0, Math.min(1, k)); return 1 - (1 - t) ** 3; };
 /** Grows past 1 and settles. */
@@ -169,6 +171,12 @@ export class Stage {
   private hungFor: number | null = null;
   private craft: Flight | null = null;
   private nextCraft = -1; private lastCraft: Craft | null = null;
+  /** The helicopter that calls at a roof, how much of it is to be seen, and how many have called. */
+  private visit: Visit | null = null; private visitSeen = 1; private visits = 0;
+  /** How far the blades have turned, in the places of their picture, and when the pilot last flashed the light. */
+  private blades = 0; private winked = -9;
+  /** The decks in sight, and when somebody last looked. */
+  private roofs: { at: number; clear: readonly Pad[] } = { at: -9, clear: [] }; private decked = -1;
   /** The shade behind the words: 0 is dark, for light words, and 1 is light haze, for dark ones. Below 0 before the first frame. */
   private haze = -1;
   /** Where the sun stands across the window, and the part of the shade it opens on its way down: x, y, size, how much. */
@@ -317,7 +325,7 @@ export class Stage {
     if (this.L?.slot && !this.still) { await this.fetchArt('mullet'); if (this.nextRun < 0) { this.nextRun = this.time + 4; this.nextShoal = this.time + 1.5; } }
     if (this.L?.slot && !this.still) { await this.fetchArt('tarpon'); if (this.nextHatch < 0) this.nextHatch = this.time + 1; }
     if (this.L?.slot && !this.still) { await this.fetchArt('birds'); if (this.nextFlight < 0) this.nextFlight = this.time + FIRST_FLIGHT; }
-    if (this.L?.slot && !this.still) { await this.fetchArt('aircraft'); if (this.nextCraft < 0) this.nextCraft = this.time + FIRST_CRAFT; }
+    if (this.L?.slot && !this.still) { await Promise.all([this.fetchArt('aircraft'), this.fetchArt('helicopter')]); if (this.nextCraft < 0) { this.decked = this.time; this.nextCraft = this.time + (landingHour(this.clockHour) && this.clearRoofs().length ? FIRST_LANDING : FIRST_CRAFT); } }
   }
 
   pointer(x: number, y: number, on: boolean): void {
@@ -675,7 +683,7 @@ export class Stage {
       if (L.slot) { this.fish(L, dt); this.meet(L, dt); }
       for (const k of this.knock) { k.v += (-22 * k.a - 1.5 * k.v) * dt; k.a += k.v * dt; }
       if (L.slot && this.inAt >= 0) { this.sail(L, dt); this.light(L); }
-      if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); this.soar(L); this.drive(dt); }
+      if (L.slot) { this.swim(L, dt); this.feed(L, dt); this.fly(L, dt); this.soar(L, dt); this.drive(dt); }
       for (const b of this.beads) { b.vy += (b.g ?? 900) * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.floor && b.vy > 0 && (!b.g || Math.random() < .12)) this.ripple(b.x, b.floor, .25 + b.r * .03); }
       this.beads = this.beads.filter(b => b.y <= b.floor || b.vy <= 0);
     } else if (this.mood.danfo !== 'none') raft.x = this.berth(L);
@@ -978,7 +986,7 @@ export class Stage {
     if (this.nextFlight < 0) return;
     const kind = kindAt(this.clockHour), running = this.hurry > 6 && this.time - this.hourSet < .25;
     // While a day runs past, every hour's animal shows up as its hour comes. Otherwise one flight after another, with empty sky in between.
-    if (kind && (running ? kind !== this.lastKind : !this.flock.length && this.time > this.nextFlight)) {
+    if (kind && (running ? kind !== this.lastKind : !this.flock.length && !this.visit && !this.landingDue && this.time > this.nextFlight)) {
       const sky = { w: L.w, horizon: this.horizon, top: this.skyTop, eye: (this.raftBase - this.horizon) / this.metre(this.raftBase), scale: this.beside ? Math.min(1.25, Math.max(.85, L.w / 1440)) : .8 };
       const line = mix(this.horizon, this.raftBase, .74), flock = flight(kind, this.time, sky, Math.random, running ? .22 : 0, kind === 'kingfisher' ? this.metre(line) : undefined);
       if (kind === 'kingfisher') {
@@ -1033,32 +1041,122 @@ export class Stage {
   // ─── Aircraft ───
 
   /** One plane or helicopter at a time, with empty sky before the next, and never into a flock. */
-  private soar(L: StageLayout): void {
-    const { craft } = this;
+  private soar(L: StageLayout, dt: number): void {
+    const { craft, visit } = this, running = this.hurry > 6;
+    if (visit) {
+      this.blades += dt * 200 * poseAt(visit, this.time - visit.at).rotor;
+      this.visitSeen = Math.max(0, Math.min(1, this.visitSeen + dt * (running ? -2.5 : 2.5))); // a day that runs past leaves no time to land
+      if (this.visitSeen <= 0 || visitOver(visit, this.time - visit.at)) { this.visit = null; this.nextCraft = this.time + quiet(Math.random); }
+      return;
+    }
     if (craft) {
+      this.blades += dt * 200;
       if (craftGone(craft, this.time - craft.at, L.w)) { this.craft = null; this.nextCraft = this.time + quiet(Math.random); }
       return;
     }
-    if (this.nextCraft < 0 || this.time < this.nextCraft || this.flock.length || this.hurry > 6) return;
+    if (this.nextCraft < 0 || this.time < this.nextCraft || this.flock.length || running) return;
+    const lands = landingHour(this.clockHour), kind = craftFor(this.clockHour, this.lastCraft, lands), pad = lands && kind === 'helicopter' ? turnOf(this.visits, this.clearRoofs()) : null, place = pad && this.roof(pad);
+    this.lastCraft = kind;
+    if (pad && place) {
+      const right = (L.w - place.x) / place.metre + 14, left = place.x / place.metre + 14;
+      this.visits++;
+      this.visitSeen = 1;
+      this.visit = { pad, at: this.time, far: pad.from > 0 ? right : left, away: pad.from > 0 ? left : right };
+      return;
+    }
     // In the open sky between whatever hangs from the nav and the words. They go behind both where they have to.
     const above = this.bare ? this.top + 8 : Math.max(...this.bells.map(b => this.top + b.len + b.size * 1.3)), under = L.text?.top ?? above + 40;
-    const kind = craftFor(this.clockHour, this.lastCraft), y = under > above + 18 ? (above + under) / 2 : under + 37; // on a phone, in the gap under the badge
+    const y = under > above + 18 ? (above + under) / 2 : under + 37; // on a phone, in the gap under the badge
     this.craft = launch(kind, this.time, L.w, y, this.horizon, Math.random);
-    this.lastCraft = kind;
+  }
+
+  /** The first helicopter of a visit to the page is on its way: the birds wait for it. */
+  private get landingDue(): boolean { return this.nextCraft >= 0 && !this.lastCraft && landingHour(this.clockHour) && this.clearRoofs().length > 0; }
+
+  /** The middle of a deck on the screen, and a metre out there. */
+  private roof(pad: Pad): Roof | null {
+    const { L } = this, show = L?.slot ? this.painting() : null;
+    if (!L || !show) return null;
+    const [x, y, k] = this.frameOf(L, show.a), unit = show.a.w / 1920 * k;
+    return { x: x + pad.x * unit, y: y + pad.y * unit, metre: ROOF_METRE * unit };
+  }
+
+  /** The decks that can be seen whole, with room for a helicopter over them: on a phone the words or the countdown hide them, and nobody lands behind those. */
+  private clearRoofs(): readonly Pad[] {
+    const { L, roofs } = this;
+    if (!L || this.time < roofs.at + 1 && this.time >= roofs.at) return roofs.clear;
+    const clear = PADS.filter(pad => {
+      const at = this.roof(pad);
+      if (!at) return false;
+      const half = at.metre * 13, high = at.metre * 11;
+      return at.x > half + 6 && at.x < L.w - half - 6 && this.clearOf(at.x - half, at.y - high, half * 2, high + at.metre * 4) &&
+        [-1, 0, 1].every(side => [0, .5, 1].every(up => !this.behindPiece(at.x + side * half, at.y - up * high)));
+    });
+    this.roofs = { at: this.time, clear };
+    return clear;
+  }
+
+  /** Where the helicopter is, if there is one: the middle of the machine, its length, and what it is doing. */
+  private chopper(): { x: number; y: number; metre: number; pose: Pose; landing: boolean } | null {
+    const { L, craft, visit } = this;
+    if (!L || !this.art.has('helicopter')) return null;
+    if (visit) {
+      const at = this.roof(visit.pad), pose = poseAt(visit, this.time - visit.at);
+      return at && { x: at.x + pose.x * at.metre, y: at.y - (pose.y + HELI.wheels) * at.metre, metre: at.metre, pose, landing: true };
+    }
+    if (craft?.kind !== 'helicopter') return null;
+    const pose: Pose = { phase: 'leave', x: 0, y: 0, yaw: craft.way > 0 ? 0 : 1, pitch: -.05, rotor: 1, gear: 0, light: 1, wash: 0 };
+    return { x: craftAt(craft, this.time - craft.at, L.w) - this.ptr.cam * 5, y: craft.y, metre: craft.size / CRAFT.helicopter.metres, pose, landing: false };
+  }
+
+  /** Whether the helicopter is under this point, with some room round it, and nothing that has to be read is over it. */
+  pilotAt(x: number, y: number, room = 6): boolean {
+    const at = this.chopper();
+    return !!at && this.visitSeen > .5 && Math.abs(x - at.x) < at.metre * 8 + room && Math.abs(y - at.y) < at.metre * 3 + room && this.clearOf(x, y, 0, 0) && !this.behindPiece(x, y);
+  }
+  /** Whether the countdown, or whatever else stands on the water, is drawn over this point. */
+  hidden(x: number, y: number): boolean { return this.behindPiece(x, y); }
+  /** The pilot has seen you: two flashes of the landing light. */
+  wink(): void { this.winked = this.time; }
+  /** Where the pilot would be heard from: over the blades. */
+  pilot(): { x: number; y: number } | null {
+    const at = this.chopper(), { L } = this;
+    return at && L && at.x > 0 && at.x < L.w ? { x: at.x, y: at.y - at.metre * 3.2 } : null;
+  }
+  /** What can be heard of the blades: where across the scene from 0 to 1, how loud, and how fast they turn. */
+  rotor(): { across: number; loud: number; speed: number } | null {
+    const at = this.chopper(), { L } = this;
+    if (!at || !L) return null;
+    const across = at.x / L.w, edge = Math.min(1, Math.max(0, Math.min(across, 1 - across) * 6 + .15));
+    return { across, loud: edge * (at.landing ? .55 + .45 * at.pose.wash : .55) * (.4 + .6 * at.pose.rotor) * this.visitSeen, speed: at.pose.rotor };
+  }
+
+  /** What flies in the sky passes behind the towers of the painting. */
+  private behindTowers(p: Program, x0: number, y0: number, w: number, h: number): void {
+    const { gl } = this, mask = this.art.get('skyline');
+    if (!mask) return;
+    gl.activeTexture(gl.TEXTURE0 + 3); gl.bindTexture(gl.TEXTURE_2D, mask.texture); gl.activeTexture(gl.TEXTURE0);
+    p.i('uMask', 3).v4('uBehind', [x0, y0, 1 / w, 1 / h]);
   }
 
   private drawCraft(L: StageLayout, px: number, night: number): void {
-    const { craft: f, gl } = this, pic = this.art.get('aircraft'), show = this.painting(), mask = this.art.get('skyline'), { tint } = this.hour;
-    if (!f || !pic || !show) return;
-    const { w, h, body, cells } = SHEET, unit = f.size / body, t = this.time - f.at, { x: at, pose } = craftAt(f, t, L.w), x = at - this.ptr.cam * 5, [x0, y0, k] = this.frameOf(L, show.a);
-    const p = this.sprite(L, 0, this.horizon, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v4('uA', [1, 0, 0, 1]).v2('uT', x, f.y)
-      .v3('uGrade', tint.map(c => c * mix(1, .17, night)) as [number, number, number]);
-    if (mask) { gl.activeTexture(gl.TEXTURE0 + 3); gl.bindTexture(gl.TEXTURE_2D, mask.texture); gl.activeTexture(gl.TEXTURE0); p.i('uMask', 3).v4('uBehind', [x0, y0, 1 / (show.a.w * k), 1 / (show.a.h * k)]); }
-    const u0 = pose / cells, u1 = (pose + 1) / cells;
-    this.quad(p, [-w / 2 * unit, -h / 2 * unit, w / 2 * unit, h / 2 * unit], f.way > 0 ? [u0, 0, u1, 1] : [u1, 0, u0, 1]);
+    const { craft: f } = this, pic = this.art.get('aircraft'), show = this.painting(), { tint } = this.hour;
+    if (!show) return;
+    const [x0, y0, k] = this.frameOf(L, show.a), sky = [x0, y0, show.a.w * k, show.a.h * k] as const, grade = tint.map(c => c * mix(1, .17, night)) as [number, number, number];
+    this.drawDecks(L, grade);
+    const heli = this.chopper();
+    if (heli) { this.drawHelicopter(L, heli, sky, grade, px, night); return; }
+    if (!f || f.kind !== 'plane' || !pic) return;
+    const { w, h, body } = SHEET, unit = f.size / body, t = this.time - f.at, x = craftAt(f, t, L.w) - this.ptr.cam * 5;
+    const p = this.sprite(L, 0, this.horizon, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v4('uA', [1, 0, 0, 1]).v2('uT', x, f.y).v3('uGrade', grade);
+    this.behindTowers(p, ...sky);
+    this.quad(p, [-w / 2 * unit, -h / 2 * unit, w / 2 * unit, h / 2 * unit], f.way > 0 ? [0, 0, 1, 1] : [1, 0, 0, 1]);
     p.v4('uBehind', [0, 0, 0, 0]);
-    // Lamps show long before the machine does. By day only the landing light and the flashes can be made out.
-    const lamps = lampsAt(f, t, x, night), data = this.insectData, n = lamps.length;
+    this.drawLamps(L, px, lampsAt(f, t, x, night)); // these show long before the machine does. By day only the landing light and the flashes can be made out.
+  }
+
+  private drawLamps(L: StageLayout, px: number, lamps: number[][]): void {
+    const { gl } = this, data = this.insectData, n = lamps.length;
     lamps.forEach((lamp, i) => data.set(lamp, i * 8));
     if (!n) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.insects.buffer);
@@ -1067,6 +1165,52 @@ export class Stage {
     gl.bindVertexArray(this.insects.vao);
     gl.drawArrays(gl.POINTS, 0, n);
     gl.bindVertexArray(this.empty);
+  }
+
+  /** The two decks on the towers, each with its windsock. The wind blows to the right, as it does for the flags; blades overhead make the sock thrash. */
+  private drawDecks(L: StageLayout, grade: [number, number, number]): void {
+    const pic = this.art.get('helicopter'), { deck, sock, metre: scale, w, h } = HELI, seen = Math.min(1, (this.time - this.decked) / 1.6), clear = this.clearRoofs();
+    if (!pic || this.decked < 0) return;
+    PADS.forEach((pad, i) => {
+      const at = clear.includes(pad) || this.visit?.pad.x === pad.x ? this.roof(pad) : null;
+      if (!at) return;
+      const k = at.metre / scale, now = this.time, wash = this.visit?.pad.x === pad.x ? poseAt(this.visit, now - this.visit.at).wash * this.visitSeen : 0;
+      const p = this.sprite(L, 0, this.horizon, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).f('uAlpha', seen).v3('uGrade', grade).v4('uA', [1, 0, 0, 1]).v2('uT', at.x, at.y);
+      this.quad(p, [-deck.mast * k, (deck.y - deck.top) * k, (deck.w - deck.mast) * k, (deck.y + deck.h - deck.top) * k], [deck.x / w, deck.y / h, (deck.x + deck.w) / w, (deck.y + deck.h) / h]);
+      const gust = .72 + .16 * Math.sin(now * (.37 + i * .06) + i * 2) + .1 * Math.sin(now * (.83 - i * .11) + i);
+      const angle = Math.max(0, 1 - gust) * .95 * (1 - wash) + .05 * Math.sin(now * 5.1 + i) + wash * (.34 * Math.sin(now * 17) + .16 * Math.sin(now * 29 + 1)), cos = Math.cos(angle), sin = Math.sin(angle), half = k / 2; // it is drawn twice as large as the rest
+      p.v4('uA', [cos, sin, -sin, cos]).v2('uT', at.x + DECK.pole * at.metre, at.y - DECK.tall * at.metre);
+      this.quad(p, [0, -sock.h / 2 * half, sock.w * half, sock.h / 2 * half], [sock.x / w, sock.y / h, (sock.x + sock.w) / w, (sock.y + sock.h) / h]);
+      p.f('uAlpha', 1);
+    });
+  }
+
+  private drawHelicopter(L: StageLayout, at: { x: number; y: number; metre: number; pose: Pose; landing: boolean }, sky: readonly [number, number, number, number], grade: [number, number, number], px: number, night: number): void {
+    const pic = this.art.get('helicopter') as Picture, { visit } = this, { pose, metre } = at, { cell, columns, blades, disc, places, man, w, h } = HELI, k = metre / HELI.metre, seen = visit ? this.visitSeen : 1;
+    const { cell: body, mirrored, way } = headingAt(pose.yaw, pose.gear), tilt = -pose.pitch * way, cos = Math.cos(tilt), sin = Math.sin(tilt);
+    const p = this.sprite(L, 0, this.horizon, pic).f('uKind', 0).f('uGlow', 0).f('uFlash', 0).f('uWave', 0).v3('uGrade', grade).v4('uA', [cos, sin, -sin, cos]).v2('uT', at.x, at.y);
+    if (!at.landing || Math.abs(pose.x) > 30) this.behindTowers(p, ...sky); // over its roof there is no tower in front of it
+    const box = [-cell.w / 2 * k, -cell.h / 2 * k, cell.w / 2 * k, cell.h / 2 * k], draw = (i: number, alpha: number, flip: boolean) => {
+      const u = i % columns * cell.w / w, v = Math.floor(i / columns) * cell.h / h, u1 = u + cell.w / w;
+      p.f('uAlpha', alpha * seen);
+      this.quad(p, box, flip ? [u1, v, u, v + cell.h / h] : [u, v, u1, v + cell.h / h]);
+    };
+    const blur = Math.max(0, Math.min(1, (pose.rotor - .66) / .3)); // at full speed the eye sees a disc, on the ground it sees the blades
+    draw(body, 1, mirrored);
+    draw(disc, .35 + .65 * blur, false);
+    draw(blades + Math.floor(this.blades) % places, 1 - .55 * blur, false);
+    p.v4('uBehind', [0, 0, 0, 0]);
+    const who = visit && L.w >= 1200 ? passenger(visit, this.time - visit.at) : null, deck = who && visit ? this.roof(visit.pad) : null;
+    if (who && deck && visit) {
+      const s = k / 2, step = Math.floor((who.step % 1 + 1) % 1 * man.steps), u = (man.x + step * man.w) / w, u1 = u + man.w / w, v = man.y / h, shown = 1 - who.sunk;
+      p.f('uAlpha', who.seen * seen).v4('uA', [1, 0, 0, 1]).v2('uT', deck.x + who.x * metre, deck.y);
+      this.quad(p, [-man.w / 2 * s, -man.h * shown * s, man.w / 2 * s, 0], who.way < 0 ? [u, v, u1, v + man.h * shown / h] : [u1, v, u, v + man.h * shown / h]);
+    }
+    p.f('uAlpha', 1);
+    if (seen < 1) return;
+    // The light shines on us as the nose comes round, and twice more for somebody who waves.
+    const since = this.time - this.winked, wink = since < .7 && since % .35 < .19 ? 1.1 : 0, t = this.time - (visit?.at ?? this.craft?.at ?? 0);
+    this.drawLamps(L, px, lampsAt({ kind: 'helicopter', size: CRAFT.helicopter.metres * metre, y: at.y, way, tilt, ahead: pose.light, glare: wink + pose.light * .75 * (1 - Math.abs(way)) ** 2 }, t, at.x, night));
   }
 
   private drop(x: number, y: number, leap: Leap, vx: number, vy: number): void {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FADE, LAP_SECONDS, LINGER, WaterSound, bubble, knock, lapping, splash, wings } from './water-sound';
+import { FADE, LAP_SECONDS, LINGER, WaterSound, bubble, chop, knock, lapping, splash, wings } from './water-sound';
 
 const RATE = 24000, dice = (seed: number) => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const loud = (a: Float32Array, from = 0, to = a.length) => Math.sqrt(a.slice(from, to).reduce((s, v) => s + v * v, 0) / (to - from));
@@ -28,6 +28,15 @@ describe('the sounds of the lagoon', () => {
     expect(a.every(v => Number.isFinite(v) && Math.abs(v) <= .95)).toBe(true);
     expect(Math.abs(a[0])).toBeLessThan(.05); expect(Math.abs(a[a.length - 1])).toBeLessThan(.01);
     expect(loud(a, 0, a.length / 2)).toBeGreaterThan(loud(a, a.length / 2));
+  });
+
+  it('should beat the air twenty-five times a second, one blade in five the hardest, and go round without a click', () => {
+    const a = chop(RATE, dice(5)), beat = RATE / 25, power = Array.from({ length: 25 }, (_, i) => loud(a, i * beat, (i + 1) * beat)), steps = a.slice(1).map((v, i) => Math.abs(v - a[i]));
+    expect(a.length).toBe(RATE);
+    expect(a.every(v => Number.isFinite(v) && Math.abs(v) <= .95)).toBe(true);
+    const mean = (hard: boolean) => { const some = power.filter((_, i) => (i % 5 === 0) === hard); return some.reduce((x, y) => x + y, 0) / some.length; };
+    expect(mean(true)).toBeGreaterThan(mean(false) * 1.2);
+    expect(Math.abs(a[0] - a[a.length - 1])).toBeLessThanOrEqual(steps.reduce((m, v) => Math.max(m, v), 0));
   });
 
   it('should let a bigger splash last longer', () => { expect(splash(RATE, 1, dice(3)).length).toBeGreaterThan(splash(RATE, .25, dice(3)).length); });
@@ -78,5 +87,34 @@ describe('WaterSound', () => {
     water.muted = false;
     water.play('splash', .5, 1);
     expect(sources.length).toBe(1);
+  });
+
+  describe('the helicopter', () => {
+    const near = { across: .5, loud: 1, speed: 1 };
+    it('should not be played to somebody who only reads', () => {
+      const water = new WaterSound(), { ctx, sources } = context();
+      water.use(ctx);
+      expect(water.rotor(near)).toBe(false);
+      expect(sources.length).toBe(0);
+    });
+    it('should be heard once the pilot is greeted, as one sound that lasts until it has gone', () => {
+      const water = new WaterSound(), { ctx, sources } = context();
+      water.use(ctx); water.board();
+      for (let i = 0; i < 5; i++) expect(water.rotor(near)).toBe(true);
+      expect(sources.length).toBe(1); expect(sources[0].loop).toBe(true);
+      expect(water.rotor(null)).toBe(false);
+      expect(sources[0].stop).toHaveBeenCalledOnce();
+      expect(water.rotor(near)).toBe(false); // the next one waits for a greeting of its own
+    });
+    it('should join the water, and obey the mute button and a page that is scrolled away', () => {
+      const water = new WaterSound(), { ctx, sources } = context();
+      water.use(ctx); water.wake(); vi.advanceTimersByTime(1000);
+      expect(water.rotor(near)).toBe(true);
+      water.hush(1.5);
+      expect(sources.every(x => x.stop.mock.calls.length === 1)).toBe(true);
+      water.wake(); vi.advanceTimersByTime(1000); water.rotor(near);
+      water.muted = true;
+      expect(water.rotor(near)).toBe(false);
+    });
   });
 });

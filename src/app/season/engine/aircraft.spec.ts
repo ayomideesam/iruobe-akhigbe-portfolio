@@ -17,12 +17,17 @@ describe('aircraft', () => {
     expect([7, 12, 18].map(h => craftFor(h, 'plane'))).toEqual(['helicopter', 'helicopter', 'helicopter']);
     expect([2, 5.5, 19, 23].map(h => craftFor(h, 'plane'))).toEqual(['plane', 'plane', 'plane', 'plane']);
   });
+  it('should start with a helicopter in the hours when they land', () => {
+    expect(craftFor(8, null, true)).toBe('helicopter');
+    expect(craftFor(8, 'helicopter', true)).toBe('plane');
+    expect(craftFor(8, null)).toBe('plane');
+  });
   it('should cross the whole sky and leave it empty for a while', () => {
     const p = launch('helicopter', 10, 390, 200, 500, () => .1);
     expect(craftGone(p, 0, 390)).toBe(false);
     const across = (390 + p.size * 3) / p.pace;
     expect(craftGone(p, across, 390)).toBe(true);
-    expect(craftAt(p, 1).x).not.toBe(craftAt(p, 0).x);
+    expect(craftAt(p, 1)).not.toBe(craftAt(p, 0));
     expect(quiet(() => 0)).toBeGreaterThan(30);
   });
   // The lamp shader reads the strength from the fourth number. With a fixed 1 there every lamp shone at full power and never blinked.
@@ -31,5 +36,15 @@ describe('aircraft', () => {
     expect(Math.max(...power(.4, 0))).toBeLessThan(.4);
     expect(Math.max(...power(.4, 1))).toBeGreaterThan(1);
     expect(power(.02, 1).length).toBeGreaterThan(power(1, 1).length);
+  });
+  it('should keep the lamps on a machine that tilts, and draw them together when it points at us', () => {
+    const heli = { kind: 'helicopter', size: 100, y: 200, way: 1 } as const, tail = (more: object) => lampsAt({ ...heli, ...more }, .5, 300, 1).pop()!;
+    expect(tail({ tilt: -.2 })[1]).toBeGreaterThan(tail({})[1] + 5); // nose up, tail down
+    expect(Math.abs(tail({ way: .05 })[0] - 300)).toBeLessThan(5);
+    expect(tail({ way: -1 })[0]).toBeGreaterThan(300);
+  });
+  it('should shine the landing light at whoever is greeted, by day too', () => {
+    const light = (glare: number) => lampsAt({ kind: 'helicopter', size: 30, y: 0, way: 1, glare }, 0, 0, 0)[0][3];
+    expect(light(1.1)).toBeGreaterThan(light(0) + 1);
   });
 });

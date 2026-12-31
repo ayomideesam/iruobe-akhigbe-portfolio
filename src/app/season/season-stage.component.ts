@@ -27,6 +27,8 @@ const GOING_OUT = 'We dey go fish!';
 const NO_FISH = 'Ah! No fish.';
 /** And when they have packed up. */
 const GOING_HOME = 'We dey go house!';
+/** The pilot of the helicopter, over a bridge full of cars: that trouble is not mine. */
+const PILOT = 'Traffic? Not my portion.';
 /** Anything the visitor may be trying to use. The scene never steals its clicks. */
 const CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [tabindex="0"], .nav-pill';
 
@@ -58,7 +60,7 @@ export function boxed(el: Element): Element[] {
     <canvas #canvas aria-hidden="true"></canvas>
     @if (hint(); as h) { <span class="hint" aria-hidden="true" [style.left.px]="h.x" [style.top.px]="h.y"><i></i><b>Tap the water</b></span> }
     <span #bubble class="bubble" aria-hidden="true" [class.show]="calling()">{{ year() }}! {{ year() }}! Enter with your change!</span>
-    <span #hello class="bubble hello" aria-hidden="true" [class.show]="greeting()" [class.horn]="onRoad()">{{ greeting() || called }}</span>
+    <span #hello class="bubble hello" aria-hidden="true" [class.show]="greeting()" [class.horn]="farOff()">{{ greeting() || called }}</span>
     @if (votes()) {
       <!-- The buoys and flags are paint. This is where a keyboard finds them. -->
       <button #vote type="button" class="vote" aria-label="Nigeria votes on Saturday 16 January 2027. More" (focus)="standOnVote()" (click)="openVote()"></button>
@@ -112,8 +114,10 @@ export class SeasonStageComponent implements AfterViewInit {
   private shift = 0;
   /** How often the two boats have met, and how much has been said without a question. */
   private met = 0; private said = 0; private firstTo: Crew = 'fishers'; private overheard = false; private heardIt = false;
-  /** Who says it: somebody in a boat, or a horn on the road. */
-  protected readonly onRoad = signal(false);
+  /** Who says it: somebody in a boat, a horn on the road, or the pilot overhead. */
+  private readonly speaker = signal<'boat' | 'horn' | 'pilot'>('boat');
+  /** Far away, and so in small letters. */
+  protected readonly farOff = computed(() => this.speaker() !== 'boat');
   /** The vehicle the pointer was last on, and when a horn last sounded: a hand that sweeps over a queue does not set off all of it. */
   private passed = '';
   private hornAt = -1e4;
@@ -323,10 +327,11 @@ export class SeasonStageComponent implements AfterViewInit {
     const call = !!d?.parked && now % 15000 < 5000; // a conductor calls, then waits
     if (call !== this.calling()) this.calling.set(call);
     if (d && call) this.bubble().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - 290, d.x - d.w * .1))}px, ${d.y - 34}px)`;
-    const greets = now < this.greetUntil, crew = greets ? this.onRoad() ? stage.tooting() : stage.crew() : null;
+    if (this.water.rotor(stage.rotor()) && !this.season.heard()) this.season.heard.set(true);
+    const greets = now < this.greetUntil, who = this.speaker(), crew = greets ? who === 'horn' ? stage.tooting() : who === 'pilot' ? stage.pilot() : stage.crew() : null;
     const says = crew ? this.called : '';
     if (says !== this.greeting()) this.greeting.set(says);
-    if (crew) this.hello().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - this.called.length * 9 - 26, crew.x - 12 - this.shift))}px, ${crew.y - (this.onRoad() ? 24 : 34)}px)`;
+    if (crew) this.hello().nativeElement.style.transform = `translate(${Math.max(8, Math.min(this.box.w - this.called.length * 9 - 26, crew.x - 12 - this.shift))}px, ${crew.y - (this.farOff() ? 24 : 34)}px)`;
     if (!this.still || greets) this.draw();
   };
 
@@ -352,10 +357,10 @@ export class SeasonStageComponent implements AfterViewInit {
       const road = free(e) && !!this.season.hero() && this.clearRoad(stage, x, y), under = road ? stage.carAt(x, y, 0) : null; // a car under a flag is still a car
       const news = free(e) && !!this.season.hero() && !under && !!stage.campaignAt(x, y);
       if (e.pointerType === 'mouse') card?.over(news ? () => this.inWindow(stage.campaignAt(x, y)) : null);
-      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.buoyAt(x, y) >= 0 || stage.birdAt(x, y) || stage.overPiece(x, y) || !!stage.boatAt(x, y)));
+      const hot = free(e) && (stage.bellAt(x, y) >= 0 || !!this.season.hero() && (stage.overDanfo(x, y) || news || stage.buoyAt(x, y) >= 0 || stage.birdAt(x, y) || stage.overPiece(x, y) || !!stage.boatAt(x, y))), above = free(e) && !!this.season.hero() && !hot && stage.pilotAt(x, y);
       const car = under ?? (road && !hot ? stage.carAt(x, y, 4) : null);
-      if (e.pointerType === 'mouse') this.passBy(car, x);
-      this.setCursor(hot || car ? 'pointer' : '');
+      if (e.pointerType === 'mouse') { if (above && !car) this.wave(false); else this.passBy(car, x); }
+      this.setCursor(hot || car || above ? 'pointer' : '');
     }, on);
     document.addEventListener('pointerleave', () => { this.stage?.pointer(-1e4, -1e4, false); this.voteCard()?.over(null); }, on);
     // Browsers only allow sound after a press, so any press on the page prepares it.
@@ -369,6 +374,7 @@ export class SeasonStageComponent implements AfterViewInit {
       if (bell >= 0) stage.ringBell(bell);
       else if (!this.season.hero()) return;
       else if (stage.overDanfo(x, y)) { stage.honk(); this.chimes.horn(); }
+      else if (stage.pilotAt(x, y, touch ? 18 : 6)) { this.wave(true); this.learnt(); }
       else if (this.clearRoad(stage, x, y) && stage.carAt(x, y, touch ? 9 : 0)) this.toot(stage.carAt(x, y, touch ? 9 : 0) as Passing, x);
       else if (stage.campaignAt(x, y, touch ? 12 : 4)) {
         const buoy = stage.buoyAt(x, y);
@@ -380,7 +386,7 @@ export class SeasonStageComponent implements AfterViewInit {
       else if (stage.overPiece(x, y)) this.play();
       else if (stage.boatAt(x, y, touch ? 14 : 6)) {
         const crew = stage.boatAt(x, y, touch ? 14 : 6) as Crew;
-        this.water.wake(); stage.hail(crew); this.onRoad.set(false); this.shift = 0; this.overheard = false; this.called = crew === 'canoe' ? GREETING.canoe : stage.homeward ? GOING_HOME : stage.haul === 'none' ? NO_FISH : stage.haul ? GREETING.fishers : GOING_OUT; this.greetUntil = performance.now() + 2400; this.learnt();
+        this.water.wake(); stage.hail(crew); this.speaker.set('boat'); this.shift = 0; this.overheard = false; this.called = crew === 'canoe' ? GREETING.canoe : stage.homeward ? GOING_HOME : stage.haul === 'none' ? NO_FISH : stage.haul ? GREETING.fishers : GOING_OUT; this.greetUntil = performance.now() + 2400; this.learnt();
       }
       else if (stage.carAt(x, y)) this.toot(stage.carAt(x, y) as Passing, x);
       else if (stage.splash(x, y)) { this.water.wake(); this.learnt(); }
@@ -414,8 +420,22 @@ export class SeasonStageComponent implements AfterViewInit {
     if (!stage || !crew || now < this.greetUntil && !this.overheard) return false;
     const shift = [0, wide - 24, -28, -60].find(s => crew.x - 12 - s > 4 && crew.x - 12 - s + wide < this.box.w - 4 && stage.clearOf(crew.x - 12 - s, crew.y - 36, wide, 34));
     if (shift === undefined) return false;
-    this.shift = shift; this.called = words; this.onRoad.set(false); this.overheard = true; this.greetUntil = now + 2200;
+    this.shift = shift; this.called = words; this.speaker.set('boat'); this.overheard = true; this.greetUntil = now + 2200;
     return true;
+  }
+
+  /** A mouse on the helicopter, once each time they meet, or a tap: the pilot flashes the light and answers, and from then on the blades can be heard. */
+  private wave(asked: boolean): void {
+    const { stage } = this, at = stage?.pilot();
+    if (!stage || !at || !asked && this.passed === 'pilot') return;
+    this.passed = 'pilot';
+    // Beside the countdown if there is room, and never over the words if that can be helped.
+    const wide = PILOT.length * 7 + 14, fits = [0, wide - 24, wide / 2].filter(s => at.x - 12 - s > 8 && at.x - 12 - s + wide < this.box.w - 8 && stage.clearOf(at.x - 12 - s, at.y - 24, wide, 22));
+    this.shift = fits.find(s => [0, .5, 1].every(k => !stage.hidden(at.x - 12 - s + wide * k, at.y - 14))) ?? fits[0] ?? 0;
+    stage.wink();
+    this.water.board();
+    this.called = PILOT; this.speaker.set('pilot'); this.overheard = false; this.greetUntil = performance.now() + 2600;
+    this.draw();
   }
 
   private toot(car: Passing, x: number): void {
@@ -423,7 +443,7 @@ export class SeasonStageComponent implements AfterViewInit {
     this.stage?.toot(car);
     this.chimes.toot(VEHICLES[car.vehicle].horn, x / this.box.w);
     if (this.chimes.audio?.state === 'running' && !this.season.muted()) this.season.heard.set(true); // and the button that mutes it says so
-    this.called = hornOf(car); this.shift = 0; this.overheard = false; this.onRoad.set(true); this.greetUntil = now + 1300;
+    this.called = hornOf(car); this.shift = 0; this.overheard = false; this.speaker.set('horn'); this.greetUntil = now + 1300;
     this.draw();
   }
 

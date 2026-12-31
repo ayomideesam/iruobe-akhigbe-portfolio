@@ -93,6 +93,22 @@ export function knock(rate: number, what: 'canoe' | 'buoy', dice: Dice): Float32
   return even(out, .85);
 }
 
+/**
+ * The blades of a helicopter some way off, one second of them: five blades that go round five times. Each beats the air, the one
+ * that comes past us a little harder, and the engines hiss behind it. A phone cannot give the low part of the beat, so there is
+ * air in it as well.
+ */
+export function chop(rate: number, dice: Dice): Float32Array {
+  const out = new Float32Array(rate), beats = 25;
+  hiss(out, rate, 0, 1, 700, 2600, () => .05, dice);
+  for (let i = 0; i < beats; i++) {
+    const from = Math.floor(i / beats * rate), n = Math.floor(rate * .034), hard = i % 5 ? .62 + .1 * dice() : 1;
+    for (let j = 0; j < n; j++) { const t = j / rate, k = j / n; out[(from + j) % rate] += .8 * hard * Math.sin(TAU * (92 - 700 * t) * t) * Math.sin(k * Math.PI) ** 1.5; }
+    hiss(out, rate, i / beats, .034, 160, 900, k => 1.5 * hard * Math.sin(k * Math.PI) ** 2, dice);
+  }
+  return even(out, .7);
+}
+
 /** Half the usual rate is enough for water, and quarters the work on a phone. */
 const RATE = 24000;
 const LEVEL: Record<Heard, number> = { splash: .34, fish: .2, wings: .2, canoe: .36, buoy: .4 };
@@ -111,6 +127,9 @@ export class WaterSound {
   private until: ReturnType<typeof setTimeout> | undefined;
   private wait: ReturnType<typeof setTimeout> | undefined;
   private off = false;
+  private blades: { gain: GainNode; pan: StereoPannerNode; source: AudioBufferSourceNode } | null = null;
+  /** Somebody waved at the pilot. */
+  private aboard = false;
 
   get muted(): boolean { return this.off; }
   set muted(off: boolean) { this.off = off; if (off) this.hush(.15); }
@@ -167,7 +186,42 @@ export class WaterSound {
     source.start();
   }
 
+  /** Somebody greeted the pilot: this helicopter is heard until it has gone. */
+  board(): void { this.aboard = true; }
+
+  /** The helicopter, told once a frame: where it is, how loud, how fast its blades turn. It joins the water when somebody listens to that, or answers a greeting. True while it can be heard. */
+  rotor(at: { across: number; loud: number; speed: number } | null): boolean {
+    const { ctx } = this;
+    if (!at) this.aboard = false;
+    if (!at || this.off || !ctx || ctx.state !== 'running') { this.land(.4); return false; }
+    if (!this.blades) {
+      if (!this.aboard && !this.awake) return false;
+      let made = this.kept.get('chop');
+      if (!made) this.kept.set('chop', made = this.buffer(ctx, chop(RATE, Math.random)));
+      const source = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createStereoPanner();
+      source.buffer = made; source.loop = true; gain.gain.value = 0;
+      source.connect(gain).connect(pan).connect(ctx.destination);
+      source.start();
+      this.blades = { gain, pan, source };
+    }
+    const { gain, pan, source } = this.blades, now = ctx.currentTime;
+    gain.gain.setTargetAtTime(.13 * at.loud, now, .35);
+    pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, at.across * 2 - 1)) * .7, now, .1);
+    source.playbackRate.setTargetAtTime(at.speed, now, .1);
+    return true;
+  }
+  private land(seconds: number): void {
+    const { blades, ctx } = this;
+    this.blades = null;
+    if (!blades || !ctx || ctx.state === 'closed') return;
+    const now = ctx.currentTime;
+    blades.gain.gain.cancelScheduledValues(now);
+    blades.gain.gain.setTargetAtTime(0, now, seconds / 4);
+    blades.source.stop(now + seconds * 1.5);
+  }
+
   hush(seconds: number): void {
+    if (seconds < FADE) this.land(seconds); // the scene is out of sight, not just left alone
     clearTimeout(this.until); clearTimeout(this.wait);
     this.wait = undefined;
     const { bed, ctx } = this;
