@@ -1945,8 +1945,8 @@ h2 {
 /* the lanterns float over their bars */
 :host-context(.festive-season) .arc { padding-top: 46px; }
 /* the recommendations hang from a line */
-:host-context(.festive-season) .t-track { padding-top: 52px; padding-bottom: 34px; }
-:host-context(.festive-season) .t-card { transform: rotate(calc(var(--sway, 0) * 1deg)); transform-origin: 50% -28px; transition: transform 0.55s cubic-bezier(0.3, 1.7, 0.5, 1); }
+:host-context(.festive-season) .t-track { padding-top: 58px; padding-bottom: 34px; }
+:host-context(.festive-season) .t-card { transform-origin: 50% -3px; } /* the rope */
 /* the cockerel and the alarm clock stand on the last panel */
 :host-context(.festive-season) #cta { --sky: 400px; --sky-x: 24px; --ledge: calc(var(--sky) + 64px); padding-top: var(--ledge); }
 :host-context(.festive-season) .cta-panel { border-top-left-radius: 0; border-top-right-radius: 0; }
