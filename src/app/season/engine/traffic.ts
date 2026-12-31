@@ -1,3 +1,5 @@
+import { holidayOn, isWorkingDay } from '../holidays';
+
 /**
  * Vehicles on the bridge and on the road along the shore. The bridge is the Lekki-Ikoyi Link Bridge: saloons, SUVs, pick-ups, vans,
  * private minibuses, light trucks and power bikes may use it. Danfos, okadas, kekes and heavy trucks may not, so a danfo only
@@ -15,6 +17,8 @@ export function deckAt(x: number): number {
 
 /** The bridge comes towards us: a metre of it grows by this much with every pixel to the right. The shore keeps its distance. */
 const NEAR = .005, SHORE_METRE = 1.4;
+/** The road along the shore feeds the bridge: it queues when the bridge does, with a few more gaps. */
+const SHORE_FILL = .9;
 
 /** Where the cables meet the road, and how far each leans for a pixel of height. The lamp posts between them stand straight. */
 export const CABLES: readonly (readonly [x: number, lean: number])[] = [
@@ -22,23 +26,48 @@ export const CABLES: readonly (readonly [x: number, lean: number])[] = [
 ];
 
 export interface Side { dense: number; pace: number; }
+/** Hour, then how many of the places on the road are taken and the speed in metres a second: to Ikoyi, and to Lekki. */
+export type Row = readonly [hour: number, inDense: number, inPace: number, outDense: number, outPace: number];
 /**
- * Hour, then how many of the places on the road are taken and the speed in metres a second: to Ikoyi, and to Lekki.
- * The rush is 6:30 to 9:30 and 16:30 to 20:00, the hours Lagos State itself uses. Work lies on the Ikoyi side, so it goes in by morning and out by evening.
+ * How a day in Lagos usually goes, not a measurement. The rush is 6:30 to 9:30 and 16:30 to 20:00, the hours Lagos State itself uses.
+ * Work lies on the Ikoyi side, so it goes in by morning and out by evening. Drivers in Lagos call Monday morning and Friday evening
+ * the worst. A morning runs to noon and an evening from there, so a day between two holidays gets the heavy half of both.
  */
-const FLOW: readonly (readonly [hour: number, inDense: number, inPace: number, outDense: number, outPace: number])[] = [
-  [0, .15, 15, .19, 15], [3, .09, 16, .09, 16], [5.5, .3, 13.5, .17, 15], [6.5, .76, 7, .32, 12], [8, .97, 4.5, .38, 11], [9.5, .72, 7.5, .38, 11], [12, .42, 11, .42, 11],
-  [15.5, .42, 11, .55, 9], [16.5, .44, 10, .8, 6.5], [18, .42, 10.5, .97, 4.5], [20, .38, 11, .74, 7.5], [22, .3, 13, .36, 12.5], [24, .15, 15, .19, 15]
-];
-/** Weekends and the public holidays of the season: people are out, but nobody queues for work. */
-export function restDay(day: string): boolean {
-  const week = new Date(Date.parse(day)).getUTCDay();
-  return week === 0 || week === 6 || ['12-25', '12-26', '01-01'].includes(day.slice(5));
+const MORNING: Record<'usual' | 'first', readonly Row[]> = {
+  usual: [[0, .15, 15, .19, 15], [3, .09, 16, .09, 16], [5.5, .3, 13.5, .17, 15], [6.5, .76, 7, .32, 12], [8, .97, 4.5, .38, 11], [9.5, .72, 7.5, .38, 11], [12, .42, 11, .42, 11]],
+  /** Back after days off: everybody leaves earlier, and it takes longer to clear. */
+  first: [[0, .15, 15, .16, 15], [3, .1, 16, .09, 16], [5, .3, 13.5, .17, 15], [6, .76, 7, .32, 12], [7, .97, 4.5, .4, 11], [8.5, .99, 4.2, .42, 11], [10.5, .74, 7.5, .42, 11], [12, .46, 10.5, .42, 11]]
+};
+const EVENING: Record<'usual' | 'last', readonly Row[]> = {
+  usual: [[15.5, .42, 11, .55, 9], [16.5, .44, 10, .8, 6.5], [18, .42, 10.5, .97, 4.5], [20, .38, 11, .74, 7.5], [22, .3, 13, .36, 12.5]],
+  /** The day before days off: people leave early, and others drive in for the night out. */
+  last: [[14, .46, 10.5, .6, 9], [15.5, .5, 9.5, .86, 6], [17, .52, 9.5, .99, 4.2], [19.5, .58, 9, .95, 4.8], [21.5, .52, 9.8, .66, 8.4], [23, .4, 12, .46, 11]]
+};
+const OFF: Record<'saturday' | 'sunday' | 'holiday', readonly Row[]> = {
+  /** Late home from Friday, then markets, weddings and parties from noon: slow, but it never stands. */
+  saturday: [[0, .32, 13, .38, 12.5], [3, .14, 15.5, .17, 15.5], [7, .18, 15, .16, 15], [10, .36, 12, .34, 12], [13, .5, 10, .5, 10], [16, .6, 8.6, .58, 9], [19, .62, 8.2, .6, 8.6], [22, .48, 10.5, .5, 10]],
+  /** To church and back, and in the evening home from the beaches, which lie beyond Lekki. */
+  sunday: [[0, .34, 13, .36, 12.5], [3, .14, 15.5, .16, 15.5], [6, .1, 16, .1, 16], [8, .34, 12.5, .3, 13], [10.5, .22, 14, .22, 14], [13, .44, 11, .42, 11], [15, .36, 12, .44, 11], [18, .56, 9.1, .36, 12], [20, .38, 12, .28, 13], [22, .2, 14.5, .2, 14.5]],
+  /** A late start, then visits. */
+  holiday: [[0, .22, 14, .24, 14], [3, .1, 16, .1, 16], [9, .14, 15.5, .14, 15.5], [12, .3, 13, .3, 13], [16, .44, 11, .48, 10.5], [19, .46, 10.6, .44, 11], [22, .3, 13, .3, 13]]
+};
+const beside = (day: string, by: number): string => new Date(Date.parse(day) + by * 864e5).toISOString().slice(0, 10);
+function rowsOf(day: string): readonly Row[] {
+  if (holidayOn(day)) return OFF.holiday;
+  const week = new Date(day).getUTCDay();
+  if (week === 0) return OFF.sunday;
+  if (week === 6) return OFF.saturday;
+  return [...MORNING[isWorkingDay(beside(day, -1)) ? 'usual' : 'first'], ...EVENING[isWorkingDay(beside(day, 1)) ? 'usual' : 'last']];
 }
-export function trafficAt(hour: number, rest = false): { ikoyi: Side; lekki: Side } {
-  const i = FLOW.findIndex(([h]) => h > hour), a = FLOW[i - 1], b = FLOW[i], t = (hour - a[0]) / (b[0] - a[0]), at = (n: number) => a[n] + (b[n] - a[n]) * t;
-  const side = (n: number): Side => rest ? { dense: Math.min(at(n) * .8, .4), pace: Math.max(at(n + 1), 11) } : { dense: at(n), pace: at(n + 1) };
-  return { ikoyi: side(1), lekki: side(3) };
+/** The traffic of a date. Midnight already belongs to the day after, so one night runs into the next. */
+export function dayPlan(day: string): readonly Row[] {
+  const [, ...dawn] = rowsOf(beside(day, 1))[0];
+  return [...rowsOf(day), [24, ...dawn]];
+}
+const USUAL: readonly Row[] = [...MORNING.usual, ...EVENING.usual, [24, .15, 15, .19, 15]];
+export function trafficAt(hour: number, plan: readonly Row[] = USUAL): { ikoyi: Side; lekki: Side } {
+  const i = Math.max(1, plan.findIndex(([h]) => h > hour)), a = plan[i - 1], b = plan[i], t = (hour - a[0]) / (b[0] - a[0]), at = (n: number) => a[n] + (b[n] - a[n]) * t;
+  return { ikoyi: { dense: at(1), pace: at(2) }, lekki: { dense: at(3), pace: at(4) } };
 }
 
 /** A slow patch moves back through a queue: how often one passes, how long it is, and how far it holds the cars back, in metres. */
@@ -101,8 +130,8 @@ export interface Passing { seed: number; id: number; vehicle: number; danfo: boo
 const pickOf = (h: number, shares: readonly number[]): number => { let left = h; const i = shares.findIndex(share => (left -= share) < 0); return i < 0 ? 0 : i; };
 /** Kept in step with `lane` below. */
 function sideOf(lane: Lane, flow: Flow): { gone: number; fill: number; sway: number } {
-  const i = lane.go < 0 ? 0 : 1, fill = lane.shore ? (flow.full[0] + flow.full[1]) * .45 : flow.full[i] * (i ? .94 : 1);
-  return { gone: (i ? flow.lekki : flow.ikoyi) * lane.quick, fill, sway: lane.shore ? 0 : flow.sway[i] };
+  const i = lane.go < 0 ? 0 : 1, fill = flow.full[i] * (lane.shore ? SHORE_FILL : i ? .94 : 1);
+  return { gone: (i ? flow.lekki : flow.ikoyi) * lane.quick, fill, sway: flow.sway[i] };
 }
 const metreAt = (x: number) => 1.6 + NEAR * (x - 1196);
 /** Along the bridge, or the shore, in metres, and back. */
@@ -152,7 +181,7 @@ const pickGlsl = (shares: readonly number[]): string => shares.map((share, i) =>
 
 const num = (n: number): string => Number.isInteger(n) ? `${n}.` : String(n);
 const laneGlsl = ({ seed, go, low, quick, shore }: Lane): string =>
-  `k=lane(k,${shore ? `q.x/${num(SHORE_METRE)}` : 's'},v+${num(low)},${num(go)},uRoad.${go < 0 ? 'x' : 'y'}*${num(quick)},${shore ? 'full,0.' : go < 0 ? 'uFlow.x,uFlow.z' : 'uFlow.y*.94,uFlow.w'},${seed},px,${shore});`;
+  `k=lane(k,${shore ? `q.x/${num(SHORE_METRE)}` : 's'},v+${num(low)},${num(go)},uRoad.${go < 0 ? 'x' : 'y'}*${num(quick)},${go < 0 ? 'uFlow.x' : 'uFlow.y'}*${num(shore ? SHORE_FILL : go < 0 ? 1 : .94)},${go < 0 ? 'uFlow.z' : 'uFlow.w'},${seed},px,${shore});`;
 
 /**
  * The painted cars stand still, so what is behind them is drawn over them and the ones that move come on top. Nigeria drives on the
@@ -226,7 +255,6 @@ vec3 traffic(vec3 c,vec2 q){
   }
   if(q.x>388.&&q.x<1200.&&q.y>655.&&q.y<671.2){ // the road along the shore, seen from the side
     float v=(670.4-q.y)/1.4, px=uRoad.w/1.4, on=smoothstep(388.,412.,q.x)*(1.-smoothstep(1176.,1200.,q.x)); vec3 k=c;
-    float full=(uFlow.x+uFlow.y)*.45;
     ${LANES.filter(l => l.shore).map(laneGlsl).join(' ')}
     return mix(c,k,on);
   }

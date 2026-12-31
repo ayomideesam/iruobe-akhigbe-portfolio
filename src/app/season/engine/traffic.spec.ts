@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { BRAKE, CABLES, DANFO, DECK, LAMP_SPOT, PAINTS, Flow, LANES, PLACE, Passing, SHEET, Side, TRAFFIC_GLSL, VEHICLES, WAVE, deckAt, hornOf, restDay, roll, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
+import { BRAKE, CABLES, DANFO, DECK, LAMP_SPOT, PAINTS, Flow, LANES, PLACE, Passing, SHEET, Side, TRAFFIC_GLSL, VEHICLES, WAVE, dayPlan, deckAt, hornOf, roll, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
 
-const both = (hour: number, rest = false): Side[] => { const { ikoyi, lekki } = trafficAt(hour, rest); return [ikoyi, lekki]; };
+const both = (hour: number, day?: string): Side[] => { const { ikoyi, lekki } = trafficAt(hour, day ? dayPlan(day) : undefined); return [ikoyi, lekki]; };
+/** Monday to Sunday of an ordinary week, a holiday, and a working day between days off. */
+const [MONDAY, , WEDNESDAY, , FRIDAY, SATURDAY, SUNDAY] = Array.from({ length: 7 }, (_, i) => `2027-02-${String(i + 8).padStart(2, '0')}`);
+const DAYS = [MONDAY, WEDNESDAY, FRIDAY, SATURDAY, SUNDAY, '2026-12-25', '2027-01-01', '2026-12-31', '2028-01-05'];
+const worst = (day: string, side: 0 | 1, from: number, to: number) => Math.min(...Array.from({ length: (to - from) * 4 + 1 }, (_, i) => both(from + i / 4, day)[side].pace));
+const queueing = (day: string, side: 0 | 1) => Array.from({ length: 96 }, (_, i) => both(i / 4, day)[side].pace).filter(pace => pace < 7.5).length / 4;
 
 describe('the traffic', () => {
   it('should never stop, day or night', () => {
-    for (let h = 0; h < 24; h += .25) for (const { dense, pace } of both(h)) { expect(dense, `at ${h}`).toBeGreaterThan(.08); expect(pace, `at ${h}`).toBeGreaterThan(4); }
+    for (const day of DAYS) for (let h = 0; h < 24; h += .25) for (const { dense, pace } of both(h, day)) { expect(dense, `at ${h}`).toBeGreaterThan(.08); expect(pace, `at ${h}`).toBeGreaterThan(4); }
   });
   it('should queue to Ikoyi in the morning and to Lekki in the evening', () => {
     expect(trafficAt(8).ikoyi.dense).toBeGreaterThan(trafficAt(8).lekki.dense + .2);
@@ -17,18 +22,36 @@ describe('the traffic', () => {
     for (const side of [0, 1]) { expect(both(3)[side].dense).toBeLessThan(both(12)[side].dense / 3); expect(both(3)[side].pace).toBeGreaterThan(both(12)[side].pace); }
   });
   it('should not queue for work on a day off', () => {
-    expect(['2027-01-01', '2026-12-25', '2027-01-02', '2027-01-03'].every(restDay)).toBe(true);
-    expect(['2026-12-31', '2027-01-04'].some(restDay)).toBe(false);
-    for (let h = 0; h < 24; h += .5) for (const { dense, pace } of both(h, true)) { expect(dense).toBeLessThan(.41); expect(swayAt(pace)).toBe(0); }
+    for (const day of ['2027-01-01', '2026-12-25', '2027-03-26', '2027-05-03', SUNDAY]) for (let h = 0; h < 24; h += .5) for (const { dense, pace } of both(h, day)) { expect(dense, day).toBeLessThan(.6); expect(swayAt(pace), day).toBe(0); }
+    expect(worst(SATURDAY, 0, 0, 24)).toBeGreaterThan(8); // slow in the evening, never standing
+  });
+  it('should be worst on Monday morning and Friday evening', () => {
+    expect(queueing(MONDAY, 0)).toBeGreaterThan(queueing(WEDNESDAY, 0));
+    expect(queueing(FRIDAY, 1)).toBeGreaterThan(queueing(WEDNESDAY, 1) + 1);
+    expect(worst(MONDAY, 0, 6, 10)).toBeLessThan(worst(WEDNESDAY, 0, 6, 10));
+    expect(both(8, FRIDAY)).toEqual(both(8, WEDNESDAY));
+    expect(both(18, MONDAY)).toEqual(both(18, WEDNESDAY));
+  });
+  it('should give every kind of day its own evening', () => {
+    expect(new Set([WEDNESDAY, FRIDAY, SATURDAY, SUNDAY, '2026-12-25'].map(day => JSON.stringify(both(19, day)))).size).toBe(5);
+    expect(both(18, SUNDAY)[0].dense).toBeGreaterThan(both(18, SUNDAY)[1].dense); // home from the beach
+  });
+  it('should treat the days round a holiday like the days round a weekend', () => {
+    expect(both(17, '2026-12-31')).toEqual(both(17, FRIDAY)); // New Year's Eve, a Thursday
+    expect(both(7, '2027-03-30')).toEqual(both(7, MONDAY)); // the Tuesday after Easter
   });
   it('should keep to a speed a car can do in the city', () => {
-    for (let h = 0; h < 24; h += .5) for (const { pace } of both(h)) expect(pace * 3.6).toBeLessThanOrEqual(60);
+    for (const day of DAYS) for (let h = 0; h < 24; h += .5) for (const { pace } of both(h, day)) expect(pace * 3.6).toBeLessThanOrEqual(60);
   });
   it('should change without a jump, across midnight as well', () => {
-    for (let m = 0; m < 1440; m++) both(m / 60).forEach((side, i) => expect(Math.abs(side.pace - both((m + 1) % 1440 / 60)[i].pace)).toBeLessThan(.12));
+    const week = Array.from({ length: 21 }, (_, i) => dayPlan(new Date(Date.parse('2026-12-21') + i * 864e5).toISOString().slice(0, 10)));
+    const sides = (m: number) => { const { ikoyi, lekki } = trafficAt(m % 1440 / 60, week[Math.floor(m / 1440)]); return [ikoyi, lekki]; };
+    let jump = 0;
+    for (let m = 0; m < 20 * 1440; m++) { const now = sides(m), next = sides(m + 1); now.forEach((side, i) => jump = Math.max(jump, Math.abs(side.pace - next[i].pace), Math.abs(side.dense - next[i].dense) * 10)); }
+    expect(jump).toBeLessThan(.12);
   });
   it('should never push a car backwards in a queue, or into the one ahead', () => {
-    for (let h = 0; h < 24; h += .25) for (const { pace } of both(h)) {
+    for (const day of DAYS) for (let h = 0; h < 24; h += .25) for (const { pace } of both(h, day)) {
       expect(swayAt(pace) * WAVE.turn).toBeLessThan(pace * .9); // the slowest lane does .9 of the pace
       const place = PLACE / 2 / (1 + swayAt(pace) * WAVE.bend);
       for (const { half, name } of VEHICLES) expect(half, `${name} at ${h}`).toBeLessThan(place);

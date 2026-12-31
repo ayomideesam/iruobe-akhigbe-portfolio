@@ -13,7 +13,7 @@ import { Hour, LIT, besideWords, hourAt, swell } from './hours';
 import { turnUniform } from './moon';
 import { HEAD_START, Landing, SHORE, beachClear, landingAt, peopleAt, setsOut, shoreTime } from './shore';
 import * as S from './shaders';
-import { Flow, Passing, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
+import { Flow, Passing, Row, swayAt, trafficAt, vehicleAt, vehicleIn } from './traffic';
 import { DECK, HELI, PADS, Pad, Pose, ROOF_METRE, Visit, headingAt, landingHour, passenger, poseAt, turnOf, visitOver } from './rooftop';
 import { Heard } from './water-sound';
 
@@ -158,7 +158,7 @@ export class Stage {
   private mood: StageMood = { dark: true, piece: 'tree', office: false, danfo: 'none', campaign: false, tag: null, fireworksEvery: 0, year: '', hung: null };
   private hour: Hour = hourAt(12);
   private clockHour = 12;
-  private rest = false;
+  private plan: readonly Row[] | undefined;
   /** Metres the traffic has driven. */
   private tooted = { seed: 0, id: 0, at: -9 };
   /** Metres driven each way, and how far a slow patch holds the cars back. */
@@ -283,9 +283,9 @@ export class Stage {
     this.want();
   }
 
-  /** The visitor's own time of day, 0 to 24, how far the moon of that date is from new, and whether people are off work. Fetches the paintings that hour needs. */
-  setHour(clock: number, turn: number, rest = false): void {
-    this.rest = rest;
+  /** The visitor's own time of day, 0 to 24, how far the moon of that date is from new, and how the traffic of that date goes. Fetches the paintings that hour needs. */
+  setHour(clock: number, turn: number, plan?: readonly Row[]): void {
+    this.plan = plan;
     const { from, to } = this.hour;
     this.hurry = this.time - this.hourSet < .25 ? this.hurry + 1 : 0;
     this.hourSet = this.time;
@@ -499,7 +499,7 @@ export class Stage {
   clearOf(x: number, y: number, w: number, h: number): boolean { return !this.L?.covers?.().some(b => x + w > b.x && x < b.x + b.w && y + h > b.y && y < b.y + b.h); }
 
   private flow(): Flow {
-    const { ikoyi, lekki } = trafficAt(this.clockHour, this.rest), { road } = this;
+    const { ikoyi, lekki } = trafficAt(this.clockHour, this.plan), { road } = this;
     return { ikoyi: road.ikoyi, lekki: road.lekki, full: [ikoyi.dense, lekki.dense], sway: [road.in, road.out], time: this.still ? 4 : this.time };
   }
   private roadMap(): { x: number; y: number; k: number } | null {
@@ -1407,7 +1407,7 @@ export class Stage {
 
   /** The cars go on. A queue forms and clears little by little, also when the day is being run through. */
   private drive(dt: number): void {
-    const { ikoyi, lekki } = trafficAt(this.clockHour, this.rest), { road } = this, ease = road.ikoyi === 60 ? 1 : Math.min(1, dt * .5); // the queue is there already when the page opens
+    const { ikoyi, lekki } = trafficAt(this.clockHour, this.plan), { road } = this, ease = road.ikoyi === 60 ? 1 : Math.min(1, dt * .5); // the queue is there already when the page opens
     road.ikoyi += ikoyi.pace * dt; road.lekki += lekki.pace * dt;
     road.in += ((this.hurry > 6 ? 0 : swayAt(ikoyi.pace)) - road.in) * ease; road.out += ((this.hurry > 6 ? 0 : swayAt(lekki.pace)) - road.out) * ease;
   }
@@ -1416,7 +1416,7 @@ export class Stage {
     const { gl } = this, show = this.painting();
     if (!show) return;
     const { a, b, mix: k, lamps } = show, map = this.frameOf(L, a), { sun, moon } = this.hour, skyline = this.art.get('skyline'), face = this.art.get('moon');
-    const slot = L.slot as NonNullable<StageLayout['slot']>, size = Math.min(46, Math.max(26, L.w * .024)), climb = moon?.climb ?? 0, arc = (moon?.arc ?? 0) * Math.PI / 180, traffic = trafficAt(this.clockHour, this.rest), cars = this.art.get('cars'), { lamps: headlamps, tint } = this.hour;
+    const slot = L.slot as NonNullable<StageLayout['slot']>, size = Math.min(46, Math.max(26, L.w * .024)), climb = moon?.climb ?? 0, arc = (moon?.arc ?? 0) * Math.PI / 180, traffic = trafficAt(this.clockHour, this.plan), cars = this.art.get('cars'), { lamps: headlamps, tint } = this.hour;
     // The moon keeps to the gap between the words and the centrepiece, or above its shoulder on a phone.
     const moonX = this.beside && L.text ? Math.max(L.text.right + size, (L.text.right + slot.x + slot.w / 2 - slot.h * .24) / 2) : Math.min(L.w - size * 1.3, slot.x + slot.w / 2 + slot.h * .42);
     const high = this.beside ? this.top + L.bell * 1.7 + size : slot.y + size * .8, raft = this.danfo(), dock = this.dock(L);

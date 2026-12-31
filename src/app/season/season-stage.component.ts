@@ -15,7 +15,7 @@ import { canRush, rushAt } from './engine/rush';
 import { DAY_RUN, LIGHTS, clockOf, dayFrom, hourOf } from './engine/hours';
 import { Box, Crew, Stage, StageLayout } from './engine/stage';
 import { exchange, saying } from './engine/talk';
-import { Passing, VEHICLES, hornOf, restDay } from './engine/traffic';
+import { Passing, VEHICLES, dayPlan, hornOf } from './engine/traffic';
 import { WaterSound } from './engine/water-sound';
 import { Anchor, ElectionCardComponent } from './election-card.component';
 
@@ -124,6 +124,8 @@ export class SeasonStageComponent implements AfterViewInit {
   /** Where a phone is shown that the water answers to a touch. */
   protected readonly hint = signal<{ x: number; y: number } | null>(null);
   /** The year the conductor calls. */
+  /** How the traffic of this date goes. */
+  private readonly plan = computed(() => dayPlan(this.season.day()));
   protected readonly year = computed(() => this.season.festive()?.year);
   /** Something in the scene speaks of the election. */
   protected readonly votes = computed(() => !!this.season.hero() && this.season.sceneReady() && this.season.day() <= LAST_CAMPAIGN_DAY);
@@ -253,7 +255,7 @@ export class SeasonStageComponent implements AfterViewInit {
 
   private setHour(hour: number): void {
     const stage = this.stage as Stage;
-    stage.setHour(hour, moonTurn(this.season.wallClock()), restDay(this.season.day()));
+    stage.setHour(hour, moonTurn(this.season.wallClock()), this.plan());
     if (stage.bright !== this.season.sceneBright()) this.season.sceneBright.set(stage.bright);
   }
 
