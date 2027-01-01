@@ -356,7 +356,7 @@ h2 {
 .fp-scene { --halo: #f7f8fd; }
 .dark-theme .fp-scene,
 :host-context(.dark-theme) .fp-scene { --halo: #0e1124; }
-.fp-title, .fp-eyebrow, .fp-desc, .fp-achievements > h3, .fp-achievements li {
+.fp-title, .fp-desc, .fp-achievements > h3, .fp-achievements li {
     text-shadow: 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 7px var(--halo), 0 0 12px var(--halo);
 }
 
@@ -413,9 +413,13 @@ h2 {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 2.6px;
-    color: var(--fp-acc-text);
+    /* Small letters over a drawing: a deeper accent and a thicker edge keep them above 4.5:1 on every card. */
+    color: color-mix(in oklab, var(--fp-acc, #6366f1), black 46%);
+    text-shadow: 0 0 2px var(--halo), 0 0 2px var(--halo), 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 6px var(--halo), 0 0 6px var(--halo), 0 0 12px var(--halo);
     margin-bottom: 0.7rem;
 }
+.dark-theme .fp-eyebrow,
+:host-context(.dark-theme) .fp-eyebrow { color: var(--fp-acc-text); }
 
 .fp-eyebrow-dot {
     width: 6px;
