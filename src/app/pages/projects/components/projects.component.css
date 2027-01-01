@@ -195,9 +195,7 @@ h2 {
    DARK scenes: cinema-noir film frames.
    Per-scene accent identity flows through --fp-acc / --fp-acc-rgb
    (bound inline from the component).
-   Ambient Seedance 2.0 loops render in .fp-film — muted, lazy-loaded
-   by IntersectionObserver, poster-backed, disabled under
-   prefers-reduced-motion.
+   Each scene opens on a pencil drawing of its own world (app-sketch).
    @keyframes: transform/opacity only (GPU-composited).
    ══════════════════════════════════════════════════════════════════ */
 
@@ -230,7 +228,7 @@ h2 {
 .project-section {
     padding-top: 0.5rem;
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr); /* or a long word pushes the cards off a 320px screen */
     gap: clamp(2.2rem, 4vw, 3.4rem);
 }
 
@@ -244,10 +242,6 @@ h2 {
     --fp-hair:         rgba(22, 24, 50, 0.09);
     --fp-glass:        rgba(255, 255, 255, 0.62);
     --fp-glass-bd:     rgba(22, 24, 50, 0.11);
-    --fp-film-op:      0.55;
-    --fp-scrim:        linear-gradient(90deg, rgba(245, 247, 253, 0.96) 0%, rgba(245, 247, 253, 0.88) 42%, rgba(245, 247, 253, 0.66) 100%),
-                       linear-gradient(180deg, rgba(245, 247, 253, 0.72) 0%, rgba(245, 247, 253, 0.34) 26%, rgba(245, 247, 253, 0.4) 62%, rgba(245, 247, 253, 0.94) 100%);
-    --fp-grain-op:     0.03;
     --fp-spot-a:       0.09;
     --fp-outer-bd:     rgba(15, 18, 34, 0.13);
     --fp-outer-sh:     0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 28px 60px -30px rgba(32, 36, 66, 0.38), 0 12px 30px -18px rgba(var(--fp-acc-rgb), 0.28);
@@ -287,10 +281,6 @@ h2 {
     --fp-hair:         rgba(255, 255, 255, 0.07);
     --fp-glass:        rgba(255, 255, 255, 0.045);
     --fp-glass-bd:     rgba(255, 255, 255, 0.10);
-    --fp-film-op:      0.4;
-    --fp-scrim:        linear-gradient(90deg, rgba(7, 9, 18, 0.93) 0%, rgba(7, 9, 18, 0.7) 42%, rgba(7, 9, 18, 0.3) 100%),
-                       linear-gradient(180deg, rgba(7, 9, 18, 0.42) 0%, transparent 26%, transparent 62%, rgba(7, 9, 18, 0.88) 100%);
-    --fp-grain-op:     0.05;
     --fp-spot-a:       0.13;
     --fp-outer-bd:     rgba(255, 255, 255, 0.09);
     --fp-outer-sh:     0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 34px 80px -38px rgba(0, 0, 0, 0.9);
@@ -317,40 +307,57 @@ h2 {
         0 26px 80px -30px rgba(var(--fp-acc-rgb), 0.4);
 }
 
-/* content sits above the film layers */
-.fp-scene > *:not(.fp-film):not(.fp-spotlight) {
+/* content sits above the drawing */
+.fp-scene > *:not(.fp-sketch):not(.fp-spotlight):not(.fp-sketch-open) {
     position: relative;
     z-index: 2;
 }
 
-/* ── Film layer (Seedance ambient loop) ── */
-.fp-film {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
+/* ── The drawing ── has the top of the card to itself, then thins out under the first words and is gone before the small labels. */
+.fp-sketch {
+    --ink: 0.9;
+    --room: clamp(170px, 23vw, 320px);
+    bottom: auto;
+    height: min(100%, calc(var(--room) * 1.9));
+    -webkit-mask-image: linear-gradient(#000 38%, rgba(0, 0, 0, 0.3) 54%, transparent);
+    mask-image: linear-gradient(#000 38%, rgba(0, 0, 0, 0.3) 54%, transparent);
 }
-
-.fp-film video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    opacity: var(--fp-film-op);
-    transform: scale(1.03);
-}
-
-.fp-scrim {
+.dark-theme .fp-sketch,
+:host-context(.dark-theme) .fp-sketch { --ink: 0.46; }
+.fp-scene-head { margin-top: clamp(140px, 20vw, 280px); }
+/* The open part of the drawing is a button: it opens the whole drawing, large. */
+.fp-sketch-open {
     position: absolute;
-    inset: 0;
-    background: var(--fp-scrim);
+    z-index: 2;
+    inset: 0 0 auto;
+    height: clamp(140px, 20vw, 280px);
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    cursor: zoom-in;
 }
-
-.fp-grain {
+.fp-sketch-open svg {
     position: absolute;
-    inset: 0;
-    opacity: var(--fp-grain-op);
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+    top: 14px;
+    right: 14px;
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    padding: 10px;
+    border-radius: 50%;
+    color: var(--nav-on-tx);
+    background: var(--halo);
+    opacity: 0.88;
+}
+.fp-sketch-open:hover svg { opacity: 1; }
+.fp-sketch-open:focus-visible { outline: 2px solid var(--fp-acc); outline-offset: -5px; }
+/* Each letter carries a soft edge in the colour of the card, so a line never runs into it. */
+.fp-scene { --halo: #f7f8fd; }
+.dark-theme .fp-scene,
+:host-context(.dark-theme) .fp-scene { --halo: #0e1124; }
+.fp-title, .fp-eyebrow, .fp-desc, .fp-achievements > h3, .fp-achievements li {
+    text-shadow: 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 7px var(--halo), 0 0 12px var(--halo);
 }
 
 /* Cursor spotlight — tracks --x/--y from onMouseMove */
@@ -486,6 +493,7 @@ h2 {
 
 .fp-stat {
     position: relative;
+    container-type: inline-size;
     padding: 0.95rem 0.7rem 0.85rem;
     border-radius: 16px;
     background: var(--fp-glass);
@@ -521,7 +529,7 @@ h2 {
     display: block;
     font-family: "Outfit", "Sora", sans-serif;
     font-weight: 800;
-    font-size: clamp(1.45rem, 1.2rem + 1vw, 2.05rem);
+    font-size: min(clamp(1.45rem, 1.2rem + 1vw, 2.05rem), 23.5cqi);
     line-height: 1.05;
     letter-spacing: -0.02em;
     background: linear-gradient(120deg, var(--fp-stat-from) 30%, var(--fp-acc-text) 115%);
@@ -542,10 +550,10 @@ h2 {
 
 .fp-stat-label {
     display: block;
-    font-size: 0.66rem;
+    font-size: min(0.66rem, 9.4cqi);
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 1.1px;
+    letter-spacing: min(1.1px, 0.5cqi);
     color: var(--fp-ink-3);
     line-height: 1.35;
 }
@@ -1856,6 +1864,9 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
     box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.9);
     background: #0a0d1c;
 }
+
+/* Transparent like the one on the card, so it needs paper under it. */
+.shot-lightbox-figure .shot-lightbox-drawing { background: #fdfcf8; }
 
 .shot-lightbox-caption {
     display: flex;

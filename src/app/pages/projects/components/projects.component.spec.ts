@@ -29,4 +29,26 @@ describe('ProjectsComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('should show the drawing whole after the last screen of every project', () => {
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog.shot-lightbox');
+    dialog.showModal = dialog.close = () => {};
+    const open: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('.fp-sketch-open')];
+    expect(open.length).toBe(component.projects.length);
+
+    component.projects.forEach((project, i) => {
+      open[i].click();
+      fixture.detectChanges();
+      const { sketch, sketchOf } = component.getSceneMeta(project.id);
+      const drawing = dialog.querySelector<HTMLImageElement>('.shot-lightbox-drawing')!;
+      expect(drawing.getAttribute('src')).toBe(`assets/sketches/${sketch}.webp`);
+      expect(drawing.alt).toBe(sketchOf);
+      expect(sketchOf).not.toBe('');
+
+      component.stepShot(1);
+      expect(component.lightbox!.index).toBe(0);
+      component.stepShot(-1);
+      expect(component.lightbox!.index).toBe(project.images!.length);
+    });
+  });
 });

@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { SeoService } from 'src/app/core/services/seo.service';
 import { ProjectDataService } from 'src/app/core/services/project-data.service';
 import { AnalyticsService } from 'src/app/core/services/analytics.service';
-import { detectVideoCapabilities, pickVideoSource, VideoCapabilities } from 'src/app/core/media/media';
 import { uiScale } from 'src/app/core/utils/ui-scale';
 
 interface Project {
@@ -44,18 +43,25 @@ interface AssessmentProject {
 interface ShotLightbox {
   title: string;
   images: string[];
+  /** The drawing behind the card and what it shows; it is the last picture, at index `images.length`. */
+  sketch: string;
+  sketchOf: string;
   index: number;
   accent: string;
   accentRgb: string;
 }
 
-/** Presentation identity for a flagship scene — accent, eyebrow, ambient film. */
+/** Presentation identity for a flagship scene — accent, eyebrow, drawing. */
 interface SceneMeta {
   accent: string;
   accentRgb: string;
   eyebrow: string;
-  video: string;
-  poster: string;
+  /** Its drawing in assets/sketches. */
+  sketch: string;
+  /** The part to keep in sight: across on a phone, which crops the sides; down on a wide card, which crops the height. */
+  at: string;
+  /** What the drawing shows, in a few words. */
+  sketchOf: string;
 }
 
 @Component({
@@ -98,10 +104,8 @@ export class ProjectsComponent implements OnInit, AfterViewInit, OnDestroy {
   private zone = inject(NgZone);
   private cdr = inject(ChangeDetectorRef);
   private cardListeners: Array<{ el: HTMLElement; enter: EventListener; move: EventListener; leave: EventListener; cancel: () => void }> = [];
-  private filmObserver: IntersectionObserver | null = null;
   private revealObserver: IntersectionObserver | null = null;
   private telemetryObserver: IntersectionObserver | null = null;
-  private videoCaps: VideoCapabilities | null = null;
 
   scrollState = 'normal';
   readonly githubUrl = 'https://github.com/ayomideesam';
@@ -116,20 +120,20 @@ export class ProjectsComponent implements OnInit, AfterViewInit, OnDestroy {
   projects: Project[] = this.projectData.getProjects();
   assessmentProjects: AssessmentProject[] = this.projectData.getAssessmentProjects();
 
-  /** Scene identity per project id — Seedance 2.0 ambient loops live in assets/video. */
+  /** Scene identity per project id. */
   private readonly sceneMeta: Record<number, SceneMeta> = {
-    7: { accent: '#fb923c', accentRgb: '251, 146, 60',  eyebrow: 'Globus Bank · Export Trade Finance',     video: 'assets/video/fp-nxp.mp4',     poster: 'assets/video/fp-nxp.jpg' },
-    6: { accent: '#818cf8', accentRgb: '129, 140, 248', eyebrow: 'Globus Bank · Credit Governance',        video: 'assets/video/fp-cap.mp4',     poster: 'assets/video/fp-cap.jpg' },
-    1: { accent: '#a78bfa', accentRgb: '167, 139, 250', eyebrow: 'Enterprise AI · Productivity Suite',     video: 'assets/video/fp-costaff.mp4', poster: 'assets/video/fp-costaff.jpg' },
-    2: { accent: '#22d3ee', accentRgb: '34, 211, 238',  eyebrow: 'Globus Bank · Import Trade Finance',     video: 'assets/video/fp-gta.mp4',     poster: 'assets/video/fp-gta.jpg' },
-    3: { accent: '#fb7185', accentRgb: '251, 113, 133', eyebrow: 'Globus Bank · Transaction Risk',         video: 'assets/video/fp-fraud.mp4',   poster: 'assets/video/fp-fraud.jpg' },
-    4: { accent: '#fbbf24', accentRgb: '251, 191, 36',  eyebrow: 'Zenith Bank · Payments Infrastructure',  video: 'assets/video/fp-tiger.mp4',   poster: 'assets/video/fp-tiger.jpg' },
-    5: { accent: '#2dd4bf', accentRgb: '45, 212, 191',  eyebrow: 'Zenith Bank · Merchant Collections',     video: 'assets/video/fp-xpath.mp4',   poster: 'assets/video/fp-xpath.jpg' },
+    7: { accent: '#fb923c', accentRgb: '251, 146, 60',  eyebrow: 'Globus Bank · Export Trade Finance',     sketch: 'project-nxp', at: '50% 20%', sketchOf: 'Cargo leaving a Lagos port, with cocoa on the quay' },
+    6: { accent: '#818cf8', accentRgb: '129, 140, 248', eyebrow: 'Globus Bank · Credit Governance',        sketch: 'project-cap', at: '46% 30%', sketchOf: 'A loan file passed from desk to desk until it is stamped' },
+    1: { accent: '#a78bfa', accentRgb: '167, 139, 250', eyebrow: 'Enterprise AI · Productivity Suite',     sketch: 'project-costaff', at: '52% 35%', sketchOf: 'Mail and meetings sorting themselves' },
+    2: { accent: '#22d3ee', accentRgb: '34, 211, 238',  eyebrow: 'Globus Bank · Import Trade Finance',     sketch: 'project-gta', at: '80% 88%', sketchOf: 'A container lands while its papers are checked' },
+    3: { accent: '#fb7185', accentRgb: '251, 113, 133', eyebrow: 'Globus Bank · Transaction Risk',         sketch: 'project-fraud', at: '56% 30%', sketchOf: 'One payment caught, and the customer already on the phone' },
+    4: { accent: '#fbbf24', accentRgb: '251, 191, 36',  eyebrow: 'Zenith Bank · Payments Infrastructure',  sketch: 'project-tiger', at: '50% 0%', sketchOf: 'Money crossing the city from one bank to another' },
+    5: { accent: '#2dd4bf', accentRgb: '45, 212, 191',  eyebrow: 'Zenith Bank · Merchant Collections',     sketch: 'project-xpath', at: '46% 15%', sketchOf: 'A trader paying in the day\'s takings at the counter' },
   };
 
   private readonly fallbackSceneMeta: SceneMeta = {
     accent: '#818cf8', accentRgb: '129, 140, 248', eyebrow: 'Enterprise Delivery',
-    video: '', poster: ''
+    sketch: '', at: '50% 50%', sketchOf: ''
   };
 
   getSceneMeta(id: number): SceneMeta {
@@ -245,45 +249,12 @@ export class ProjectsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit() {
     this.zone.runOutsideAngular(() => {
-      this.initSceneFilms();
       this.initSceneReveals();
       this.initTelemetry();
       if (this.tiltEnabled) {
         this.initAssessmentTilt();
       }
     });
-  }
-
-  /** Lazy-attach and play/pause the Seedance ambient loops as scenes enter the viewport. */
-  private initSceneFilms() {
-    const videos = Array.from(document.querySelectorAll<HTMLVideoElement>('.fp-film video'));
-    if (!videos.length) return;
-
-    if (!this.tiltEnabled) {
-      // prefers-reduced-motion: posters only, never autoplay
-      return;
-    }
-
-    this.filmObserver = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        const video = entry.target as HTMLVideoElement;
-        if (entry.isIntersecting) {
-          if (!video.src) {
-            const master = video.dataset['video'];
-            if (!master) return;
-            // AV1 where it decodes, 480p on phones and slow links — see pickVideoSource().
-            this.videoCaps ??= detectVideoCapabilities(video);
-            video.src = pickVideoSource(master, this.videoCaps);
-          }
-          video.muted = true;
-          video.play().catch(() => { /* autoplay refused — poster stays */ });
-        } else if (!video.paused) {
-          video.pause();
-        }
-      });
-    }, { threshold: 0.15 });
-
-    videos.forEach(video => this.filmObserver!.observe(video));
   }
 
   /**
@@ -387,8 +358,6 @@ export class ProjectsComponent implements OnInit, AfterViewInit, OnDestroy {
       cancel();
     });
     this.cardListeners = [];
-    this.filmObserver?.disconnect();
-    this.filmObserver = null;
     this.revealObserver?.disconnect();
     this.revealObserver = null;
     this.telemetryObserver?.disconnect();
@@ -510,7 +479,7 @@ export class ProjectsComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!dialog || !project.images?.length) return;
     const meta = this.getSceneMeta(project.id);
     this.shotTrigger = event.currentTarget as HTMLElement;
-    this.lightbox = { title: project.title, images: project.images, index, accent: meta.accent, accentRgb: meta.accentRgb };
+    this.lightbox = { title: project.title, images: project.images, sketch: meta.sketch, sketchOf: meta.sketchOf, index, accent: meta.accent, accentRgb: meta.accentRgb };
     this.cdr.detectChanges();
     this.lockBodyScroll();
     dialog.showModal();
@@ -522,7 +491,7 @@ export class ProjectsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   stepShot(direction: number): void {
     if (!this.lightbox) return;
-    const total = this.lightbox.images.length;
+    const total = this.lightbox.images.length + 1;
     this.lightbox = { ...this.lightbox, index: (this.lightbox.index + direction + total) % total };
   }
 

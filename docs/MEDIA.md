@@ -17,7 +17,7 @@ is a portfolio that stays usable on slow networks anywhere, without visibly soft
 
 4. Commit the master, the new files in `src/assets/media/` and `src/app/core/media/media-manifest.ts`.
 
-`npm test` fails if a flagship preview image or scene film has no manifest entry, so a forgotten run
+`npm test` fails if a flagship preview image has no manifest entry, so a forgotten run
 is caught before it ships a multi-MB master to phones. Until the script runs, new media still renders
 (the `media` pipe falls back to the master) — it just isn't optimised.
 
@@ -43,7 +43,7 @@ are deleted.
   screen density. Off-screen images are `loading="lazy"`.
 - **Films** — `pickVideoSource()` (`core/media/media.ts`) chooses AV1 when the browser can decode it,
   H.264 otherwise, and 480p on phones (≤768 px), with Data Saver on, or on a 2G/3G-class connection.
-  Films still only load when their scene scrolls into view, and never under `prefers-reduced-motion`.
+  They play on the Services page, in the "Films made for the product" card, when a visitor taps one.
 
 ## Caching
 
@@ -146,6 +146,11 @@ short AAC file per phrase, named `<language>-<always|stars|fireworks|notes>.m4a`
 One pencil drawing per business on the Services page, named after the industry's `key` in `services-data.service.ts`, plus
 the `pencil` that draws them. 720x600, dark lines on a transparent ground: they lie behind the text of the card, as pencil on light and turned to chalk
 on dark. A new one must be transparent too, or its paper would show as a box. They stay all year.
+
+`project-*` are the seven drawings on the Projects page, one per flagship project, named by `sketch` in `sceneMeta`
+(`projects.component.ts`). Each comes as 1440x810 and, for phones, a 720x405 `-small` copy. `at` is the part that must stay in
+sight when a card crops it, and `sketchOf` says what it shows: that line is the caption when the drawing is opened large, after
+the last screen in the preview. In dark mode they are lit from behind, not turned to chalk, so that faces stay natural.
 
 ## Jara (`src/assets/jara/`)
 

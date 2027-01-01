@@ -47,14 +47,15 @@
             [style.--fp-acc]="getSceneMeta(project.id).accent"
             [style.--fp-acc-rgb]="getSceneMeta(project.id).accentRgb">
 
-            <!-- Seedance 2.0 ambient film layer -->
-            <div class="fp-film" aria-hidden="true">
-                <video [attr.data-video]="getSceneMeta(project.id).video"
-                    [attr.poster]="getSceneMeta(project.id).video | media:'poster':getSceneMeta(project.id).poster"
-                    muted playsinline loop preload="none" tabindex="-1"></video>
-                <span class="fp-scrim"></span>
-                <span class="fp-grain"></span>
-            </div>
+            <!-- The project's own world, drawn in pencil behind its opening words -->
+            <app-sketch class="fp-sketch" [name]="getSceneMeta(project.id).sketch" [wide]="true"
+                [style.--card-accent-rgb]="getSceneMeta(project.id).accentRgb" [style.--at]="getSceneMeta(project.id).at" />
+            @if (project.images?.length) {
+            <button type="button" class="fp-sketch-open" (click)="openShot(project, project.images!.length, $event)"
+                [attr.aria-label]="'Open the drawing: ' + getSceneMeta(project.id).sketchOf">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+            }
             <span class="fp-spotlight" aria-hidden="true"></span>
 
             <header class="fp-scene-head">
@@ -661,28 +662,33 @@
          behind inert and closes on Esc; a tap on the dimmed area closes it too. -->
     <dialog #shotDialog class="shot-lightbox" (close)="onShotDialogClose()" (click)="onShotDialogClick($event)"
         (keydown)="onShotKeydown($event)" (pointerdown)="onShotPointerDown($event)" (pointerup)="onShotPointerUp($event)"
-        [attr.aria-label]="lightbox ? lightbox.title + ', preview ' + (lightbox.index + 1) + ' of ' + lightbox.images.length : null">
+        [attr.aria-label]="lightbox ? lightbox.title + ', preview ' + (lightbox.index + 1) + ' of ' + (lightbox.images.length + 1) : null">
         @if (lightbox; as lb) {
         <app-season part="fall" />
         <figure class="shot-lightbox-figure" [style.--fp-acc]="lb.accent" [style.--fp-acc-rgb]="lb.accentRgb">
             <div class="shot-lightbox-frame">
+            @if (lb.index === lb.images.length) {
+            <!-- After the screens: the drawing from behind the card, whole and on its own paper -->
+            <img class="shot-lightbox-drawing" [src]="'assets/sketches/' + lb.sketch + '.webp'" [alt]="lb.sketchOf" width="1440" height="810" decoding="async">
+            } @else {
             <picture>
                 <source type="image/avif" [attr.srcset]="lb.images[lb.index] | media:'avif'" sizes="(min-width: 1440px) 1340px, 94vw">
                 <source type="image/webp" [attr.srcset]="lb.images[lb.index] | media:'webp'" sizes="(min-width: 1440px) 1340px, 94vw">
                 <img [src]="lb.images[lb.index] | media:'src'" width="1280" height="720" decoding="async"
                     [alt]="lb.title + ' preview ' + (lb.index + 1)">
             </picture>
+            }
             <app-season part="frame" [at]="lb.index" />
             </div>
             <figcaption class="shot-lightbox-caption">
-                <span class="shot-lightbox-title">{{ lb.title }}</span>
-                <span class="shot-lightbox-count">Preview {{ lb.index + 1 }} of {{ lb.images.length }}</span>
+                <span class="shot-lightbox-title">{{ lb.index === lb.images.length ? lb.sketchOf : lb.title }}</span>
+                <span class="shot-lightbox-count">{{ lb.index === lb.images.length ? 'Drawing' : 'Preview' }} {{ lb.index + 1 }} of {{ lb.images.length + 1 }}</span>
             </figcaption>
         </figure>
         <button type="button" class="shot-lightbox-close" (click)="closeShot()" aria-label="Close preview">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
-        @if (lb.images.length > 1) {
+        @if (lb.images.length) {
         <button type="button" class="shot-lightbox-nav shot-lightbox-prev" (click)="stepShot(-1)" aria-label="Previous preview">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>

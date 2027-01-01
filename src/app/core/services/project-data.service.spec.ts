@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ProjectDataService } from './project-data.service';
 import { ProjectsComponent } from 'src/app/pages/projects/components/projects.component';
-import { videoEntry } from 'src/app/core/media/media';
 
 describe('ProjectDataService', () => {
    let service: ProjectDataService;
@@ -78,16 +77,12 @@ describe('ProjectDataService', () => {
    });
 
    describe('ProjectsComponent scene metadata', () => {
-      // A project without a sceneMeta entry silently falls back to an empty
-      // video/poster, leaving its scene without the ambient film.
-      it('should map every project id to its own ambient film and poster', () => {
+      // A project without a sceneMeta entry silently falls back to no drawing at all.
+      it('should give every project a drawing of its own', () => {
          const component = TestBed.runInInjectionContext(() => new ProjectsComponent());
-         service.getProjects().forEach(p => {
-            const meta = component.getSceneMeta(p.id);
-            expect(meta.video, `video for ${p.id}`).toMatch(/^assets\/video\/fp-[a-z]+\.mp4$/);
-            expect(meta.poster, `poster for ${p.id}`).toMatch(/^assets\/video\/fp-[a-z]+\.jpg$/);
-            expect(videoEntry(meta.video), `${meta.video} — run npm run optimize:media`).not.toBeNull();
-         });
+         const sketches = service.getProjects().map(p => component.getSceneMeta(p.id).sketch);
+         for (const sketch of sketches) expect(sketch).toMatch(/^project-[a-z]+$/);
+         expect(new Set(sketches).size).toBe(sketches.length);
       });
    });
 });
