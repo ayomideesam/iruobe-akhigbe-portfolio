@@ -98,7 +98,7 @@ export class ResumeDataService {
    getProfile(): Profile {
       return {
          paragraphs: [
-            "Senior frontend engineer with 9+ years building the systems Nigerian banks run on: credit approval, fraud monitoring, trade finance and NIP/NEFT/NAPS payments. Angular specialist (v4 to v22) who leads the frontend inside cross-functional delivery teams — architecture, written standards, code review and mentoring, from kickoff to CAB approval.",
+            "Senior frontend engineer with 9+ years building the systems Nigerian banks run on: credit approval, fraud monitoring, trade finance and NIP/NEFT/NAPS payments. Angular specialist (v4 to v22) who leads the frontend inside cross-functional delivery teams — architecture, written standards, code review and mentoring, from kickoff to production.",
             "I build with an AI-augmented workflow: Claude Opus 5.6 and Fable 5.2 through Claude Code and MCP, held to written standards (CLAUDE.md constitutions plus architecture, security and audit docs) so speed never costs quality. On Globus Trade Export it helped our seven-person team go from an empty repository to final UAT in 83 days, with 776 Vitest tests and npm audit at 0 — and it lets me ship production features in React, Next.js and Vue at pace."
          ],
          availability: "Based in Lagos, Nigeria — open to Senior Frontend Engineer and Tech Lead roles in the UK, US, Canada and worldwide. Remote-ready and willing to relocate."
@@ -208,7 +208,7 @@ export class ResumeDataService {
 
    getKeyTechnicalAchievements(): string[] {
       return [
-         "🏦 **Two platforms through CAB**: Led the frontend of Credit Approval (CAP) and Trade Export (NXP) at Globus Bank in a seven-person team; both roll out to production in October 2026.",
+         "🏦 **Two platforms in production**: Led the frontend of Trade Export (NXP) and Credit Approval (CAP) at Globus Bank in a seven-person team; Trade Export is in production and CAP's Retail frontend went live in November 2026.",
          "⚡ **Empty repo to UAT in 83 days**: Trade Export, 10 July to 1 October 2026 — signals-first Angular 21, 776 Vitest tests and npm audit at 0, built with an AI-augmented workflow held to written standards.",
          "🛡️ **Fraud at full coverage**: As sole frontend engineer on the Fraud Management System — 100% of bank transactions monitored in week one; fraudulent incidents down 45% within 90 days.",
          "💸 **Payments at national scale**: Domestic Transfer project at Zenith Bank (NIP, NEFT, NAPS) processed ₦100B+ in its first week live, with zero downtime.",
@@ -224,11 +224,11 @@ export class ResumeDataService {
             role: "Senior Frontend Engineer (A.B.O grade)",
             period: "Jan 2026 — Present",
             location: "Victoria Island, Lagos",
-            description: "Promoted to the A.B.O grade in January 2026. The senior frontend engineer in a seven-person delivery team — a second frontend engineer, two senior backend engineers, a project manager, a product owner and a QA tester — shipping the bank's credit and trade-finance platforms.",
+            description: "Promoted to the A.B.O grade in January 2026. The senior frontend engineer in a seven-person delivery team — a second frontend engineer, two senior backend engineers, a project manager, a product owner and a QA tester — on credit, trade-finance and now fraud-monitoring platforms.",
             achievements: [
-               "Led the frontend of Globus Trade Export (NXP) from an empty repository on 10 July 2026: live API integration from 18 August, two stakeholder walkthroughs in September, final UAT on 1 October and business CAB approval for October rollout.",
+               "Led the frontend of Globus Trade Export (NXP) from an empty repository on 10 July 2026: live API integration from 18 August, two stakeholder walkthroughs in September, final UAT on 1 October, business CAB approval, and now in production.",
                "Owned the Export domain's frontend — 13 routed pages, 3 data services and 40+ endpoints: NXP applications, the NESS levy payment (a customer-account debit gated on a resolved lookup, an unpaid levy and the SHIPMENT stage), repatriation of export proceeds within a ±10% tolerance band, and cancellation and closure.",
-               "Took CAP's Retail module through business CAB for October 2026: origination, a 15-desk approval chain from Account Officer to the MCC and BCC committees, and the post-approval disbursement and deferral workflows. (Corporate is paused at ~10% since the team moved to Trade Export.)",
+               "Took the frontend of CAP's Retail module through business CAB and live in November 2026: origination, a 15-desk approval chain from Account Officer to the MCC and BCC committees, and the post-approval disbursement and deferral workflows. (Corporate is paused at ~10% since the team moved to Trade Export.)",
                "Led CAP's Disbursement workflow: multiple drawdowns per facility validated against the undrawn balance, a By Facility / By Request queue, COO and CPO approval with live loan-booking status, currency-aware screens with SOFR base-rate resolution, VAT and fee calculations, vendor account-name verification and the matching Deferral flows.",
                "Built the approval journey with the backend team: role-based queues and landing routes for all 15 desks, Approve / Return-to-any-lower-desk / Reject with comments, the MD's offer-letter decision, a 48-hour SLA flag, and the 17-desk disbursement and 8-desk deferral chains that open after approval."
             ],

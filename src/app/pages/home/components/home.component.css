@@ -992,7 +992,7 @@ h2 {
 .cb-desc { margin: 0; font: 300 clamp(0.92rem, 1.3vw, 1.04rem) / 1.7 Sora, sans-serif; color: var(--tx2); max-width: 760px; }
 .cb-desc strong { font-weight: 600; color: var(--tx); }
 
-.cb-modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: clamp(16px, 2vw, 24px); }
+.cb-modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 40%)), 1fr)); gap: clamp(16px, 2vw, 24px); } /* two at most: four cards make a square, never three and one */
 .cb-module {
   --cb-c: var(--ok-rgb);
   position: relative;
@@ -1007,6 +1007,7 @@ h2 {
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s, box-shadow 0.35s;
 }
 .cb-module-active { border-color: rgba(var(--ok-rgb), 0.35); }
+.cb-module-building { --cb-c: var(--prr); border-color: rgba(var(--prr), 0.4); }
 .cb-module-paused { --cb-c: var(--coffee-rgb); border-color: rgba(var(--coffee-rgb), 0.3); }
 /* Hover: the card lifts, a light runs along its top edge, the bar replays
    from 0, the odometer rolls, a ✓ / ❚❚ marker lands where the fill stops,
@@ -1040,6 +1041,9 @@ h2 {
 }
 @media (max-width: 599px) { .cb-status { letter-spacing: 0; padding-inline: 9px; text-wrap: balance; } } /* one line from 360px, two even ones below */
 .cb-status-active { color: var(--ok); border-color: rgba(var(--ok-rgb), 0.4); background: rgba(var(--ok-rgb), 0.10); }
+.cb-status-building { color: color-mix(in srgb, var(--pr) 80%, var(--tx)); border-color: rgba(var(--prr), 0.4); background: rgba(var(--prr), 0.10); }
+.cb-status-building .pulse-dot { background: var(--pr); }
+.cb-status-building .pulse-dot::after { background: rgba(var(--prr), 0.55); }
 .cb-status-paused { color: var(--coffee); border-color: rgba(var(--coffee-rgb), 0.4); background: rgba(var(--coffee-rgb), 0.10); }
 /* A paused module is not live: solid amber dot, no pulse ring */
 .cb-status-paused .pulse-dot { background: var(--coffee); }
@@ -1144,6 +1148,7 @@ h2 {
 .cb-module:hover .odo-strip { animation: odoRoll 1.1s cubic-bezier(0.3, 0.7, 0.2, 1); }
 @keyframes odoRoll { from { transform: translateY(0); } }
 .odo-unit { margin-left: 1px; }
+.odo-steps { margin-left: 0.5ch; }
 
 .cb-module:hover .tech-pill { animation: pillHop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) calc(0.55s + var(--k) * 80ms); }
 @keyframes pillHop { 40% { transform: translateY(-3px); } }
@@ -1977,7 +1982,6 @@ h2 {
 /* ─── Foldables and tablets: no card is left standing alone beside an empty half ─── */
 @media (min-width: 600px) and (max-width: 1080px) {
   .projects-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cb-modules { grid-template-columns: minmax(0, 1fr); }
   /* The odd one out lies down: picture on the left, words on the right. */
   .project-card:nth-of-type(3) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
   .project-card:nth-of-type(3) .tl-bar { grid-column: 1 / -1; }

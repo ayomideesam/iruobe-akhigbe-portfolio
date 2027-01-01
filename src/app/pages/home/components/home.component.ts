@@ -108,11 +108,13 @@ interface GrowthStep {
 
 interface Module {
   name: string;
-  status: 'shipping' | 'paused';
+  status: 'live' | 'building' | 'paused';
   statusLabel: string;
   description: string;
   tech: string[];
   progress: number;
+  /** Work still being built is counted in steps. */
+  step?: { done: number; of: number };
   odometer: OdometerColumn[];
 }
 
@@ -173,7 +175,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
       url: 'nxp.globusbank.com',
       imgs: ['/assets/img/nxp-overview.png', '/assets/img/nxp-applications.png', '/assets/img/nxp-ness.png', '/assets/img/nxp-repatriation.png', '/assets/img/nxp-cancelation.png'],
       badges: [{ name: 'Angular 21', bc: '#DD003166' }, { name: 'TypeScript', bc: '#3178C666' }, { name: 'NgRx Signals', bc: '#BA2BD266' }],
-      desc: 'Kickoff 10 July, final UAT 1 October, CAB-approved — a from-scratch export trade finance platform (NXP, NESS levy, repatriation, closure). I led the frontend in a seven-person team.'
+      desc: 'Kickoff 10 July, final UAT 1 October, now in production — a from-scratch export trade finance platform (NXP, NESS levy, repatriation, closure). I led the frontend in a seven-person team.'
     },
     costaff: {
       key: 'costaff', title: 'COSTAFF AI Digital Worker', short: 'COSTAFF', hue: '#a78bfa',
@@ -380,27 +382,38 @@ export class HomeComponent implements OnInit, AfterViewInit {
   }
 
   // ─── Currently Building ───
-  // Both Globus platforms passed business CAB; dates are written out rather than
-  // "next week" so the copy doesn't go stale after the October 2026 rollout.
+  // Say what has happened, never what is about to: a promised date goes stale
+  // in public. The dashboards are an internal tool that is not released yet, so
+  // they stay general here: no screens, rule names or figures. The static pages
+  // are the second frontend engineer's work; Akhigbe's part is what comes next.
   currentlyBuilding = {
-    eyebrow: 'Shipping in October',
-    pill: 'CAB APPROVED',
-    project: 'Trade Export & CAP — Production Rollout',
+    eyebrow: 'On my desk now',
+    pill: 'IN PROGRESS',
+    project: 'Fraud dashboards in build, two platforms live',
     company: 'Globus Bank',
-    description: 'Both platforms passed business CAB and roll out to production in October 2026, built by a seven-person team in which I am the senior frontend engineer. Trade Export digitises the CBN export chain, and CAP\'s Retail module carries credit from origination through MCC/BCC governance to disbursement. CAP\'s Corporate module is paused at 10% after the team was redeployed to Trade Export in July.',
+    description: 'The next part of the Fraud Management System: two dashboards that let the fraud team watch money coming in and money going out. Trade Export and CAP\'s Retail frontend, the two platforms before it, are now in production.',
     modules: [
       {
+        name: 'Fraud Monitoring Dashboards',
+        status: 'building' as const,
+        statusLabel: 'Static pages done',
+        description: 'One dashboard for inflow and one for outflow: what was flagged, what is held, what waits for review, and a running strip of the latest flags. My teammate built the static pages. Next I move them onto the Globus design system and connect the endpoints, many of them shared with the Fraud Management System.',
+        tech: ['Inflow & Outflow', 'Globus Design System', 'Shared FMS Services'],
+        progress: 50,
+        step: { done: 1, of: 2 }
+      },
+      {
         name: 'Trade Export (NXP)',
-        status: 'shipping' as const,
-        statusLabel: 'CAB Approved · Rolling Out',
+        status: 'live' as const,
+        statusLabel: 'In Production',
         description: 'From scratch on Angular 21: kickoff on 10 July 2026, live API integration from 18 August, two stakeholder walkthroughs in September and final UAT on 1 October — NXP, the NESS levy, repatriation and closure.',
         tech: ['Angular 21 Signals', 'Maker-Checker Flows', '776 Vitest Tests'],
         progress: 100
       },
       {
         name: 'CAP — Retail Module',
-        status: 'shipping' as const,
-        statusLabel: 'CAB Approved · Rolling Out',
+        status: 'live' as const,
+        statusLabel: 'Frontend live · Nov 2026',
         description: 'The end-to-end retail credit lifecycle — multi-step origination with AML screening and credit-bureau checks, the 15-desk approval chain through the MCC and BCC committees, and full disbursement & deferral workflows.',
         tech: ['Multi-step Form Engine', '15-Desk Approval Chain', 'Disbursement Engine'],
         progress: 100
@@ -413,7 +426,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
         tech: ['E&S Review', 'Credit Bureau', 'Director Flagging'],
         progress: 10
       }
-    ].map(m => ({ ...m, odometer: HomeComponent.odometer(m.progress) })) as Module[]
+    ].map((m: Omit<Module, 'odometer'>) => ({ ...m, odometer: HomeComponent.odometer(m.step?.done ?? m.progress) }))
   };
 
   // The percentage is an odometer: one digit strip per column, moved with
@@ -531,7 +544,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
       key: 'globus', role: 'Senior Frontend Engineer', company: 'Globus Bank Plc', period: 'Feb 2024 - Present',
       location: 'Victoria Island, Lagos', col: '#8b5cf6', type: 'Full-time', current: true,
       promotion: 'Promoted · Jan 2026',
-      scope: 'Set the frontend architecture and standards for a seven-person delivery team; two platforms through business CAB in 2026.',
+      scope: 'Set the frontend architecture and standards for a seven-person delivery team; two platforms now in production.',
       work: [
         { label: 'Trade Export (NXP)', projectId: 7 }, { label: 'Credit Approval (CAP)', projectId: 6 },
         { label: 'Fraud Management', projectId: 3 }, { label: 'Trade Import (Form M)', projectId: 2 }
@@ -583,7 +596,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
     { key: 'samsky', year: '2022', level: 'Senior', note: 'Owned a UK payments app', scope: 0.47 },
     { key: 'zenith', year: '2023', level: 'Team lead', note: '2× Sprint Champion, then led 6 engineers', scope: 0.64 },
     { key: 'hiedberg', year: '2024', level: 'Tech lead', note: 'UK AI platform, remote', scope: 0.81 },
-    { key: 'globus', year: '2026', level: 'Promoted', note: 'Standards for 2 CAB-approved platforms', scope: 0.94 }
+    { key: 'globus', year: '2026', level: 'Promoted', note: 'Standards for 2 platforms now live', scope: 0.94 }
   ];
 
   /** Role highlighted from the arc (hover or focus). */

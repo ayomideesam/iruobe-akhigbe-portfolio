@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { SharedModule } from 'src/app/shared/shared.module';
 
 import { AtsPdfService } from 'src/app/core/services/ats-pdf.service';
+import { ProjectDataService } from 'src/app/core/services/project-data.service';
 import { ResumeDataService } from 'src/app/core/services/resume-data.service';
 import { HomeComponent } from './home.component';
 
@@ -95,12 +96,25 @@ describe('HomeComponent', () => {
     });
   });
 
-  describe('rollout odometer', () => {
-    it('lands each column on its digit, with column i spinning i full turns', () => {
-      const [exportModule, , corporate] = component.currentlyBuilding.modules;
-      expect(exportModule.odometer.map(c => c.to)).toEqual([1, 10, 20]);
-      expect(corporate.odometer.map(c => c.to)).toEqual([1, 10]);
-      expect(exportModule.odometer[2].digits.at(-1)).toBe(0);
+  describe('current work', () => {
+    it('should land each column on its digit, with column i spinning i full turns', () => {
+      const card = (name: string) => component.currentlyBuilding.modules.find(m => m.name.startsWith(name))!;
+      expect(card('Trade Export').odometer.map(c => c.to)).toEqual([1, 10, 20]);
+      expect(card('CAP — Corporate').odometer.map(c => c.to)).toEqual([1, 10]);
+      expect(card('Trade Export').odometer[2].digits.at(-1)).toBe(0);
+    });
+
+    it('should show steps, not a percentage nobody measured, for work still being built', () => {
+      const card = [...fixture.nativeElement.querySelectorAll('.cb-module')].find((el: any) => el.textContent.includes('Fraud Monitoring Dashboards')) as HTMLElement;
+      expect(card.querySelector('.odo-unit')!.textContent!.trim()).toBe('of 2');
+      expect(card.querySelector('[role=progressbar]')!.getAttribute('aria-valuetext')).toBe('Step 1 of 2');
+      expect(card.textContent).not.toContain('%');
+    });
+
+    // "Roll out to production in October 2026" was still on the site, and in the CV, in January 2027.
+    it('should not promise a release that has already happened, here or in the CV and case studies', () => {
+      const words = [fixture.nativeElement.textContent, JSON.stringify(component.currentlyBuilding), JSON.stringify(TestBed.inject(ResumeDataService).getAtsResume('')), JSON.stringify(TestBed.inject(ProjectDataService).getProjects())].join(' ');
+      expect(words).not.toMatch(/rolls? out to production|rolling out|shipping in|for October/i);
     });
   });
 
