@@ -1259,6 +1259,7 @@ h2 {
     --ta-tbc-c:        rgba(24, 26, 42, 0.5);
     --ta-tbc-bd:       rgba(22, 24, 50, 0.18);
     --ta-demo-bg-a:    1;
+    --ta-demo-shade:   42%; /* white words on it need 4.5:1 */
     --ta-dot:          rgba(24,26,60,0.07);
     /* ─ layout ──────────────────────────────────────────────────────── */
     position: relative;
@@ -1326,6 +1327,7 @@ h2 {
     --ta-tbc-c:        rgba(255,255,255,0.45);
     --ta-tbc-bd:       rgba(255,255,255,0.18);
     --ta-demo-bg-a:    0.2;
+    --ta-demo-shade:   0%;
     --ta-dot:          rgba(255,255,255,0.06);
 }
 
@@ -1738,7 +1740,7 @@ button.frame-dot:focus-visible { outline: 2px solid var(--card-accent, #34d399);
 .assessment-link-demo {
     color: #ffffff;
     border: 1px solid rgba(var(--card-accent-rgb), 0.5);
-    background: rgba(var(--card-accent-rgb), var(--ta-demo-bg-a));
+    background: color-mix(in srgb, rgba(var(--card-accent-rgb), var(--ta-demo-bg-a)), #000 var(--ta-demo-shade));
     box-shadow: 0 4px 14px -6px rgba(var(--card-accent-rgb), 0.5);
 }
 .assessment-link-demo:hover {

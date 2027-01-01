@@ -1,52 +1,43 @@
 import { Injectable, signal } from '@angular/core';
 
-type Theme = 'dark' | 'light';
+/** A theme the visitor picked. The script at the top of index.html reads it too. */
+const CHOICE_KEY = 'iru-theme';
 
 /**
- * Home v2 theme model (adopted from the design prototype):
- * - Default DARK, ignore prefers-color-scheme.
- * - Persist choice to localStorage key `iru-v2-theme`.
- * - Apply `.thm-dark` (+ legacy `.dark-theme`) or `.thm-light` on <html> so
- *   BOTH the new design tokens (--bg/--tx/--pr…) and the legacy tokens
- *   (--primary-color…) resolve correctly across every page.
+ * Light until the visitor switches, whatever their device prefers: the CVs take the page's theme, and a CV gets
+ * printed. Only a switch is saved. (The old key, `iru-v2-theme`, held "dark" for everyone who had ever visited,
+ * so it says nothing about what they want.)
+ *
+ * Sets `.thm-dark` (+ legacy `.dark-theme`) or `.thm-light` on <html>, so both the design tokens (--bg/--tx/--pr…)
+ * and the legacy ones (--primary-color…) resolve on every page.
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  private static readonly STORAGE_KEY = 'iru-v2-theme';
-
-  private _isDarkTheme = signal(true);
-  readonly isDarkTheme = this._isDarkTheme.asReadonly();
+  private readonly dark = signal(choseDark());
+  readonly isDarkTheme = this.dark.asReadonly();
 
   constructor() {
-    this.applyTheme(this.readStoredTheme() === 'light' ? false : true);
+    this.dress();
   }
 
-  toggleTheme(isDark?: boolean): void {
-    const next = isDark !== undefined ? isDark : !this._isDarkTheme();
-    this.applyTheme(next);
-  }
-
-  private readStoredTheme(): Theme | null {
+  toggleTheme(isDark = !this.dark()): void {
+    this.dark.set(isDark);
+    this.dress();
     try {
-      const v = localStorage.getItem(ThemeService.STORAGE_KEY);
-      return v === 'dark' || v === 'light' ? v : null;
+      localStorage.setItem(CHOICE_KEY, isDark ? 'dark' : 'light');
     } catch {
-      return null;
+      /* storage unavailable: lasts for this visit */
     }
   }
 
-  private applyTheme(isDark: boolean): void {
-    this._isDarkTheme.set(isDark);
-    const root = document.documentElement.classList;
-    // New design tokens: dark = :root/.thm-dark, light = .thm-light
+  private dress(): void {
+    const root = document.documentElement.classList, isDark = this.dark();
     root.toggle('thm-dark', isDark);
     root.toggle('thm-light', !isDark);
-    // Legacy tokens (--primary-color set): dark overrides live under .dark-theme
     root.toggle('dark-theme', isDark);
-    try {
-      localStorage.setItem(ThemeService.STORAGE_KEY, isDark ? 'dark' : 'light');
-    } catch {
-      /* storage unavailable — non-fatal */
-    }
   }
+}
+
+function choseDark(): boolean {
+  try { return localStorage.getItem(CHOICE_KEY) === 'dark'; } catch { return false; }
 }

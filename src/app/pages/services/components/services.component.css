@@ -1067,6 +1067,8 @@
   font: 500 clamp(0.78rem, 1.02vw, 0.85rem) / 1.5 Sora, sans-serif;
   color: var(--card-accent);
 }
+:host-context(.thm-light) .eng-best { color: color-mix(in srgb, var(--card-accent) 48%, #000); /* 4.5:1 or better for every accent */
+}
 .eng-points {
   list-style: none;
   margin: 0;

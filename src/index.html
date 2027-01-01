@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="thm-light">
 
 <head>
   <meta charset="utf-8">
+  <!-- Before the first paint, so a visitor who chose dark never sees a white flash. ThemeService takes over from here. -->
+  <script>try { if (localStorage.getItem('iru-theme') === 'dark') document.documentElement.className = 'thm-dark dark-theme'; } catch { }</script>
   <!-- Primary SEO — static fallbacks so scrapers/bots always get content before JS loads -->
   <title>Akhigbe Iruobe | Senior Frontend Engineer</title>
   <meta name="description" content="Akhigbe Iruobe — Senior Angular Engineer, 9+ years building banking apps for Globus Bank & Zenith Bank. Angular 22, TypeScript, CBN-compliant fintech platforms.">

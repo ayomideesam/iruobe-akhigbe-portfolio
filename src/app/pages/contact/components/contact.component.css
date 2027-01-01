@@ -1047,7 +1047,7 @@ textarea:focus+svg {
 .status-chip {
     background: rgba(34, 197, 94, 0.1);
     border-color: rgba(34, 197, 94, 0.25);
-    color: #22c55e;
+    color: var(--ok);
 }
 
 .status-chip:hover {

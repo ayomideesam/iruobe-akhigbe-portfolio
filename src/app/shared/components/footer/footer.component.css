@@ -199,7 +199,7 @@
   gap: 8px;
   font: 600 12.5px Sora, sans-serif;
   text-decoration: none;
-  color: #f43f5e;
+  color: var(--yt-text);
   padding: 9px 16px;
   border-radius: 99px;
   border: 1px solid rgba(244, 63, 94, 0.35);

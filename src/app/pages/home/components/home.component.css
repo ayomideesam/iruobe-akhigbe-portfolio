@@ -1799,7 +1799,7 @@ h2 {
   gap: 8px;
   font: 600 13px Sora, sans-serif;
   text-decoration: none;
-  color: #f43f5e;
+  color: var(--yt-text);
   padding: 12px 20px;
   border-radius: 14px;
   border: 1px solid rgba(244, 63, 94, 0.35);
