@@ -1,7 +1,6 @@
 // core/services/seo.service.ts
 import { Injectable, inject } from '@angular/core';
 import { Meta, MetaDefinition, Title } from '@angular/platform-browser';
-import { Router } from '@angular/router';
 
 interface SeoConfig {
    title: string;
@@ -31,6 +30,21 @@ interface Project {
    isHovered?: boolean;
 }
 
+/** One title per page. The name comes first, so a search result or a narrow tab never cuts it off. */
+const PAGE_TITLES = {
+   home: 'Akhigbe Iruobe | Senior Angular Engineer & Tech Lead',
+   services: 'Akhigbe Iruobe | Custom Software for Business',
+   projects: 'Akhigbe Iruobe | Enterprise Angular Case Studies',
+   resume: 'Akhigbe Iruobe | Resume, Senior Angular Engineer',
+   contact: 'Akhigbe Iruobe | Hire a Senior Angular Engineer'
+};
+
+/** The title of the page at this address. Unknown addresses end up on Home. */
+export function titleFor(url: string): string {
+   const page = url.split(/[?#]/)[0].split('/')[1] as keyof typeof PAGE_TITLES;
+   return Object.hasOwn(PAGE_TITLES, page) ? PAGE_TITLES[page] : PAGE_TITLES.home;
+}
+
 @Injectable({
    providedIn: 'root'
 })
@@ -44,7 +58,6 @@ export class SeoService {
 
    private meta = inject(Meta);
    private title = inject(Title);
-   private router = inject(Router);
 
    // ─── Core reusable Person entity ───────────────────────────────────────────
    // Every schema block that references "Akhigbe Iruobe" pulls from this single
@@ -139,7 +152,7 @@ export class SeoService {
       // ── Open Graph ───────────────────────────────────────────────────────────
       this.updateMetaTag({ property: 'og:title', content: fullConfig.title });
       this.updateMetaTag({ property: 'og:description', content: fullConfig.description });
-      this.updateMetaTag({ property: 'og:url', content: this.getFullUrl() });
+      this.updateMetaTag({ property: 'og:url', content: fullConfig.canonical || this.baseUrl });
       this.updateMetaTag({ property: 'og:type', content: fullConfig.type || 'website' });
       this.updateMetaTag({ property: 'og:site_name', content: 'Akhigbe Iruobe' });
       this.updateMetaTag({ property: 'og:image', content: ogImage });
@@ -183,10 +196,10 @@ export class SeoService {
 
    setHomeSeo() {
       this.updateSeo({
-         title: 'Senior Angular Engineer & Frontend Technical Lead',
+         title: PAGE_TITLES.home,
          // Trimmed to the ~150-160 char SEO target — name in the first 60 chars.
-         description: 'Akhigbe Iruobe — Senior Angular Engineer, 9+ years building banking apps for Globus Bank & Zenith Bank. Angular 20, TypeScript, CBN-compliant fintech platforms.',
-         canonical: this.baseUrl,
+         description: 'Akhigbe Iruobe — Senior Angular Engineer, 9+ years building banking apps for Globus Bank & Zenith Bank. Angular 22, TypeScript, CBN-compliant fintech platforms.',
+         canonical: `${this.baseUrl}/`,
          // FIX: was bare Person schema. Google introduced ProfilePage in 2023
          // specifically for personal portfolio/bio pages. Person entity is now
          // nested inside ProfilePage as mainEntity, which is the correct pattern.
@@ -195,7 +208,6 @@ export class SeoService {
             '@type': 'ProfilePage',
             name: 'Akhigbe Iruobe — Senior Angular Engineer',
             url: this.baseUrl,
-            dateModified: new Date().toISOString(),
             mainEntity: this.personEntity
          }
       });
@@ -203,7 +215,7 @@ export class SeoService {
 
    setContactSeo() {
       this.updateSeo({
-         title: 'Contact - Hire a Senior Angular Engineer',
+         title: PAGE_TITLES.contact,
          // Trimmed to the ~150-160 char SEO target — name in the first 60 chars.
          description: 'Get in touch with Akhigbe Iruobe — Senior Angular Engineer open to senior frontend, tech lead & contract roles. Remote-friendly worldwide. Fast response.',
          canonical: `${this.baseUrl}/contact`,
@@ -224,7 +236,7 @@ export class SeoService {
 
    setProjectsListSeo(projects: Project[]) {
       this.updateSeo({
-         title: 'Projects - Enterprise Angular Case Studies',
+         title: PAGE_TITLES.projects,
          // FIX: previous copy never mentioned the name and ran to 191 chars.
          description: `Akhigbe Iruobe — ${projects.length} enterprise Angular case studies: fraud detection, trade finance, credit approval & AI platforms for CBN-regulated banks.`,
          canonical: `${this.baseUrl}/projects`,
@@ -284,7 +296,7 @@ export class SeoService {
       const servicesUrl = `${this.baseUrl}/services`;
 
       this.updateSeo({
-         title: 'Services - Custom Software for Business',
+         title: PAGE_TITLES.services,
          description: 'Akhigbe Iruobe builds bank-grade software for schools, retail, fuel stations & companies — web apps, POS, payments, backend APIs and AI-augmented development.',
          canonical: servicesUrl,
          structuredData: {
@@ -296,7 +308,6 @@ export class SeoService {
                   name: 'Services — Akhigbe Iruobe',
                   url: servicesUrl,
                   about: { '@id': this.personId },
-                  dateModified: new Date().toISOString(),
                   mainEntity: { '@id': `${servicesUrl}#catalogue` }
                },
                {
@@ -338,7 +349,7 @@ export class SeoService {
 
    setResumeSeo() {
       this.updateSeo({
-         title: 'Resume - Senior Angular Engineer & Technical Lead',
+         title: PAGE_TITLES.resume,
          // FIX: previous copy never mentioned the name at all — violates the
          // "name in the first 60 chars of every description" rule. Also trimmed
          // to the ~150-160 char SEO target.
@@ -368,7 +379,7 @@ export class SeoService {
 
    private getFullConfig(config: Partial<SeoConfig>): SeoConfig {
       return {
-         title: `${config.title || 'Senior Angular Engineer'} | Akhigbe Iruobe`,
+         title: PAGE_TITLES.home,
          description: config.description || this.defaultDescription,
          // Note: Google has ignored <meta name="keywords"> since 2009.
          // This list is retained for legacy/other crawlers only.
@@ -379,7 +390,7 @@ export class SeoService {
             'Akhigbe Iruobe engineer',
             'Akhigbe Iruobe portfolio',
             'Angular Developer Nigeria',
-            'Angular 20',
+            'Angular 22',
             'Senior Angular Engineer',
             'Angular Signals',
             'Frontend Technical Lead',
@@ -397,10 +408,6 @@ export class SeoService {
          ],
          ...config
       };
-   }
-
-   private getFullUrl(): string {
-      return `${this.baseUrl}${this.router.url}`;
    }
 
    private setCanonicalUrl(url: string): void {

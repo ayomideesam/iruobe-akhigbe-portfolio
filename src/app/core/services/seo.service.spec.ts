@@ -105,4 +105,33 @@ describe('SeoService', () => {
          expect(names).toContain('Akhigbe Iruobe Ayomide');
       });
    });
+
+   describe('every page', () => {
+      const content = (name: string) => document.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content');
+      const pages: [string, () => void][] = [
+         ['/', () => seo.setHomeSeo()],
+         ['/services', () => seo.setServicesSeo(data.getServices(), data.getFaqs())],
+         ['/projects', () => seo.setProjectsListSeo([])],
+         ['/resume', () => seo.setResumeSeo()],
+         ['/contact', () => seo.setContactSeo()]
+      ];
+
+      // The name used to be added to the title and then overwritten on the next line, so no page carried it.
+      it('should open its title with the name, and fit a search result', () => {
+         for (const [path, set] of pages) {
+            set();
+            expect(document.title, path).toMatch(/^Akhigbe Iruobe \| ./);
+            expect(document.title.length, path).toBeLessThanOrEqual(60);
+            expect(content('og:title'), path).toBe(document.title);
+         }
+      });
+
+      it('should share the address search engines are told about, without what was typed after it', () => {
+         for (const [path, set] of pages) {
+            set();
+            expect(content('og:url'), path).toBe(`https://iruobeakhigbe.netlify.app${path}`);
+            expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href'), path).toBe(content('og:url'));
+         }
+      });
+   });
 });
