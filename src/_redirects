@@ -1,1 +1,8 @@
-/*  /index.html 200
+# Short links for bios and captions, so Analytics can tell where people came from. Apps rarely say.
+/yt  /?utm_source=youtube&utm_medium=social    302
+/ig  /?utm_source=instagram&utm_medium=social  302
+/li  /?utm_source=linkedin&utm_medium=social   302
+/wa  /?utm_source=whatsapp&utm_medium=social   302
+
+# Every other address is a page of the app. This line stays last.
+/*  /index.html  200

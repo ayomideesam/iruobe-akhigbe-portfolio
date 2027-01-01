@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { SeasonComponent } from 'src/app/season/season.component';
 import { JaraCompareComponent } from './jara-compare.component';
 import { JaraFilmComponent } from './jara-film.component';
@@ -30,7 +30,7 @@ const SAID = [
           <h2 id="jara-title">And then there is jara.</h2>
           <p>In a Lagos market, jara is the extra the seller heaps on after you have paid for the measure. Clean, tested code is the measure. These four are the jara, and all of them went into the site you are reading.</p>
           <div class="say" aria-live="polite"><p>{{ said() }}</p></div>
-          @if (count() === 4) { <a class="talk" [href]="'https://calendly.com/iruobeakhigbe/30min'" target="_blank" rel="noopener noreferrer" (click)="booked.emit()">Book a free 30-min call</a> }
+          @if (count() === 4) { <a class="talk" [href]="'https://calendly.com/iruobeakhigbe/30min'" target="_blank" rel="noopener noreferrer">Book a free 30-min call</a> }
         </div>
         <div class="scale" aria-hidden="true" [style.--heap]="heap()">
           <img class="heap" src="assets/jara/bowl.webp" alt="" width="640" height="511" loading="lazy">
@@ -92,7 +92,6 @@ const SAID = [
   `
 })
 export class JaraComponent {
-  readonly booked = output<void>();
   private readonly parts = signal<ReadonlySet<Part>>(new Set());
   protected readonly count = computed(() => this.parts().size);
   protected readonly said = computed(() => SAID[this.count()]);

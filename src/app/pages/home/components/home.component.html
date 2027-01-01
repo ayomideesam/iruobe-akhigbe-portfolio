@@ -34,9 +34,10 @@
             Preparing CV…
           } @else {
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fall" d="M12 3v12M7 10l5 5 5-5"></path><path d="M5 21h14"></path></svg>
-            Download CV
+            {{ cvFailed() ? 'Try CV again' : 'Download CV' }}
           }
         </button>
+        <span class="visually-hidden" role="alert">{{ cvFailed() ? 'The CV could not be prepared. Check your connection and try again.' : '' }}</span>
         </app-peek>
         <app-peek kind="contact">
         <a class="btn-link" href="/contact" (click)="$event.preventDefault(); navigateToContact()">

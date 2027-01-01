@@ -97,6 +97,19 @@ section {
     box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
 }
 
+.pdf-failed {
+    order: -1;
+    align-self: center;
+    margin: 0 auto 0 1rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+}
+
+.pdf-failed:empty {
+    display: none;
+}
+
 .download-btn.ats-btn {
     background: linear-gradient(135deg, #047857 0%, #065f46 100%); /* white on it: 5.5:1 or better */
     position: relative;
@@ -134,6 +147,11 @@ section {
     .resume-actions {
         flex-direction: column;
         gap: 0.5rem;
+    }
+
+    /* Clear of the presents that sit on the buttons during the season. */
+    .pdf-failed {
+        margin: 0 1rem 1.75rem;
     }
 
     .download-btn {

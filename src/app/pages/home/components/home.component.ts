@@ -9,6 +9,7 @@ import { Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ThemeService } from 'src/app/core/services/theme.service';
 import { IconService } from 'src/app/core/services/icon.service';
+import { inTime } from 'src/app/core/utils/in-time';
 import { AnalyticsService } from 'src/app/core/services/analytics.service';
 import { SeoService } from 'src/app/core/services/seo.service';
 import { TestimonialsService } from 'src/app/core/services/testimonials.service';
@@ -361,13 +362,18 @@ export class HomeComponent implements OnInit, AfterViewInit {
   // The same ATS resume the resume page produces, generated here so a recruiter
   // gets it in one click (jsPDF loads lazily, only when asked).
   readonly cvBusy = signal(false);
+  readonly cvFailed = signal(false);
 
   async downloadCv(): Promise<void> {
     if (this.cvBusy()) return;
     this.cvBusy.set(true);
+    this.cvFailed.set(false);
     try {
-      await this.atsPdf.generateATSFriendlyPDF(this.resumeData.getAtsResume(this.frenchSince), this.isDarkTheme);
-      this.analytics.trackEvent('Resume', 'Download', 'PDF_ATS_Hero');
+      await inTime(this.atsPdf.generateATSFriendlyPDF(this.resumeData.getAtsResume(this.frenchSince), this.isDarkTheme), 45_000);
+      this.analytics.track('cv_download', 'home');
+    } catch {
+      this.cvFailed.set(true);
+      this.analytics.track('cv_failed', 'home');
     } finally {
       this.cvBusy.set(false);
     }
@@ -736,7 +742,7 @@ export class HomeComponent implements OnInit, AfterViewInit {
   };
 
   viewProject(key: ProjectKey): void {
-    this.analytics.trackProjectView(key);
+    this.analytics.track('project_view', key);
     this.navigateToProject(HomeComponent.PROJECT_DATA_ID[key]);
   }
 }

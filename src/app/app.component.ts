@@ -5,6 +5,7 @@ import { filter, map, skip } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ThemeService } from './core/services/theme.service';
 import { LoadingService } from './core/services/loading.service';
+import { AnalyticsService } from './core/services/analytics.service';
 import { LetterField } from './core/ambient/letter-field';
 import { lettersShown } from './core/ambient/presence';
 import { openFresh } from './core/utils/new-release';
@@ -213,6 +214,7 @@ export class AppComponent implements AfterViewInit {
   private field: LetterField | null = null;
 
   constructor() {
+    inject(AnalyticsService).start();
     inject(Router).events.pipe(filter((e): e is NavigationError => e instanceof NavigationError), takeUntilDestroyed())
       .subscribe(e => openFresh(e.error, e.url));
 

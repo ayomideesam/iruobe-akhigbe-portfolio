@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { AnalyticsService } from '../core/services/analytics.service';
 import { SeasonService } from '../core/services/season.service';
 import { TOO_SOON, seasonCopy } from './season-copy';
 
@@ -75,6 +76,7 @@ export const GREETINGS: readonly { text: string; lang: string }[] = [
 })
 export class SeasonCaptionComponent {
   protected readonly season = inject(SeasonService);
+  private readonly analytics = inject(AnalyticsService);
   private readonly today = computed(() => seasonCopy(this.season.day()));
   /** The words of the day while a joke stands in for them. They keep their room, so nothing below moves. */
   protected readonly usual = computed(() => this.season.tooSoon() && this.season.festive()?.chapter === 'eve' ? this.today() : null);
@@ -88,13 +90,16 @@ export class SeasonCaptionComponent {
   protected act(): void {
     if (this.season.festive()?.chapter === 'newYear') this.turn.update(n => n + 1);
     this.season.plays.update(n => n + 1);
+    this.analytics.trackOnce('lagoon_touch', 'play');
   }
 
   protected day(): void {
     this.season.days.update(n => n + 1);
+    this.analytics.trackOnce('lagoon_touch', 'run the day');
   }
 
   protected tune(): void {
     this.season.tunes.update(n => n + 1);
+    this.analytics.trackOnce('lagoon_touch', 'bell tune');
   }
 }

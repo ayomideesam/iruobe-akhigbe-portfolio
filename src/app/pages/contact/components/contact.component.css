@@ -670,6 +670,34 @@ textarea:focus+svg {
     border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
+.other-ways {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.other-ways a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 120px;
+    min-height: 44px;
+    padding: 0 1.25rem;
+    border: 1px solid currentColor;
+    border-radius: 10px;
+    color: var(--text-primary);
+    font-size: 1rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.other-ways a:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 3px;
+}
+
 /* Remove inherited smoky effects */
 .success-background::before,
 .error-background::before {

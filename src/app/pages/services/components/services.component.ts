@@ -11,7 +11,6 @@ import {
   ElementRef, NgZone, OnInit, inject, signal
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { AnalyticsService } from 'src/app/core/services/analytics.service';
 import { SeoService } from 'src/app/core/services/seo.service';
 import { TestimonialsService } from 'src/app/core/services/testimonials.service';
 import {
@@ -31,7 +30,6 @@ export class ServicesComponent implements OnInit, AfterViewInit {
   private testimonialsService = inject(TestimonialsService);
   private sanitizer = inject(DomSanitizer);
   private seo = inject(SeoService);
-  private analytics = inject(AnalyticsService);
   private zone = inject(NgZone);
   private host = inject(ElementRef<HTMLElement>);
   private destroyRef = inject(DestroyRef);
@@ -141,14 +139,6 @@ export class ServicesComponent implements OnInit, AfterViewInit {
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     section.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
     section.focus({ preventScroll: true });
-  }
-
-  trackBooking(): void {
-    this.analytics.trackEvent('Services', 'Book Call', 'Calendly');
-  }
-
-  trackWhatsApp(): void {
-    this.analytics.trackEvent('Services', 'WhatsApp', 'Services CTA');
   }
 
   // Reveal-on-scroll. Runs outside Angular so the observer callback never

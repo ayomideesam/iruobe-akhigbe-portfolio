@@ -1,11 +1,19 @@
 // contact.component.ts
 import { Component, ElementRef, OnInit, ViewChild, inject, signal, ChangeDetectionStrategy } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { trigger, state, style, animate, transition, query } from '@angular/animations';
 import { IconService } from 'src/app/core/services/icon.service';
 import emailjs from '@emailjs/browser';
 import { AnalyticsService } from 'src/app/core/services/analytics.service';
 import { SeoService } from 'src/app/core/services/seo.service';
+import { inTime, TooSlow } from 'src/app/core/utils/in-time';
+
+/** How long a send may take on a bad network before the visitor is told. */
+const SEND_LIMIT = 30_000;
+
+/** At least this many characters once the spaces around them are gone. */
+const written = (least: number) => (control: AbstractControl): ValidationErrors | null =>
+  String(control.value ?? '').trim().length >= least ? null : { written: least };
 
 interface ContactMethod {
   icon: string;
@@ -124,17 +132,20 @@ export class ContactComponent implements OnInit {
 
   @ViewChild('emailForm') emailForm!: ElementRef;
   contactForm = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(2)]],
+    name: ['', written(2)],
     email: ['', [
       Validators.required,
-      Validators.pattern(/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/)
+      // Only the shape: people write from name+jobs@, o'brien@ and new endings alike.
+      Validators.pattern(/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/)
     ]],
-    subject: ["Akhigbe Iruobe I'd like to hire you!", Validators.required],
-    message: ['', [Validators.required, Validators.minLength(10)]]
+    subject: ["Akhigbe Iruobe I'd like to hire you!", written(1)],
+    message: ['', written(10)]
   });
   readonly isSubmitting = signal(false);
   readonly submitSuccess = signal(false);
   readonly showErrorMessage = signal(false);
+  /** No answer came in time, so nobody can say whether the message arrived. */
+  readonly unsure = signal(false);
   submittedName = '';
 
   readonly githubUrl = 'https://github.com/ayomideesam';
@@ -217,39 +228,31 @@ export class ContactComponent implements OnInit {
     
     if (this.contactForm.valid && !this.isSubmitting()) {
       this.isSubmitting.set(true);
+      this.submitSuccess.set(false);
+      this.showErrorMessage.set(false);
 
       try {
         this.submittedName = this.contactForm.get('name')?.value ?? '';
 
         const form = e.target as HTMLFormElement;
-        const response = await emailjs.sendForm(
-          'service_2n4p82e',
-          'template_922sdt7',
-          form,
-          'whYgOMU_1lsZs9PtH'
-        );
+        // Resolves only once EmailJS has accepted the message; anything else is thrown.
+        await inTime(emailjs.sendForm('service_2n4p82e', 'template_922sdt7', form, 'whYgOMU_1lsZs9PtH'), SEND_LIMIT);
 
-        this.analytics.trackEvent('Contact', 'Form Submit', 'Contact Form');
-
-        if (response.status === 200) {
-          this.submitSuccess.set(true);
-          this.contactForm.reset();
-          this.contactForm.get('subject')?.setValue("Akhigbe Iruobe I'd like to hire you!");
-          this.scrollToMessage('.success-background');
-        }
+        this.submitSuccess.set(true);
+        this.contactForm.reset({ subject: "Akhigbe Iruobe I'd like to hire you!" });
+        this.scrollToMessage('.success-background');
+        this.analytics.track('contact_sent');
       } catch (error) {
+        this.unsure.set(error instanceof TooSlow);
         this.showErrorMessage.set(true);
         this.scrollToMessage('.error-background');
+        this.analytics.track('contact_failed', this.unsure() ? 'slow' : 'refused');
       } finally {
         this.isSubmitting.set(false);
       }
     } else {
       this.markFormGroupTouched(this.contactForm);
     }
-  }
-
-  viewProject(id: string) {
-    this.analytics.trackProjectView(id);
   }
 
   private markFormGroupTouched(formGroup: FormGroup): void {

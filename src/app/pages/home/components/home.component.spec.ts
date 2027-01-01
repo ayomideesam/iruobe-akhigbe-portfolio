@@ -5,6 +5,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { FormsModule } from '@angular/forms';
 import { SharedModule } from 'src/app/shared/shared.module';
 
+import { AtsPdfService } from 'src/app/core/services/ats-pdf.service';
 import { ResumeDataService } from 'src/app/core/services/resume-data.service';
 import { HomeComponent } from './home.component';
 
@@ -101,5 +102,15 @@ describe('HomeComponent', () => {
       expect(corporate.odometer.map(c => c.to)).toEqual([1, 10]);
       expect(exportModule.odometer[2].digits.at(-1)).toBe(0);
     });
+  });
+
+  it('should offer the CV again when it could not be prepared', async () => {
+    const button = () => { fixture.detectChanges(); return fixture.nativeElement.querySelector('.btn-cv').textContent.trim(); };
+    vi.spyOn(TestBed.inject(AtsPdfService), 'generateATSFriendlyPDF').mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce();
+    expect(button()).toBe('Download CV');
+    await component.downloadCv();
+    expect(button()).toBe('Try CV again');
+    await component.downloadCv();
+    expect(button()).toBe('Download CV');
   });
 });

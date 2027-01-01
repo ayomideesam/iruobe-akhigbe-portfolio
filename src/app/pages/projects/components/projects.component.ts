@@ -488,7 +488,7 @@ export class ProjectsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   viewProject(id: string) {
-    this.analytics.trackProjectView(id);
+    this.analytics.track('project_view', id);
   }
 
   // ─── Preview lightbox ───

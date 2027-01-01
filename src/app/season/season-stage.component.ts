@@ -1,6 +1,7 @@
 import {
   AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, signal, untracked, viewChild
 } from '@angular/core';
+import { AnalyticsService } from '../core/services/analytics.service';
 import { RUN_THE_DAY, SeasonService, savesData } from '../core/services/season.service';
 import { ThemeService } from '../core/services/theme.service';
 import { uiScale } from '../core/utils/ui-scale';
@@ -97,6 +98,7 @@ export function boxed(el: Element): Element[] {
 })
 export class SeasonStageComponent implements AfterViewInit {
   protected readonly season = inject(SeasonService);
+  private readonly analytics = inject(AnalyticsService);
   private readonly theme = inject(ThemeService);
   private readonly zone = inject(NgZone);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -373,26 +375,26 @@ export class SeasonStageComponent implements AfterViewInit {
     addEventListener('click', e => {
       if (!free(e) || this.voteCard()?.contains(e.target)) return;
       const { x, y } = at(e), stage = this.stage as Stage, bell = stage.bellAt(x, y);
-      if (bell >= 0) stage.ringBell(bell);
+      if (bell >= 0) { stage.ringBell(bell); this.touched('bell'); }
       else if (!this.season.hero()) return;
-      else if (stage.overDanfo(x, y)) { stage.honk(); this.chimes.horn(); }
-      else if (stage.pilotAt(x, y, touch ? 18 : 6)) { this.wave(true); this.learnt(); }
-      else if (this.clearRoad(stage, x, y) && stage.carAt(x, y, touch ? 9 : 0)) this.toot(stage.carAt(x, y, touch ? 9 : 0) as Passing, x);
+      else if (stage.overDanfo(x, y)) { stage.honk(); this.chimes.horn(); this.touched('danfo'); }
+      else if (stage.pilotAt(x, y, touch ? 18 : 6)) { this.wave(true); this.learnt(); this.touched('aircraft'); }
+      else if (this.clearRoad(stage, x, y) && stage.carAt(x, y, touch ? 9 : 0)) { this.toot(stage.carAt(x, y, touch ? 9 : 0) as Passing, x); this.touched('car'); }
       else if (stage.campaignAt(x, y, touch ? 12 : 4)) {
         const buoy = stage.buoyAt(x, y);
         if (buoy >= 0) { this.water.wake(); stage.knockBuoy(buoy); }
         if (touch) this.voteCard()?.show(null, true);
       }
-      else if (stage.buoyAt(x, y) >= 0) { this.water.wake(); stage.knockBuoy(stage.buoyAt(x, y)); } // a plain one, after the campaign
-      else if (stage.birdAt(x, y, touch ? 36 : 24)) { this.water.wake(); stage.startle(x, y); this.learnt(); }
+      else if (stage.buoyAt(x, y) >= 0) { this.water.wake(); stage.knockBuoy(stage.buoyAt(x, y)); this.touched('buoy'); } // a plain one, after the campaign
+      else if (stage.birdAt(x, y, touch ? 36 : 24)) { this.water.wake(); stage.startle(x, y); this.learnt(); this.touched('bird'); }
       else if (stage.overPiece(x, y)) this.play();
       else if (stage.boatAt(x, y, touch ? 14 : 6)) {
         const crew = stage.boatAt(x, y, touch ? 14 : 6) as Crew;
-        this.water.wake(); stage.hail(crew); this.speaker.set('boat'); this.shift = 0; this.overheard = false; this.called = crew === 'canoe' ? GREETING.canoe : stage.homeward ? GOING_HOME : stage.haul === 'none' ? NO_FISH : stage.haul ? GREETING.fishers : GOING_OUT; this.greetUntil = performance.now() + 2400; this.learnt();
+        this.water.wake(); stage.hail(crew); this.touched(crew === 'canoe' ? 'canoe' : 'boat'); this.speaker.set('boat'); this.shift = 0; this.overheard = false; this.called = crew === 'canoe' ? GREETING.canoe : stage.homeward ? GOING_HOME : stage.haul === 'none' ? NO_FISH : stage.haul ? GREETING.fishers : GOING_OUT; this.greetUntil = performance.now() + 2400; this.learnt();
       }
-      else if (stage.carAt(x, y)) this.toot(stage.carAt(x, y) as Passing, x);
-      else if (stage.splash(x, y)) { this.water.wake(); this.learnt(); }
-      else if (touch && stage.carAt(x, y, 16)) this.toot(stage.carAt(x, y, 16) as Passing, x); // on a phone a car is smaller than a finger
+      else if (stage.carAt(x, y)) { this.toot(stage.carAt(x, y) as Passing, x); this.touched('car'); }
+      else if (stage.splash(x, y)) { this.water.wake(); this.learnt(); this.touched('water'); }
+      else if (touch && stage.carAt(x, y, 16)) { this.toot(stage.carAt(x, y, 16) as Passing, x); this.touched('car'); } // on a phone a car is smaller than a finger
       this.draw();
     }, on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.water.hush(.3); this.draw(); }, on);
@@ -404,6 +406,8 @@ export class SeasonStageComponent implements AfterViewInit {
     if (this.shell) resized.observe(this.shell);
     this.destroyed(() => { abort.abort(); seen.disconnect(); resized.disconnect(); cancelAnimationFrame(frame); });
   }
+
+  private touched(what: string): void { this.analytics.trackOnce('lagoon_touch', what); }
 
   /** Nothing that floats or flies is in front of the road here. */
   private clearRoad(stage: Stage, x: number, y: number): boolean { return stage.buoyAt(x, y) < 0 && !stage.birdAt(x, y) && !stage.boatAt(x, y); }

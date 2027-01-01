@@ -1,4 +1,4 @@
-import { Component, AfterViewInit, ElementRef, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, AfterViewInit, DestroyRef, ElementRef, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,6 +10,7 @@ import { Course, Job, Language, Profile, Reference, ResumeDataService, SkillTier
 import { LearningDataService } from 'src/app/core/services/learning-data.service';
 import { SeoService } from 'src/app/core/services/seo.service';
 import { ThemeService } from 'src/app/core/services/theme.service';
+import { inTime } from 'src/app/core/utils/in-time';
 import { uiScale } from 'src/app/core/utils/ui-scale';
 
 @Component({
@@ -34,7 +35,9 @@ export class ResumeComponent implements AfterViewInit {
   readonly frenchSince = inject(LearningDataService).getFrenchJourney().startedLabel;
 
   get isDarkTheme(): boolean { return this.themeService.isDarkTheme(); }
-  isGeneratingPDF = false;
+  private readonly destroyRef = inject(DestroyRef);
+  /** The last download did not work. Said on the page: the loading screen alone just went away. */
+  readonly pdfFailed = signal(false);
 
   // Single source for the page, the visual PDF (a capture of this page) and
   // the ATS PDF, so the three can't drift apart again.
@@ -118,8 +121,7 @@ export class ResumeComponent implements AfterViewInit {
               // Immediately add class if preparing for PDF
               entry.target.classList.add('achievement-visible');
             }
-
-            this.trackAchievementInteraction(index, 'viewed');
+            observer.unobserve(entry.target); // it stays visible from here on
           }
         });
       },
@@ -128,6 +130,8 @@ export class ResumeComponent implements AfterViewInit {
         rootMargin: '50px'
       }
     );
+
+    this.destroyRef.onDestroy(() => observer.disconnect());
 
     // Observe all achievement items after view initialization
     setTimeout(() => {
@@ -236,16 +240,9 @@ export class ResumeComponent implements AfterViewInit {
     return this.getTenure(`${earliestStart}—${latestEnd}`);
   }
 
-  trackAchievementInteraction(index: number, interactionType: string): void {
-    this.analytics.trackEvent('Resume', 'Achievement_Interaction', `${interactionType}_${index}`);
-  }
-
-  trackAchievementView(index: number): void {
-    this.analytics.trackEvent('Resume', 'Achievement_Viewed', `Achievement_${index}`);
-  }
-
   async downloadPDF(): Promise<void> {
     try {
+      this.pdfFailed.set(false);
       this.loadingService.show('Generating PDF');
       this.isPreparingForPdf = true;
 
@@ -264,16 +261,16 @@ export class ResumeComponent implements AfterViewInit {
         'AkhigbeIruobe-Resume-Dark.pdf' :
         'AkhigbeIruobe-Resume-Light.pdf';
 
-      this.analytics.trackEvent('Resume', 'Download', 'PDF_Image_Based');
-
-      await this.pdfService.generatePDF({
+      await inTime(this.pdfService.generatePDF({
         content,
         isDarkTheme: this.isDarkTheme,
         fileName
-      });
+      }), 90_000);
+      this.analytics.track('cv_download', 'visual');
 
-    } catch (error) {
-      // PDF generation error — user will see loading state timeout
+    } catch {
+      this.pdfFailed.set(true);
+      this.analytics.track('cv_failed', 'visual');
     } finally {
       this.isPreparingForPdf = false;
       this.loadingService.hide();
@@ -290,16 +287,17 @@ export class ResumeComponent implements AfterViewInit {
 
   async downloadATSFriendlyPDF(): Promise<void> {
     try {
+      this.pdfFailed.set(false);
       this.loadingService.show('Generating ATS-Friendly PDF');
 
       const resumeData = this.resumeData.getAtsResume(this.frenchSince);
 
-      this.analytics.trackEvent('Resume', 'Download', 'PDF_ATS_Friendly');
+      await inTime(this.atsPdfService.generateATSFriendlyPDF(resumeData, this.isDarkTheme), 45_000);
+      this.analytics.track('cv_download', 'ats');
 
-      await this.atsPdfService.generateATSFriendlyPDF(resumeData, this.isDarkTheme);
-
-    } catch (error) {
-      // ATS PDF generation error — user will see loading state timeout
+    } catch {
+      this.pdfFailed.set(true);
+      this.analytics.track('cv_failed', 'ats');
     } finally {
       this.loadingService.hide();
     }
