@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { PreloadingStrategy, Route } from '@angular/router';
 import { Observable, of, timer } from 'rxjs';
-import { mergeMap } from 'rxjs/operators';
+import { catchError, mergeMap } from 'rxjs/operators';
+import { savesData } from './season.service';
 
 /**
  * Preloads only the routes a visitor is actually likely to open next, and only
@@ -27,7 +28,7 @@ export class SelectivePreloadStrategy implements PreloadingStrategy {
    private static readonly DELAY_MS = 2000;
 
    preload(route: Route, load: () => Observable<unknown>): Observable<unknown> {
-      if (!route.data?.['preload']) {
+      if (!route.data?.['preload'] || savesData()) {
          return of(null);
       }
 
@@ -35,7 +36,9 @@ export class SelectivePreloadStrategy implements PreloadingStrategy {
          mergeMap(() => {
             this.preloaded.push(route.path ?? '');
             return load();
-         })
+         }),
+         // A failed guess must not end preloading for the rest of the visit: opening the page asks again.
+         catchError(() => of(null))
       );
    }
 }

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Route } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import type { Mock } from 'vitest';
 import { SelectivePreloadStrategy } from './selective-preload.strategy';
 
@@ -61,5 +61,25 @@ describe('SelectivePreloadStrategy', () => {
 
       expect(strategy.preloaded).not.toContain('resume');
       expect(strategy.preloaded.length).toBe(3);
+   });
+
+   // The router listens to one stream for the whole visit, so an error here would end all later preloading.
+   it('should carry on when a page cannot be fetched early', () => {
+      const failed = vi.fn(), done = vi.fn();
+      load.mockReturnValue(throwError(() => new Error('offline')));
+      strategy.preload({ path: 'services', data: { preload: true } }, load).subscribe({ error: failed, complete: done });
+      vi.advanceTimersByTime(3000);
+
+      expect(failed).not.toHaveBeenCalled();
+      expect(done).toHaveBeenCalled();
+   });
+
+   it('should fetch nothing early for someone saving data', () => {
+      Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } });
+      strategy.preload({ path: 'services', data: { preload: true } }, load).subscribe();
+      vi.advanceTimersByTime(3000);
+      delete (navigator as { connection?: unknown }).connection;
+
+      expect(load).not.toHaveBeenCalled();
    });
 });

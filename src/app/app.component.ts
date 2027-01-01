@@ -1,12 +1,13 @@
 // app.component.ts — Home v2: ambient canvas background + theme host
 import { AfterViewInit, Component, DestroyRef, ElementRef, NgZone, ViewChild, effect, inject, ChangeDetectionStrategy } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 import { filter, map, skip } from 'rxjs';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ThemeService } from './core/services/theme.service';
 import { LoadingService } from './core/services/loading.service';
 import { LetterField } from './core/ambient/letter-field';
 import { lettersShown } from './core/ambient/presence';
+import { openFresh } from './core/utils/new-release';
 import { uiScale } from './core/utils/ui-scale';
 import { SeasonService } from './core/services/season.service';
 
@@ -212,6 +213,9 @@ export class AppComponent implements AfterViewInit {
   private field: LetterField | null = null;
 
   constructor() {
+    inject(Router).events.pipe(filter((e): e is NavigationError => e instanceof NavigationError), takeUntilDestroyed())
+      .subscribe(e => openFresh(e.error, e.url));
+
     // WCAG 2.4.3: after a route change, focus moves to <main> so keyboard and
     // screen-reader users start at the new page's content, not on the old
     // nav link. Skips the first navigation (page load) and never scrolls.
