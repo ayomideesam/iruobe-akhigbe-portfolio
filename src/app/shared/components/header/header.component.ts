@@ -47,12 +47,12 @@ interface HdrTier {
       <!-- Desktop nav -->
       @if (tier().showNav) {
         <div class="nav-links">
-          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="onLinkClick()">Home</a>
-          <a routerLink="/services" routerLinkActive="active" (click)="onLinkClick()">Services</a>
-          <a routerLink="/projects" routerLinkActive="active" (click)="onLinkClick()">Projects</a>
-          <a routerLink="/contact" routerLinkActive="active" (click)="onLinkClick()">Contact</a>
+          <a routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }" (click)="onLinkClick()">Home</a>
+          <a routerLink="/services" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="onLinkClick()">Services</a>
+          <a routerLink="/projects" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="onLinkClick()">Projects</a>
+          <a routerLink="/contact" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="onLinkClick()">Contact</a>
           @if (tier().showResume) {
-            <a routerLink="/resume" routerLinkActive="active" (click)="onLinkClick()">Resume</a>
+            <a routerLink="/resume" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="onLinkClick()">Resume</a>
           }
         </div>
         <div class="nav-end">

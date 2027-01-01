@@ -160,10 +160,13 @@
     border-radius: 11px;
     transition: color 0.2s, background 0.2s;
 }
-.nav-links a:not(.yt-link):hover,
-.nav-links a:not(.yt-link).active {
+.nav-links a:not(.yt-link):hover {
     color: var(--tx);
-    background: var(--glass);
+    background: var(--nav-hover);
+}
+.nav-links a:not(.yt-link).active {
+    color: var(--nav-on-tx);
+    background: var(--nav-on);
 }
 
 .yt-link {

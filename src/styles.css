@@ -141,6 +141,9 @@ html {
     --ac: #22d3ee;
     --acr: 34, 211, 238;
     --glass: rgba(255, 255, 255, 0.05);
+    --nav-on: rgba(255, 255, 255, 0.10);
+    --nav-on-tx: #f1f5f9;
+    --nav-hover: rgba(255, 255, 255, 0.05);
     --glass2: rgba(255, 255, 255, 0.085);
     --gbrd: rgba(255, 255, 255, 0.10);
     --gbrd2: rgba(255, 255, 255, 0.18);
@@ -168,6 +171,10 @@ html {
     --ac: #0891b2;
     --acr: 8, 145, 178;
     --glass: rgba(255, 255, 255, 0.60);
+    /* The header is white here, so the page being read needs a tint: white glass on it cannot be seen. */
+    --nav-on: #e4e2fd;
+    --nav-on-tx: #4338ca;
+    --nav-hover: rgba(15, 23, 42, 0.06);
     --glass2: rgba(255, 255, 255, 0.78);
     --gbrd: rgba(15, 23, 42, 0.09);
     --gbrd2: rgba(15, 23, 42, 0.16);

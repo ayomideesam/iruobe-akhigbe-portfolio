@@ -20,6 +20,21 @@ describe('HeaderComponent', () => {
     }
   }, 15_000); // the first test here compiles the whole shared module, which a busy machine cannot do in 5 seconds
 
+  it('should mark the page being read in the desktop bar, by more than white glass on a white bar', async () => {
+    TestBed.configureTestingModule({ imports: [SharedModule, RouterModule.forRoot([{ path: 'projects', component: PageComponent }])] });
+    vi.stubGlobal('innerWidth', 1366);
+    const f = TestBed.createComponent(HeaderComponent);
+    await TestBed.inject(Router).navigateByUrl('/projects');
+    f.detectChanges();
+    await vi.waitFor(() => expect([...(f.nativeElement as HTMLElement).querySelectorAll('.nav-links a[aria-current="page"]')].map(e => e.textContent?.trim())).toEqual(['Projects']));
+    const css = (HeaderComponent as unknown as { ɵcmp: { styles: string[] } }).ɵcmp.styles.join('');
+    const active = /\.nav-links[^{},]*\.active[^{},]*\{([^}]*)\}/.exec(css)?.[1];
+    expect(active).toMatch(/background: var\(--\S*nav-on\)/); // the build may put a prefix on the name
+    expect(active).not.toMatch(/glass\)/);
+    f.destroy();
+    vi.unstubAllGlobals();
+  }, 15_000);
+
   describe('the light and dark switch on the lagoon', () => {
     const page = (bottom: number | null) => {
       TestBed.configureTestingModule({ imports: [SharedModule, RouterModule.forRoot([])] });
