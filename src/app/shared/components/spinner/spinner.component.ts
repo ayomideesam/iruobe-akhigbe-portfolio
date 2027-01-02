@@ -1,5 +1,4 @@
 import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
-import { animate, style, transition, trigger } from '@angular/animations';
 
 @Component({
     selector: 'app-spinner',
@@ -7,7 +6,7 @@ import { animate, style, transition, trigger } from '@angular/animations';
       <div class="spinner-overlay" [class.active]="isLoading()">
          <div class="spinner"></div>
          @if (isLoading()) {
-         <div class="spinner-text" [@fadeInOut]>
+         <div class="spinner-text">
             {{displayText()}}
             <span class="dots">
                <span class="dot">.</span>
@@ -55,6 +54,7 @@ import { animate, style, transition, trigger } from '@angular/animations';
          font-size: 1rem;
          display: flex;
          align-items: center;
+         animation: text-in 300ms ease-out;
       }
 
       .dots {
@@ -72,6 +72,10 @@ import { animate, style, transition, trigger } from '@angular/animations';
       .dot:nth-child(3) { animation-delay: 0.75s; }
       .dot:nth-child(4) { animation-delay: 1.125s; }
 
+      @keyframes text-in {
+         from { opacity: 0; transform: translateY(10px); }
+      }
+
       @keyframes spin {
          0% { transform: rotate(0deg); }
          100% { transform: rotate(360deg); }
@@ -82,17 +86,6 @@ import { animate, style, transition, trigger } from '@angular/animations';
          50% { opacity: 1; }
       }
   `],
-    animations: [
-        trigger('fadeInOut', [
-            transition(':enter', [
-                style({ opacity: 0, transform: 'translateY(10px)' }),
-                animate('300ms ease-out', style({ opacity: 1, transform: 'translateY(0)' }))
-            ]),
-            transition(':leave', [
-                animate('300ms ease-in', style({ opacity: 0, transform: 'translateY(-10px)' }))
-            ])
-        ])
-    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })

@@ -1,4 +1,4 @@
-<div class="projects-container" [@fadeIn]>
+<div class="projects-container">
     <div class="page-sky" aria-hidden="true">
         <span class="trail"></span>
         <span class="trail"></span>
@@ -22,7 +22,7 @@
             <p class="about-text about-text-emphasis">{{aboutText.para4}}</p>
         </div>
         <div class="scroll-container">
-            <div class="scroll-text" [@scrollTextAnimation]="scrollState">
+            <div class="scroll-text" [class.gone]="scrollState === 'hidden'">
                 <span>Scroll to explore projects</span>
             </div>
             <div class="scroll-line-wrapper">

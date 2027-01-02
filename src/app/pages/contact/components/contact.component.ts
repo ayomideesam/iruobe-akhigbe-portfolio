@@ -1,7 +1,6 @@
 // contact.component.ts
 import { Component, ElementRef, OnInit, ViewChild, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
-import { trigger, state, style, animate, transition, query } from '@angular/animations';
 import { IconService } from 'src/app/core/services/icon.service';
 import emailjs from '@emailjs/browser';
 import { AnalyticsService } from 'src/app/core/services/analytics.service';
@@ -22,101 +21,12 @@ interface ContactMethod {
   action: string;
   link: string;
   colorClass?: string;
-  isHovered?: boolean;
 }
 
 @Component({
     selector: 'app-contact',
     templateUrl: './contact.component.html',
     styleUrls: ['./contact.component.css'],
-    animations: [
-        trigger('fadeInUp', [
-            transition(':enter', [
-                style({ transform: 'translateY(20px)', opacity: 0 }),
-                animate('0.6s cubic-bezier(0.35, 0, 0.25, 1)', style({ transform: 'translateY(0)', opacity: 1 }))
-            ])
-        ]),
-        trigger('methodHover', [
-            state('rest', style({
-                transform: 'translateY(0)',
-                backgroundColor: 'var(--card-bg)'
-            })),
-            state('hovered', style({
-                transform: 'translateY(-5px)',
-                backgroundColor: 'var(--card-bg-hover)'
-            })),
-            transition('rest <=> hovered', animate('0.3s ease'))
-        ]),
-        trigger('formAnimation', [
-            transition(':enter', [
-                style({ transform: 'scale(0.95)', opacity: 0 }),
-                animate('0.5s cubic-bezier(0.4, 0, 0.2, 1)', style({ transform: 'scale(1)', opacity: 1 }))
-            ])
-        ]),
-        trigger('inputFocus', [
-            state('unfocused', style({
-                transform: 'scale(1)',
-                boxShadow: 'none'
-            })),
-            state('focused', style({
-                transform: 'scale(1.02)',
-                boxShadow: '0 0 0 3px rgba(var(--primary-rgb), 0.15)'
-            })),
-            transition('unfocused <=> focused', animate('0.2s ease'))
-        ]),
-        trigger('successMessageSlide', [
-            transition(':enter', [
-                style({
-                    opacity: 0,
-                    transform: 'translateY(20px)'
-                }),
-                animate('0.6s cubic-bezier(0.4, 0, 0.2, 1)', style({
-                    opacity: 1,
-                    transform: 'translateY(0)'
-                })),
-                query('.success-icon', [
-                    style({ transform: 'scale(0)' }),
-                    animate('0.5s 0.3s cubic-bezier(0.4, 0, 0.2, 1)', style({
-                        transform: 'scale(1)'
-                    }))
-                ])
-            ])
-        ]),
-        trigger('errorMessageSlide', [
-            transition(':enter', [
-                style({
-                    opacity: 0,
-                    transform: 'translateY(20px)'
-                }),
-                animate('0.6s cubic-bezier(0.4, 0, 0.2, 1)', style({
-                    opacity: 1,
-                    transform: 'translateY(0)'
-                })),
-                query('.error-icon', [
-                    style({ transform: 'scale(0)' }),
-                    animate('0.5s 0.3s cubic-bezier(0.4, 0, 0.2, 1)', style({
-                        transform: 'scale(1)'
-                    }))
-                ])
-            ])
-        ]),
-        trigger('checkmarkAnimation', [
-            transition(':enter', [
-                style({ opacity: 0, transform: 'scale(0.8)' }),
-                animate('0.3s ease', style({ opacity: 1, transform: 'scale(1)' }))
-            ])
-        ]),
-        trigger('errorAnimation', [
-            transition(':enter', [
-                style({ transform: 'scale(0)' }),
-                animate('0.5s cubic-bezier(0.4, 0, 0.2, 1)', style({ transform: 'scale(1)' })),
-                query('circle', [
-                    style({ strokeDasharray: 100, strokeDashoffset: 100 }),
-                    animate('0.5s cubic-bezier(0.4, 0, 0.2, 1)', style({ strokeDashoffset: 0 }))
-                ])
-            ])
-        ])
-    ],
     host: {
         '(mousemove)': 'onMouseMove($event)'
     },

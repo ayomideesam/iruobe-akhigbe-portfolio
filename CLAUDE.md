@@ -61,8 +61,9 @@ dependency-audit-sized decision.
 |---|---|
 | Framework | Angular 22, TypeScript 6, NgModules, zone.js change detection |
 | Build | `@angular/build:application` (esbuild) → `dist/iruobe-portfolio/browser`; Vite dev server |
-| Animations | Angular Animations API + CSS `@keyframes` (GPU-composited only) |
-| Routing | Angular Router, lazy-loaded feature modules |
+| Animations | CSS `@keyframes` and transitions (GPU-composited only). The Angular Animations engine is not loaded: it was 80 kB of the first download |
+| Routing | Angular Router, lazy-loaded feature modules. `scripts/preload-route-code.mjs` (npm `postbuild`) writes the opened page's own files into `index.html` so they download alongside `main.js` |
+| First download | `ShellModule` = header, footer, spinner only. Anything a page needs goes in `SharedModule` or the page's module. The build fails above 600 kB raw (was 476 kB in January 2027) |
 | Deployment | Netlify — `netlify.toml` sets the command, publish dir and Node version; `src/_redirects` / `src/_headers` handle SPA routing and caching |
 | SEO | Meta tags, OpenGraph, structured data, `robots.txt`, `sitemap.xml` |
 | Testing | Vitest + jsdom via `@angular/build:unit-test` (`ng test`, `ng test --coverage`); browser-API shims in `src/test-setup.ts`; manual QA checklist (no E2E framework yet) |
@@ -615,7 +616,7 @@ Respect `prefers-reduced-motion: reduce` for ALL animations:
 }
 ```
 
-Add this to `src/styles.css` globally. This single rule handles all CSS animations and transitions. Angular Animations API (`@Component` animation triggers) need a separate guard — check `window.matchMedia('(prefers-reduced-motion: reduce)')` before triggering complex entrance animations.
+Add this to `src/styles.css` globally. This single rule handles all CSS animations and transitions. Do not add Angular Animations triggers (`[@name]`): the engine is no longer provided, so they throw.
 
 ---
 

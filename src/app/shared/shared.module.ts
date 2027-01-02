@@ -1,16 +1,11 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { ReactiveFormsModule } from '@angular/forms';
 
-import { FooterComponent } from './components/footer/footer.component';
-import { HeaderComponent } from './components/header/header.component';
 import { ThemeToggleComponent } from './components/theme-toggle/theme-toggle.component';
 import { CompanyScrollerComponent } from './components/company-scroller/company-scroller.component';
 import { LearningJourneyComponent } from './components/learning-journey/learning-journey.component';
 import { ProjectCardComponent } from './components/project-card/project-card.component';
-import { SpinnerComponent } from './components/spinner/spinner.component';
-import { SafeHtmlPipe } from './pipes/safehtml.pipe';
 import { MediaPipe } from './pipes/media.pipe';
 import { ToolTipComponent } from './components/tooltips/tooltip.component';
 import { RainbowHoverDirective } from './directives/rainbow-hover.directive';
@@ -21,33 +16,26 @@ import { ChannelCardComponent } from './components/channel-card/channel-card.com
 import { SketchComponent } from './components/sketch/sketch.component';
 import { InViewDirective } from './directives/in-view.directive';
 import { SeasonComponent } from '../season/season.component';
+import { ShellModule } from './shell.module';
 
 @NgModule({
   declarations: [
-    FooterComponent,
-    HeaderComponent,
     ThemeToggleComponent,
     CompanyScrollerComponent,
     LearningJourneyComponent,
     ProjectCardComponent,
-    SpinnerComponent,
     ToolTipComponent,
-    SafeHtmlPipe,
     MediaPipe,
     RainbowHoverDirective,
     PointerGlowDirective
   ],
-  imports: [CommonModule, RouterModule, ReactiveFormsModule, SeasonComponent, CvLiveComponent, ChannelCardComponent, PeekComponent, SketchComponent, InViewDirective],
+  imports: [CommonModule, RouterModule, ShellModule, SeasonComponent, CvLiveComponent, ChannelCardComponent, PeekComponent, SketchComponent, InViewDirective],
   exports: [
-    FooterComponent,
-    HeaderComponent,
     ThemeToggleComponent,
     CompanyScrollerComponent,
     LearningJourneyComponent,
     ProjectCardComponent,
-    SpinnerComponent,
     ToolTipComponent,
-    SafeHtmlPipe,
     MediaPipe,
     RainbowHoverDirective,
     PointerGlowDirective,
@@ -58,7 +46,7 @@ import { SeasonComponent } from '../season/season.component';
     InViewDirective,
     CommonModule,
     RouterModule,
-    ReactiveFormsModule
+    ShellModule
   ]
 })
 export class SharedModule { }

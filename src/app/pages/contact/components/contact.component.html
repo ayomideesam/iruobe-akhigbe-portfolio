@@ -1,5 +1,5 @@
 <!-- contact.component.html -->
-<div class="contact-container" [@fadeInUp]>
+<div class="contact-container">
     <div class="page-sky" aria-hidden="true">
         <span class="trail"></span>
         <span class="trail"></span>
@@ -63,9 +63,7 @@
             <div class="methods-grid">
                 @for (method of contactMethods; track method.title; let i = $index) {
                 <a [href]="method.link" target="_blank" rel="noopener noreferrer"
-                    class="method-card" [ngClass]="method.colorClass"
-                    [@methodHover]="method.isHovered ? 'hovered' : 'rest'" (mouseenter)="method.isHovered = true"
-                    (mouseleave)="method.isHovered = false">
+                    class="method-card" [ngClass]="method.colorClass">
                     <app-season part="channel" [at]="i" />
                     <div class="method-icon" [innerHTML]="method.icon | safeHtml"></div>
                     <div class="method-content">
@@ -87,7 +85,7 @@
         </section>
 
         <!-- Contact Form Section -->
-        <section class="form-section" [@formAnimation]>
+        <section class="form-section">
             <span class="form-aura form-aura-a" aria-hidden="true"></span>
             <span class="form-aura form-aura-b" aria-hidden="true"></span>
             <span class="form-sheen" aria-hidden="true"></span>
@@ -208,7 +206,7 @@
 
                 <!-- Success Message -->
                 @if (submitSuccess()) {
-                <div class="success-background" role="status" @successMessageSlide>
+                <div class="success-background" role="status">
                     <button class="close-button" (click)="closeSuccessMessage()" type="button" aria-label="Close this message">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -217,7 +215,7 @@
                         </svg>
                     </button>
                     <app-season part="sent" [text]="submittedName" />
-                    <svg class="success-icon" [@checkmarkAnimation] xmlns="http://www.w3.org/2000/svg" width="32"
+                    <svg class="success-icon" xmlns="http://www.w3.org/2000/svg" width="32"
                         height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round">
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
@@ -231,7 +229,7 @@
 
                 <!-- Add error message -->
                 @if (showErrorMessage()) {
-                <div class="error-background" role="alert" @errorMessageSlide>
+                <div class="error-background" role="alert">
                     <button class="close-button" (click)="closeErrorMessage()" type="button" aria-label="Close this message">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -239,7 +237,7 @@
                             <line x1="6" y1="6" x2="18" y2="18"></line>
                         </svg>
                     </button>
-                    <svg class="error-icon" [@errorAnimation] xmlns="http://www.w3.org/2000/svg" width="32" height="32"
+                    <svg class="error-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32"
                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                         stroke-linejoin="round">
                         <circle cx="12" cy="12" r="10"></circle>

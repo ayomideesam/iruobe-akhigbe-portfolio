@@ -12,7 +12,7 @@
 This portfolio uses **NgModule-based architecture**. This is an explicit, permanent decision — not a migration target.
 
 - All components declare `standalone: false`
-- Components are declared in `AppModule` or feature modules (`HomeModule`, `ProjectsModule`, `ContactModule`, `ResumeModule`, `SharedModule`)
+- Components are declared in `AppModule` or feature modules (`HomeModule`, `ProjectsModule`, `ContactModule`, `ResumeModule`, `SharedModule`, `ShellModule`)
 - `inject()`, signals, `@if`/`@for`, and `@defer` all work inside NgModule components — no standalone migration is needed to use modern Angular APIs
 
 ---
@@ -176,7 +176,7 @@ Below-fold sections are wrapped in `@defer (on viewport)` to defer rendering unt
 | `resume.component.html` | `.skills-section` | 250px |
 | `resume.component.html` | `.employment-section` | 800px |
 
-**Note:** `@defer` in this codebase defers rendering only. The app builds with the esbuild application builder (since 2026-10-04), which can split `@defer` dependencies into their own chunks — but only *standalone* components, directives and pipes. Every component here is NgModule-declared (`standalone: false`), so nothing inside a `@defer` block is split out. The rendering benefit is still real (deferred change detection scope and Angular animation registration).
+**Note:** `@defer` in this codebase defers rendering only. The app builds with the esbuild application builder (since 2026-10-04), which can split `@defer` dependencies into their own chunks — but only *standalone* components, directives and pipes. Every component here is NgModule-declared (`standalone: false`), so nothing inside a `@defer` block is split out. The rendering benefit is still real (deferred change detection scope).
 
 ---
 
@@ -308,7 +308,7 @@ Every UI change must work at:
 ## Directory Layout
 
 ```
-src/app/shared/          → Header, Footer, reusable components (SharedModule)
+src/app/shared/          → Header, Footer (ShellModule, in the first download), reusable components (SharedModule)
 src/app/pages/           → Home, Projects, Contact, Resume (lazy-loaded feature modules)
 src/app/core/services/   → project-data, resume-data, theme, analytics, loading, icon
 src/app/store/           → Minimal shared state (no NgRx)

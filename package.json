@@ -6,6 +6,7 @@
     "start": "ng serve -o --port 3000 --hmr",
     "prebuild": "node scripts/check-deploy-config.mjs",
     "build": "ng build",
+    "postbuild": "node scripts/preload-route-code.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "optimize:media": "node scripts/optimize-media.mjs",

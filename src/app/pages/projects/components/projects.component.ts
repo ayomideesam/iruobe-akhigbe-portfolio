@@ -1,5 +1,4 @@
 import { Component, HostListener, OnInit, AfterViewInit, OnDestroy, NgZone, inject, ViewChild, ElementRef, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
-import { trigger, state, style, animate, transition } from '@angular/animations';
 import { Router } from '@angular/router';
 import { SeoService } from 'src/app/core/services/seo.service';
 import { ProjectDataService } from 'src/app/core/services/project-data.service';
@@ -68,27 +67,6 @@ interface SceneMeta {
     selector: 'app-projects',
     templateUrl: './projects.component.html',
     styleUrls: ['./projects.component.css'],
-    animations: [
-        trigger('fadeIn', [
-            transition(':enter', [
-                style({ opacity: 0, transform: 'translateY(20px)' }),
-                animate('0.6s ease', style({ opacity: 1, transform: 'translateY(0)' })),
-            ]),
-        ]),
-        trigger('scrollTextAnimation', [
-            state('normal', style({
-                opacity: 0.8,
-                transform: 'translateY(0)'
-            })),
-            state('hidden', style({
-                opacity: 0,
-                transform: 'translateY(-20px)'
-            })),
-            transition('normal <=> hidden', [
-                animate('1s ease-in-out')
-            ])
-        ])
-    ],
     host: {
         '(mousemove)': 'onMouseMove($event)'
     },
