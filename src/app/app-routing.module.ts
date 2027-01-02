@@ -7,9 +7,11 @@ import { SelectivePreloadStrategy } from './core/services/selective-preload.stra
 // opens next, and both are small. Resume is deliberately excluded: its chunk drags
 // in the PDF toolchain (jspdf + html2canvas + canvg ≈ 770 KB raw) which is only
 // needed if someone actually downloads the CV.
-const routes: Routes = [
+export const routes: Routes = [
   {
+    // `full`, or the empty path matches the start of every address and each page downloads Home first.
     path: '',
+    pathMatch: 'full',
     loadChildren: () => import('./pages/home/home.module')
       .then(m => m.HomeModule)
   },
